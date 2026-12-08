@@ -1,8 +1,15 @@
 import { getConfig } from './config-store'
+import type { ActivitySession } from './activity-snapshot'
+
+export class ApiRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const cfg = getConfig()
-  const url = `${cfg.serverUrl}${path}`
+  const url = `${cfg.serverUrl.replace(/\/$/, '')}${path}`
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`
@@ -16,9 +23,14 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw new Error(`API ${method} ${path} → ${res.status}: ${text}`)
+    throw new ApiRequestError(res.status, `API ${method} ${path} → ${res.status}: ${text}`)
   }
   return res.json() as Promise<T>
+}
+
+export function getActivitySessions(deviceId: string, start: number, end: number): Promise<ActivitySession[]> {
+  const query = new URLSearchParams({ device_id: deviceId, start: String(start), end: String(end) })
+  return api<ActivitySession[]>(`/api/usage/timeline?${query}`)
 }
 
 // ── Types ──

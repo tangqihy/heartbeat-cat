@@ -1,6 +1,6 @@
 # Heartbeat Cat
 
-把多台设备的应用使用记录放在一个看板里。Windows 和 macOS 的桌面猫咪会随键鼠活动打拍子，累积能量并解锁装扮。Linux、Steam Deck 和 iOS 可以接入使用统计。
+把多台设备的应用使用记录放在一个看板里。Windows 和 macOS 支持独立的桌面活动挂件，以及随键鼠活动打拍子、累积能量并解锁装扮的桌面猫咪。Linux、Steam Deck 和 iOS 可以接入使用统计。
 
 ## 快速开始
 

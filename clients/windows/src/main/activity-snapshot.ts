@@ -1,0 +1,63 @@
+export interface ActivitySession {
+  device_id: string
+  app_name: string
+  start_time: number
+  end_time: number
+  keyboard_events: number
+  mouse_events: number
+}
+
+export function activityDay(now: Date) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return {
+    start: Math.floor(midnight.getTime() / 1000),
+    end: Math.floor(tomorrow.getTime() / 1000),
+  }
+}
+
+export function summarizeActivity(sessions: ActivitySession[], deviceId: string, now: Date) {
+  const { start, end } = activityDay(now)
+  const observedUntil = Math.floor(now.getTime() / 1000)
+  const hours = Array.from({ length: 24 }, () => 0)
+  const applications = new Map<string, number>()
+  let total = 0
+  let keyboard = 0
+  let mouse = 0
+
+  for (const session of sessions) {
+    // Keep the widget scoped even when a server used the legacy "all" device ID.
+    if (session.device_id !== deviceId || session.app_name.trim().toLowerCase() === 'screen locked') continue
+    const from = Math.max(start, session.start_time)
+    const to = Math.min(end, observedUntil, session.end_time)
+    if (to <= from) continue
+
+    const duration = to - from
+    applications.set(session.app_name, (applications.get(session.app_name) ?? 0) + duration)
+    total += duration
+    const countInRange = (count: number) => {
+      const length = session.end_time - session.start_time
+      return Math.floor(count * ((to - session.start_time) / length))
+        - Math.floor(count * ((from - session.start_time) / length))
+    }
+    keyboard += countInRange(session.keyboard_events)
+    mouse += countInRange(session.mouse_events)
+
+    // Group by displayed local hour. A repeated hour on a clock-change day
+    // contributes to the same bucket as its first occurrence.
+    for (let at = from; at < to;) {
+      const clock = new Date(at * 1000)
+      const next = Math.min(to, at + 3600 - clock.getMinutes() * 60 - clock.getSeconds())
+      hours[clock.getHours()] += next - at
+      at = next
+    }
+  }
+
+  return {
+    total,
+    keyboard,
+    mouse,
+    hours,
+    topApps: [...applications].sort((a, b) => b[1] - a[1]).slice(0, 3),
+  }
+}

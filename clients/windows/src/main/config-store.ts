@@ -3,6 +3,12 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'node:crypto'
 
+export interface ActivityWidgetSettings {
+  visible: boolean
+  pinned: boolean
+  position?: { x: number; y: number }
+}
+
 export interface AppConfig {
   deviceId:          string
   deviceName:        string
@@ -13,6 +19,7 @@ export interface AppConfig {
   aiModel:           string
   aiScreenshotEvery: number
   showBongoCat:      boolean
+  activityWidget:    ActivityWidgetSettings
   includeWindowTitle: boolean
   userId:            string
   friendCode:        string
@@ -28,6 +35,7 @@ const DEFAULT_CONFIG: AppConfig = {
   aiModel:           'claude-haiku-4-5-20251001',
   aiScreenshotEvery: 6,
   showBongoCat:      true,
+  activityWidget:    { visible: true, pinned: false },
   includeWindowTitle: false,
   userId:            '',
   friendCode:        '',

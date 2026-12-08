@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, screen, systemPreferences } from 'electron
 import path from 'path'
 import { loadConfig, saveConfig, getConfig } from './config-store'
 import { createTray } from './tray'
+import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget } from './activity-widget'
 import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop } from './heartbeat-loop'
 import { startInputHook, stopInputHook, setInputCallback, resetInputCounts } from './input'
 import { initLockDetection } from './window-tracker'
@@ -108,17 +109,23 @@ function showFriendsWindow(): void {
 
 // ── Auto-register user ──────────────────────────────────────────────────
 
-let registeredConfig: ReturnType<typeof getConfig> | undefined
+function registrationKey(cfg: ReturnType<typeof getConfig>): string {
+  return JSON.stringify([cfg.serverUrl, cfg.apiKey, cfg.deviceId, cfg.deviceName, cfg.userId])
+}
+
+let registeredKey: string | undefined
 let registering = false
 
 async function ensureUserRegistered(): Promise<void> {
   const cfg = getConfig()
-  if (registering || registeredConfig === cfg) return
+  const key = registrationKey(cfg)
+  if (registering || registeredKey === key) return
   registering = true
   try {
     const result = await bongoApi.registerUser(cfg.deviceId, cfg.deviceName, cfg.userId)
-    if (cfg !== getConfig()) return
-    registeredConfig = saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
+    if (key !== registrationKey(getConfig())) return
+    const updated = saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
+    registeredKey = registrationKey(updated)
     connectWs()
     void pushEquipUpdate()
     void fetchAndPushDailyInput()
@@ -133,6 +140,7 @@ async function ensureUserRegistered(): Promise<void> {
 
 app.whenReady().then(async () => {
   const cfg = loadConfig()
+  registerActivityWidget()
 
   // IPC: config
   ipcMain.handle('get-config', () => getConfig())
@@ -157,6 +165,7 @@ app.whenReady().then(async () => {
       partial.friendCode = ''
     }
     const updated = saveConfig(partial)
+    if (registrationKey(updated) !== registrationKey(previous)) refreshActivityWidget()
     disconnectWs()
     restartHeartbeatLoop()
     if (updated.showBongoCat && !bongoCatWindow) showBongoCat()
@@ -415,6 +424,7 @@ app.whenReady().then(async () => {
   createTray({
     onSettings:       showConfigWindow,
     onToggleBongoCat: toggleBongoCat,
+    onToggleActivity: toggleActivityWidget,
     onWardrobe:       showWardrobeWindow,
     onFriends:        showFriendsWindow,
     onQuit: () => {
@@ -428,6 +438,7 @@ app.whenReady().then(async () => {
 
   // Bongo Cat
   if (cfg.showBongoCat) showBongoCat()
+  if (cfg.activityWidget.visible) showActivityWidget()
   if (!cfg.userId) showConfigWindow()
 
   // Heartbeat
