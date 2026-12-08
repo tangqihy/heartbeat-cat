@@ -108,19 +108,24 @@ function showFriendsWindow(): void {
 
 // ── Auto-register user ──────────────────────────────────────────────────
 
+let registeredConfig: ReturnType<typeof getConfig> | undefined
+let registering = false
+
 async function ensureUserRegistered(): Promise<void> {
   const cfg = getConfig()
-  if (cfg.userId) return
-
+  if (registering || registeredConfig === cfg) return
+  registering = true
   try {
-    const result = await bongoApi.registerUser(cfg.deviceId, cfg.deviceName)
-    saveConfig({
-      userId: result.user.id,
-      friendCode: result.user.friend_code,
-    })
-    console.log(`[bongo] registered user ${result.user.friend_code}`)
+    const result = await bongoApi.registerUser(cfg.deviceId, cfg.deviceName, cfg.userId)
+    if (cfg !== getConfig()) return
+    registeredConfig = saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
+    connectWs()
+    void pushEquipUpdate()
+    void fetchAndPushDailyInput()
   } catch (err) {
     console.warn('[bongo] registration failed, will retry:', (err as Error).message)
+  } finally {
+    registering = false
   }
 }
 
@@ -131,12 +136,33 @@ app.whenReady().then(async () => {
 
   // IPC: config
   ipcMain.handle('get-config', () => getConfig())
-  ipcMain.handle('save-config', (_e, partial) => {
+  ipcMain.handle('save-config', async (_e, partial) => {
+    const previous = getConfig()
+    const url = new URL(String(partial.serverUrl).trim())
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+      throw new Error('服务器地址必须是 HTTP 或 HTTPS 地址')
+    }
+    partial.serverUrl = url.href.replace(/\/$/, '')
+    partial.deviceId = String(partial.deviceId).trim()
+    partial.deviceName = String(partial.deviceName).trim()
+    partial.apiKey = String(partial.apiKey ?? '').trim()
+    if (!partial.deviceId || !partial.deviceName || partial.deviceId.length > 200 || partial.deviceName.length > 200) {
+      throw new Error('设备 ID 和名称需要填写，最长 200 个字符')
+    }
+    if (!Number.isInteger(partial.heartbeatInterval) || partial.heartbeatInterval < 2 || partial.heartbeatInterval > 20) {
+      throw new Error('心跳间隔须为 2 至 20 秒')
+    }
+    if (previous.serverUrl !== partial.serverUrl || previous.deviceId !== partial.deviceId) {
+      partial.userId = ''
+      partial.friendCode = ''
+    }
     const updated = saveConfig(partial)
+    disconnectWs()
     restartHeartbeatLoop()
     if (updated.showBongoCat && !bongoCatWindow) showBongoCat()
     if (!updated.showBongoCat && bongoCatWindow) hideBongoCat()
-    return updated
+    await ensureUserRegistered()
+    return getConfig()
   })
 
   // IPC: Bongo Cat gamification
@@ -192,7 +218,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('bongo-get-item-svg', async (_e, svgRef: string) => {
     const cfg = getConfig()
     try {
-      const res = await fetch(`${cfg.serverUrl}/api/items/svg/${svgRef}`, {
+      const res = await fetch(`${cfg.serverUrl}/api/items/svg/${encodeURIComponent(svgRef)}`, {
+        headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : undefined,
         signal: AbortSignal.timeout(5_000),
       })
       if (!res.ok) return null
@@ -401,6 +428,7 @@ app.whenReady().then(async () => {
 
   // Bongo Cat
   if (cfg.showBongoCat) showBongoCat()
+  if (!cfg.userId) showConfigWindow()
 
   // Heartbeat
   startHeartbeatLoop()
@@ -411,8 +439,8 @@ app.whenReady().then(async () => {
   // Auto-register user for gamification
   await ensureUserRegistered()
 
-  // Connect WebSocket for real-time multiplayer
-  connectWs()
+  const registrationTimer = setInterval(() => void ensureUserRegistered(), 15_000)
+  app.once('before-quit', () => clearInterval(registrationTimer))
 
   // Push initial energy, equipment, daily input, and level state
   setTimeout(() => {

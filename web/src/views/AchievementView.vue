@@ -33,27 +33,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { getAchievementCatalog, getUserAchievements, getAchievementProgress } from '../api/client'
-
-interface CatalogAchievement {
-  id: string
-  name: string
-  description: string
-  icon: string
-  category: string
-  condition: string
-  reward_energy?: number
-}
-
-interface UserAchievement {
-  achievement_id: string
-  unlocked_at: number
-  name: string
-  description: string
-  icon: string
-  category: string
-  reward_energy?: number
-}
+import { getAchievementCatalog, getUserAchievements, getAchievementProgress, type CatalogAchievement, type UserAchievement } from '../api/client'
 
 interface ProgressMap {
   total_keyboard?: number

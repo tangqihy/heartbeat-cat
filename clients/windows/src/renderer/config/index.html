@@ -64,12 +64,17 @@ h1 { font-size: 18px; color: #eee; margin-bottom: 20px; }
 
   <div class="group">
     <label>心跳间隔（秒）</label>
-    <input id="heartbeatInterval" type="number" min="1" max="120" value="10">
+    <input id="heartbeatInterval" type="number" min="2" max="20" value="10">
   </div>
 
   <div class="check-row">
     <input type="checkbox" id="showBongoCat">
     <label for="showBongoCat">显示 Bongo Cat 悬浮窗</label>
+  </div>
+
+  <div class="check-row">
+    <input type="checkbox" id="includeWindowTitle">
+    <label for="includeWindowTitle">上报窗口标题</label>
   </div>
 
   <hr class="divider">
@@ -109,6 +114,7 @@ async function load() {
   const cfg = await api.getConfig()
   fields.forEach(f => { if ($(f)) $(f).value = cfg[f] ?? '' })
   $('showBongoCat').checked = cfg.showBongoCat ?? true
+  $('includeWindowTitle').checked = !!cfg.includeWindowTitle
   $('aiEnabled').checked = !!cfg.anthropicApiKey
   toggleAI()
 }
@@ -126,12 +132,19 @@ $('saveBtn').addEventListener('click', async () => {
     data[f] = el.type === 'number' ? Number(el.value) : el.value
   })
   data.showBongoCat = $('showBongoCat').checked
+  data.includeWindowTitle = $('includeWindowTitle').checked
   if (!$('aiEnabled').checked) {
     data.anthropicApiKey = ''
   }
-  await api.saveConfig(data)
-  $('status').textContent = '已保存，配置已生效'
-  setTimeout(() => { $('status').textContent = '' }, 3000)
+  $('saveBtn').disabled = true
+  try {
+    await api.saveConfig(data)
+    $('status').textContent = '已保存，请在看板的设备页确认心跳'
+  } catch (error) {
+    $('status').textContent = error.message
+  } finally {
+    $('saveBtn').disabled = false
+  }
 })
 
 load()

@@ -25,7 +25,7 @@ export async function describeScreen(
   if (!apiKey) return null
   try {
     const Anthropic = (await import('@anthropic-ai/sdk')).default
-    const client = new Anthropic({ apiKey })
+    const client = new Anthropic({ apiKey, timeout: 8_000, maxRetries: 0 })
     const response = await client.messages.create({
       model: model ?? 'claude-haiku-4-5-20251001',
       max_tokens: 300,

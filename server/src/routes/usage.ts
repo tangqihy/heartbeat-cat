@@ -1,63 +1,126 @@
 import { FastifyInstance } from 'fastify'
 import { stmts } from '../db/index'
+import type { Session } from '../services/session'
 
 interface RangeQuery {
-  Querystring: {
-    start:      string
-    end:        string
-    device_id?: string
-  }
+  start?: string
+  end?: string
+  device_id?: string
+  user_id?: string
 }
 
 interface WeeklyQuery {
-  Querystring: {
-    week_start: string   // unix seconds — Monday 00:00 local (frontend computes)
-    device_id?: string
-  }
+  week_start?: string
+  day_bounds?: string
+  device_id?: string
 }
 
-function parseRange(startStr: string, endStr: string) {
-  const start = Number(startStr)
-  const end   = Number(endStr)
-  return { start, end, valid: start > 0 && end > 0 && start < end }
+const DAY = 86400
+const MAX_TIMESTAMP = 253402300799 // 9999-12-31T23:59:59Z
+
+function validTimestamp(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0 && value <= MAX_TIMESTAMP
+}
+
+function getSessions(start: number, end: number, device?: string): Session[] {
+  const range = { start, end }
+  const rows = device && device !== 'all'
+    ? stmts.getOverlappingDeviceSessions.all({ ...range, device_id: device })
+    : stmts.getOverlappingSessions.all(range)
+  return rows as Session[]
+}
+
+function aggregate(sessions: Session[]) {
+  const apps = new Map<string, {
+    app_name: string; total_duration: number; total_keyboard: number; total_mouse: number
+  }>()
+  for (const row of sessions) {
+    const total = apps.get(row.app_name) ?? {
+      app_name: row.app_name, total_duration: 0, total_keyboard: 0, total_mouse: 0,
+    }
+    total.total_duration += row.duration
+    total.total_keyboard += row.keyboard_events
+    total.total_mouse += row.mouse_events
+    apps.set(row.app_name, total)
+  }
+  return [...apps.values()].sort((a, b) => b.total_duration - a.total_duration)
+}
+
+function clip(sessions: Session[], start: number, end: number): Session[] {
+  const clipped: Session[] = []
+  for (const row of sessions) {
+    const from = Math.max(start, row.start_time)
+    const to = Math.min(end, row.end_time)
+    if (from >= to) continue
+
+    // Legacy sessions store counts per interval. Allocate counts proportionally,
+    // using cumulative rounding so adjacent ranges add back to the full count.
+    const allocate = (count: number) =>
+      Math.floor(count * ((to - row.start_time) / row.duration))
+      - Math.floor(count * ((from - row.start_time) / row.duration))
+    clipped.push({
+      ...row,
+      start_time: from,
+      end_time: to,
+      duration: to - from,
+      keyboard_events: allocate(row.keyboard_events),
+      mouse_events: allocate(row.mouse_events),
+    })
+  }
+  return clipped
 }
 
 export async function usageRoutes(app: FastifyInstance): Promise<void> {
-  // GET /api/usage/summary  →  [{app_name, total_duration}]
-  app.get<RangeQuery>('/api/usage/summary', async (req, reply) => {
-    const { start: s, end: e, device_id } = req.query
-    const { start, end, valid } = parseRange(s, e)
-    if (!valid) return reply.code(400).send({ error: 'Invalid start/end timestamps' })
+  const selector = { type: 'string', minLength: 1, maxLength: 200 }
+  const rangeSchema = {
+    querystring: {
+      type: 'object',
+      properties: { start: selector, end: selector, device_id: selector, user_id: selector },
+    },
+  }
+  for (const operation of ['summary', 'timeline'] as const) {
+    app.get<{ Querystring: RangeQuery }>(`/api/usage/${operation}`, { schema: rangeSchema }, async (req, reply) => {
+      const start = Number(req.query.start)
+      const end = Number(req.query.end)
+      if (!validTimestamp(start) || !validTimestamp(end) || end <= start) {
+        return reply.code(400).send({ error: 'Invalid start/end timestamps' })
+      }
+      const { user_id, device_id } = req.query
+      const rows = user_id
+        ? stmts.getOverlappingUserSessions.all({ start, end, user_id }) as Session[]
+        : getSessions(start, end, device_id)
+      const filtered = user_id && device_id && device_id !== 'all'
+        ? rows.filter(row => row.device_id === device_id)
+        : rows
+      const sessions = clip(filtered, start, end)
+      return operation === 'timeline' ? sessions : aggregate(sessions)
+    })
+  }
 
-    if (device_id && device_id !== 'all') {
-      return stmts.getUsageByDevice.all({ device_id, start, end })
+  const weekSchema = {
+    querystring: {
+      type: 'object',
+      properties: { week_start: selector, day_bounds: selector, device_id: selector },
+    },
+  }
+  app.get<{ Querystring: WeeklyQuery }>('/api/usage/weekly', { schema: weekSchema }, async (req, reply) => {
+    const { week_start, day_bounds, device_id } = req.query
+    const weekStart = Number(week_start)
+    const bounds = day_bounds === undefined
+      ? Array.from({ length: 8 }, (_, i) => weekStart + i * DAY)
+      : typeof day_bounds === 'string' ? day_bounds.split(',').map(Number) : []
+    if (bounds.length !== 8 || bounds[0] !== weekStart || bounds.some((bound, index) => {
+      if (!validTimestamp(bound)) return true
+      if (index === 0) return false
+      const length = bound - bounds[index - 1]
+      return length < DAY - 7200 || length > DAY + 7200
+    })) {
+      return reply.code(400).send({ error: 'Invalid week_start or day_bounds' })
     }
-    return stmts.getUsageAll.all({ start, end })
-  })
 
-  // GET /api/usage/timeline  →  [{device_id, app_name, app_title, start_time, end_time, duration}]
-  app.get<RangeQuery>('/api/usage/timeline', async (req, reply) => {
-    const { start: s, end: e, device_id } = req.query
-    const { start, end, valid } = parseRange(s, e)
-    if (!valid) return reply.code(400).send({ error: 'Invalid start/end timestamps' })
-
-    if (device_id && device_id !== 'all') {
-      return stmts.getTimelineByDevice.all({ device_id, start, end })
-    }
-    return stmts.getTimelineAll.all({ start, end })
-  })
-
-  // GET /api/usage/weekly  →  [{day_index, app_name, total_duration}]
-  app.get<WeeklyQuery>('/api/usage/weekly', async (req, reply) => {
-    const { week_start: ws, device_id } = req.query
-    const weekStart = Number(ws)
-    if (!weekStart) return reply.code(400).send({ error: 'Invalid week_start' })
-
-    const weekEnd = weekStart + 7 * 86400
-
-    if (device_id && device_id !== 'all') {
-      return stmts.getWeeklyByDevice.all({ week_start: weekStart, week_end: weekEnd, device_id })
-    }
-    return stmts.getWeeklyAll.all({ week_start: weekStart, week_end: weekEnd })
+    const sessions = getSessions(bounds[0], bounds[7], device_id)
+    return bounds.slice(0, 7).flatMap((start, day_index) =>
+      aggregate(clip(sessions, start, bounds[day_index + 1])).map(row => ({ day_index, ...row })),
+    )
   })
 }

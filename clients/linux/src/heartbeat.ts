@@ -6,6 +6,7 @@ export interface HeartbeatPayload {
   device_type:  string
   app_name:     string
   app_title?:   string
+  timestamp:    number
   input_events: { keyboard: number; mouse: number }
   ai_context?:  ScreenContext
 }
@@ -15,7 +16,7 @@ const apiKey    = process.env.API_KEY    ?? ''
 
 export async function sendHeartbeat(payload: HeartbeatPayload): Promise<void> {
   try {
-    const res = await fetch(`${serverUrl}/api/heartbeat`, {
+    const res = await fetch(`${serverUrl.replace(/\/+$/, '')}/api/heartbeat`, {
       method:  'POST',
       headers: {
         'Content-Type':  'application/json',

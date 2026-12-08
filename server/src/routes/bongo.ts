@@ -219,43 +219,52 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
   }
 
   // ── User registration ──
-  app.post<{ Body: { device_id: string; display_name: string; cat_color?: string } }>(
-    '/api/user/register',
-    async (req, reply) => {
-      const { device_id, display_name, cat_color } = req.body
-      if (!device_id || !display_name) {
-        return reply.code(400).send({ error: 'device_id and display_name required' })
-      }
+  const register = db.transaction((deviceId: string, name: string, color: string, savedUserId?: string) => {
+    stmts.insertPendingDevice.run({ id: deviceId, name })
+    const bound = stmts.getUserIdByDevice.get({ device_id: deviceId }) as { user_id: string | null }
+    if (bound.user_id) {
+      return { ok: true, user: stmts.getUserById.get({ id: bound.user_id }), existing: true }
+    }
 
-      const existing = stmts.getUserIdByDevice.get({ device_id }) as { user_id: string | null } | undefined
-      if (existing?.user_id) {
-        const user = stmts.getUserById.get({ id: existing.user_id })
+    if (savedUserId) {
+      const user = stmts.getUserById.get({ id: savedUserId })
+      if (user && !stmts.getDeviceByUser.get({ user_id: savedUserId })) {
+        stmts.bindDeviceToUser.run({ user_id: savedUserId, device_id: deviceId })
         return { ok: true, user, existing: true }
       }
+    }
 
-      let friendCode: string
-      for (let attempts = 0; ; attempts++) {
-        friendCode = generateFriendCode()
-        try {
-          const id = randomUUID()
-          const now = Math.floor(Date.now() / 1000)
-          stmts.insertUser.run({
-            id,
-            friend_code: friendCode,
-            display_name,
-            cat_color: cat_color ?? '#f5f5f5',
-            created_at: now,
-          })
-          stmts.bindDeviceToUser.run({ user_id: id, device_id })
-          stmts.upsertEnergy.run({ user_id: id, energy: 0 })
-          ensureLevel(id)
+    let friendCode = generateFriendCode()
+    for (let attempt = 0; stmts.getUserByFriendCode.get({ friend_code: friendCode }); attempt++) {
+      if (attempt >= 10) throw new Error('Failed to generate unique friend code')
+      friendCode = generateFriendCode()
+    }
+    const id = randomUUID()
+    stmts.insertUser.run({
+      id, friend_code: friendCode, display_name: name, cat_color: color,
+      created_at: Math.floor(Date.now() / 1000),
+    })
+    stmts.bindDeviceToUser.run({ user_id: id, device_id: deviceId })
+    stmts.upsertEnergy.run({ user_id: id, energy: 0 })
+    ensureLevel(id)
+    return { ok: true, user: stmts.getUserById.get({ id }), existing: false }
+  })
 
-          const user = stmts.getUserById.get({ id })
-          return { ok: true, user, existing: false }
-        } catch (e) {
-          if (attempts > 10) return reply.code(500).send({ error: 'Failed to generate unique friend code' })
-        }
-      }
+  app.post<{ Body: { device_id: string; display_name: string; cat_color?: string; saved_user_id?: string } }>(
+    '/api/user/register',
+    { schema: { body: {
+      type: 'object',
+      required: ['device_id', 'display_name'],
+      properties: {
+        device_id: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+        display_name: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+        cat_color: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$' },
+        saved_user_id: { type: 'string', maxLength: 100 },
+      },
+    } } },
+    async (req) => {
+      const { device_id, display_name, cat_color = '#f5f5f5', saved_user_id } = req.body
+      return register.immediate(device_id, display_name, cat_color, saved_user_id)
     },
   )
 

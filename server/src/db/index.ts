@@ -31,6 +31,14 @@ db.exec(`
     FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS active_sessions (
+    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    timeout_sec INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sessions_end_time ON sessions(end_time);
+
   CREATE TABLE IF NOT EXISTS heartbeat_snapshots (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id     TEXT    NOT NULL,
@@ -275,13 +283,19 @@ try {
 } catch {}
 
 export const stmts = {
+  getDeviceLastSeen: db.prepare('SELECT last_seen FROM devices WHERE id = @id'),
+
+  insertPendingDevice: db.prepare(`
+    INSERT OR IGNORE INTO devices (id, name) VALUES (@id, @name)
+  `),
+
   upsertDevice: db.prepare(`
     INSERT INTO devices (id, name, type, last_seen)
     VALUES (@id, @name, @type, @last_seen)
     ON CONFLICT(id) DO UPDATE SET
       name      = excluded.name,
       type      = excluded.type,
-      last_seen = excluded.last_seen
+      last_seen = MAX(devices.last_seen, excluded.last_seen)
   `),
 
   insertSession: db.prepare(`
@@ -299,68 +313,55 @@ export const stmts = {
   `),
 
   getDevices: db.prepare(`
-    SELECT * FROM devices ORDER BY last_seen DESC
+    SELECT d.*, u.display_name AS profile_name
+    FROM devices d LEFT JOIN users u ON u.id = d.user_id
+    ORDER BY last_seen DESC
   `),
 
-  getUsageByDevice: db.prepare(`
-    SELECT app_name, SUM(duration) as total_duration,
-           SUM(keyboard_events) as total_keyboard, SUM(mouse_events) as total_mouse
-    FROM sessions
-    WHERE device_id = @device_id AND start_time >= @start AND start_time < @end
-    GROUP BY app_name
-    ORDER BY total_duration DESC
+  getActiveSession: db.prepare(`
+    SELECT sessions.*, active_sessions.timeout_sec
+    FROM active_sessions JOIN sessions ON sessions.id = active_sessions.session_id
+    WHERE active_sessions.device_id = @device_id
   `),
 
-  getUsageAll: db.prepare(`
-    SELECT app_name, SUM(duration) as total_duration,
-           SUM(keyboard_events) as total_keyboard, SUM(mouse_events) as total_mouse
-    FROM sessions
-    WHERE start_time >= @start AND start_time < @end
-    GROUP BY app_name
-    ORDER BY total_duration DESC
+  setActiveSession: db.prepare(`
+    INSERT INTO active_sessions (device_id, session_id, timeout_sec)
+    VALUES (@device_id, @session_id, @timeout_sec)
+    ON CONFLICT(device_id) DO UPDATE SET
+      session_id = excluded.session_id, timeout_sec = excluded.timeout_sec
   `),
 
-  getTimelineByDevice: db.prepare(`
-    SELECT device_id, app_name, app_title, start_time, end_time, duration,
-           keyboard_events, mouse_events
-    FROM sessions
-    WHERE device_id = @device_id AND start_time >= @start AND start_time < @end
-    ORDER BY start_time ASC
+  clearActiveSession: db.prepare('DELETE FROM active_sessions WHERE device_id = @device_id'),
+
+  updateSession: db.prepare(`
+    UPDATE sessions
+    SET end_time = @end_time, duration = @end_time - start_time, app_title = @app_title,
+        keyboard_events = keyboard_events + @keyboard, mouse_events = mouse_events + @mouse
+    WHERE id = @id
   `),
 
-  getTimelineAll: db.prepare(`
-    SELECT device_id, app_name, app_title, start_time, end_time, duration,
-           keyboard_events, mouse_events
+  deleteEmptySession: db.prepare('DELETE FROM sessions WHERE id = @id AND duration = 0'),
+
+  getOverlappingSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE start_time >= @start AND start_time < @end
-    ORDER BY device_id, start_time ASC
+    WHERE end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY device_id, start_time
   `),
 
-  getWeeklyByDevice: db.prepare(`
-    SELECT
-      CAST((start_time - @week_start) / 86400 AS INTEGER) AS day_index,
-      app_name,
-      SUM(duration)         AS total_duration,
-      SUM(keyboard_events)  AS total_keyboard,
-      SUM(mouse_events)     AS total_mouse
+  getOverlappingDeviceSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE device_id = @device_id
-      AND start_time >= @week_start AND start_time < @week_end
-    GROUP BY day_index, app_name
-    ORDER BY day_index, total_duration DESC
+    WHERE device_id = @device_id AND end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY start_time
   `),
 
-  getWeeklyAll: db.prepare(`
-    SELECT
-      CAST((start_time - @week_start) / 86400 AS INTEGER) AS day_index,
-      app_name,
-      SUM(duration)         AS total_duration,
-      SUM(keyboard_events)  AS total_keyboard,
-      SUM(mouse_events)     AS total_mouse
+  getOverlappingUserSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE start_time >= @week_start AND start_time < @week_end
-    GROUP BY day_index, app_name
-    ORDER BY day_index, total_duration DESC
+    WHERE device_id IN (SELECT id FROM devices WHERE user_id = @user_id)
+      AND end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY device_id, start_time
   `),
 
   // Diary / log queries
@@ -388,6 +389,8 @@ export const stmts = {
   getUserByFriendCode: db.prepare(`SELECT * FROM users WHERE friend_code = @friend_code`),
 
   bindDeviceToUser: db.prepare(`UPDATE devices SET user_id = @user_id WHERE id = @device_id`),
+
+  getDeviceByUser: db.prepare('SELECT id FROM devices WHERE user_id = @user_id LIMIT 1'),
 
   getUserIdByDevice: db.prepare(`SELECT user_id FROM devices WHERE id = @device_id`),
 

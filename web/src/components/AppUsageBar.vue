@@ -9,7 +9,6 @@
 import { computed } from 'vue'
 import type { UsageSummary } from '../api/client'
 import { getAppColor, formatDuration } from '../utils/colors'
-import { getAppIconUrl } from '../utils/app-icons'
 
 const props = defineProps<{ items: UsageSummary[] }>()
 
@@ -20,11 +19,11 @@ const option = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       axisPointer: { type: 'shadow' },
       formatter: (params: any[]) => {
         const p = params[0]
-        const url = getAppIconUrl(p.name)
-        return `<img src="${url}" width="16" height="16" style="vertical-align:middle;margin-right:4px"/> ${p.name}<br/><b>${formatDuration(p.value)}</b>`
+        return `${p.name}\n${formatDuration(p.value)}`
       },
     },
     grid: { left: 8, right: 60, top: 8, bottom: 8, containLabel: true },
@@ -39,7 +38,7 @@ const option = computed(() => {
     yAxis: {
       type: 'category',
       data: sorted.map((r) => r.app_name),
-      axisLabel: { color: '#ccc', fontSize: 12 },
+      axisLabel: { color: '#ccc', fontSize: 12, width: 100, overflow: 'truncate' },
     },
     series: [
       {

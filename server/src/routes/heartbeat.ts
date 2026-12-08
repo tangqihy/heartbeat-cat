@@ -1,6 +1,6 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
-import { stmts } from '../db/index'
-import { handleHeartbeat, closeSession, IOS_TIMEOUT_SEC } from '../services/session'
+import { FastifyInstance } from 'fastify'
+import db, { stmts } from '../db/index'
+import { recordSession } from '../services/session'
 import { accumulateEnergy } from '../services/energy'
 import { accumulateResources } from '../services/resources'
 import { getCategoryQualityBonus } from '../services/intensity'
@@ -33,52 +33,84 @@ interface HeartbeatBody {
   ai_context?:   AiContext
 }
 
-async function authCheck(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const apiKey = process.env.API_KEY
-  if (!apiKey) return
-  if (req.headers['authorization'] !== `Bearer ${apiKey}`) {
-    await reply.code(401).send({ error: 'Unauthorized' })
-    return
-  }
+const shortText = { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' }
+const inputCount = { type: 'integer', minimum: 0, maximum: 1_000_000 }
+
+const bodySchema = {
+  type: 'object',
+  required: ['device_id', 'device_name', 'app_name'],
+  properties: {
+    device_id: shortText,
+    device_name: shortText,
+    device_type: shortText,
+    app_name: shortText,
+    app_title: { type: 'string', maxLength: 4096 },
+    timestamp: { type: 'integer', minimum: 1 },
+    event: { enum: ['open', 'close'] },
+    input_events: {
+      type: 'object',
+      required: ['keyboard', 'mouse'],
+      properties: { keyboard: inputCount, mouse: inputCount },
+    },
+    ai_context: {
+      type: 'object',
+      properties: {
+        activity_type: { enum: ['work', 'entertainment', 'communication', 'browsing', 'creative', 'other'] },
+        description: { type: 'string', maxLength: 4096 },
+        details: { type: 'string', maxLength: 4096 },
+        apps_visible: { type: 'array', maxItems: 100, items: shortText },
+        is_idle: { type: 'boolean' },
+      },
+    },
+  },
 }
+
+const storeHeartbeat = db.transaction((body: HeartbeatBody, ts: number): boolean => {
+  const {
+    device_id, device_name, device_type = 'unknown', app_name, app_title,
+    event, input_events, ai_context,
+  } = body
+  const previous = stmts.getDeviceLastSeen.get({ id: device_id }) as { last_seen: number } | undefined
+  if (previous && ts < previous.last_seen) return false
+
+  const active = stmts.getActiveSession.get({ device_id }) as { app_name: string; end_time: number } | undefined
+  if (event === 'close' && active?.app_name !== app_name) return false
+  if (event !== 'close' && active?.end_time === ts && active.app_name === app_name) return false
+
+  stmts.upsertDevice.run({ id: device_id, name: device_name, type: device_type, last_seen: ts })
+  recordSession({
+    deviceId: device_id, deviceType: device_type, appName: app_name, appTitle: app_title ?? null,
+    timestamp: ts, event, input: input_events,
+  })
+
+  if (ai_context && event !== 'close') {
+    stmts.insertSnapshot.run({
+      device_id,
+      timestamp: ts,
+      app_name,
+      activity_type: ai_context.activity_type ?? null,
+      description: ai_context.description ?? null,
+      details: ai_context.details ?? null,
+      apps_visible: ai_context.apps_visible ? JSON.stringify(ai_context.apps_visible) : null,
+      is_idle: ai_context.is_idle ? 1 : 0,
+    })
+  }
+  return true
+})
 
 export async function heartbeatRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Body: HeartbeatBody }>(
     '/api/heartbeat',
-    { preHandler: authCheck },
+    { schema: { body: bodySchema }, bodyLimit: 64 * 1024 },
     async (req, reply) => {
-      const {
-        device_id,
-        device_name,
-        device_type = 'unknown',
-        app_name,
-        app_title,
-        timestamp,
-        event,
-        input_events,
-        ai_context,
-      } = req.body
-
-      if (!device_id || !device_name || !app_name) {
-        return reply.code(400).send({ error: 'Missing required fields: device_id, device_name, app_name' })
-      }
-
       const now = Math.floor(Date.now() / 1000)
-      const ts = (typeof timestamp === 'number' && timestamp > 0) ? timestamp : now
-      stmts.upsertDevice.run({ id: device_id, name: device_name, type: device_type, last_seen: ts })
-
-      if (event === 'close') {
-        closeSession(device_id, ts)
-        return { ok: true }
+      const ts = req.body.timestamp ?? now
+      if (ts > now + 300) {
+        return reply.code(400).send({ error: 'Timestamp is too far in the future' })
       }
-
-      const timeoutSec = device_type === 'ios' ? IOS_TIMEOUT_SEC : undefined
-
-      try {
-        handleHeartbeat(device_id, app_name, app_title ?? null, ts, input_events, timeoutSec)
-      } catch (err) {
-        app.log.error('[heartbeat] handleHeartbeat failed: %s', (err as Error).message)
-      }
+      const stored = storeHeartbeat.immediate(req.body, ts)
+      const { event, device_id, app_name, input_events, ai_context } = req.body
+      if (!stored || event === 'close') return { ok: true }
 
       try {
         accumulateEnergy(device_id, input_events)
@@ -98,23 +130,6 @@ export async function heartbeatRoutes(app: FastifyInstance): Promise<void> {
         accumulateResources(device_id, app_name, input_events, ai_context?.activity_type, qualityBonus)
       } catch (err) {
         app.log.error('[heartbeat] accumulateResources failed: %s', (err as Error).message)
-      }
-
-      if (ai_context) {
-        try {
-          stmts.insertSnapshot.run({
-            device_id,
-            timestamp:     ts,
-            app_name,
-            activity_type: ai_context.activity_type ?? null,
-            description:   ai_context.description   ?? null,
-            details:       ai_context.details        ?? null,
-            apps_visible:  ai_context.apps_visible   ? JSON.stringify(ai_context.apps_visible) : null,
-            is_idle:       ai_context.is_idle        ? 1 : 0,
-          })
-        } catch (err) {
-          app.log.error('[heartbeat] insertSnapshot failed: %s', (err as Error).message)
-        }
       }
 
       return { ok: true }

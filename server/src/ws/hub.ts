@@ -21,7 +21,9 @@ const onlineUsers = new Map<string, ConnectedUser>()
 // ── Public API ──
 
 export function addUser(userId: string, displayName: string, socket: WebSocket): void {
+  const previous = onlineUsers.get(userId)
   onlineUsers.set(userId, { userId, socket, displayName })
+  previous?.socket.close(4003, 'Replaced by a new connection')
 
   // Notify this user about which friends are online
   const friendIds = getOnlineFriendIds(userId)
@@ -40,7 +42,8 @@ export function addUser(userId: string, displayName: string, socket: WebSocket):
   }
 }
 
-export function removeUser(userId: string): void {
+export function removeUser(userId: string, socket: WebSocket): void {
+  if (onlineUsers.get(userId)?.socket !== socket) return
   onlineUsers.delete(userId)
 
   // Notify friends this user went offline

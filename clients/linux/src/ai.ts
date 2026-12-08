@@ -30,7 +30,7 @@ export async function describeScreen(imageBuffer: Buffer): Promise<ScreenContext
 
   try {
     const Anthropic = (await import('@anthropic-ai/sdk')).default
-    const client    = new Anthropic({ apiKey })
+    const client    = new Anthropic({ apiKey, timeout: 8_000, maxRetries: 0 })
     const model     = process.env.AI_MODEL ?? 'claude-haiku-4-5-20251001'
 
     const response = await client.messages.create({

@@ -107,18 +107,17 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { api, getHeatmap, getInputTrend, getUserResources, getUserIntensity } from '../api/client'
-import type { ResourceInfo, CategoryIntensity } from '../api/client'
+import type { ResourceInfo, CategoryIntensity, InputEntry, UsageSummary } from '../api/client'
 import { getAppColor, formatDuration, excludeLockScreen } from '../utils/colors'
-import { getAppIconUrl } from '../utils/app-icons'
 import AppWordCloud from '../components/AppWordCloud.vue'
 
 const props = defineProps<{ userId: string }>()
 
 const loading = ref(false)
 const error = ref('')
-const heatmapData = ref<Array<{ date: string; keyboard_count: number; mouse_count: number }>>([])
-const inputTrend = ref<Array<{ date: string; keyboard_count: number; mouse_count: number }>>([])
-const appUsage = ref<Array<{ app_name: string; total_duration: number; total_keyboard: number; total_mouse: number }>>([])
+const heatmapData = ref<InputEntry[]>([])
+const inputTrend = ref<InputEntry[]>([])
+const appUsage = ref<UsageSummary[]>([])
 const resources = ref<ResourceInfo | null>(null)
 const intensityData = ref<CategoryIntensity[]>([])
 
@@ -242,12 +241,11 @@ const inputTrendOption = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       formatter: (params: any[]) => {
         const idx = params?.[0]?.dataIndex
         if (idx == null) return ''
-        return `${dates[idx]}<br/>
-          <span style="color:#4fc3f7">■</span> 键盘: ${kb[idx].toLocaleString()}<br/>
-          <span style="color:#7c4dff">■</span> 鼠标: ${ms[idx].toLocaleString()}`
+        return `${dates[idx]}\n键盘 ${kb[idx].toLocaleString()}\n鼠标 ${ms[idx].toLocaleString()}`
       },
     },
     legend: {
@@ -279,9 +277,9 @@ const appUsageOption = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'item',
+      renderMode: 'richText',
       formatter: (params: any) => {
-        const url = getAppIconUrl(params.name)
-        return `<img src="${url}" width="16" height="16" style="vertical-align:middle;margin-right:4px"/> ${params.name}<br/><b>${formatDuration(params.value)}</b>`
+        return `${params.name}\n${formatDuration(params.value)}`
       },
     },
     legend: {
@@ -314,12 +312,14 @@ async function load(): Promise<void> {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const dayStart = Math.floor(today.getTime() / 1000)
-    const dayEnd = dayStart + 86400
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const dayEnd = Math.floor(tomorrow.getTime() / 1000)
 
     const [heat, trend, usage, res, intensity] = await Promise.all([
       getHeatmap(props.userId),
       getInputTrend(props.userId, 30),
-      api.getUsageSummary(dayStart, dayEnd),
+      api.getProfileUsageSummary(dayStart, dayEnd, props.userId),
       getUserResources(props.userId).catch(() => null),
       getUserIntensity(props.userId).catch(() => null),
     ])

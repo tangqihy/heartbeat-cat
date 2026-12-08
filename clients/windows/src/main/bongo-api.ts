@@ -3,7 +3,8 @@ import { getConfig } from './config-store'
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const cfg = getConfig()
   const url = `${cfg.serverUrl}${path}`
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`
 
   const res = await fetch(url, {
@@ -135,10 +136,10 @@ export interface CatalystDef {
 
 // ── API calls ──
 
-export async function registerUser(deviceId: string, displayName: string, catColor?: string) {
+export async function registerUser(deviceId: string, displayName: string, savedUserId?: string) {
   return api<{ ok: boolean; user: UserInfo; existing: boolean }>(
     '/api/user/register', 'POST',
-    { device_id: deviceId, display_name: displayName, cat_color: catColor },
+    { device_id: deviceId, display_name: displayName, saved_user_id: savedUserId || undefined },
   )
 }
 

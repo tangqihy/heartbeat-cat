@@ -40,13 +40,14 @@
       <v-chart :option="chartOption" autoresize style="height: 120px" />
     </div>
   </div>
+  <p v-else class="input-empty">这段时间没有键鼠输入记录。</p>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { Session } from '../api/client'
 
-const props = defineProps<{ sessions: Session[]; dayStart: number }>()
+const props = defineProps<{ sessions: Session[]; dayStart: number; dayEnd: number }>()
 
 const mouseAnim = ref(false)
 let animTimer: ReturnType<typeof setInterval> | null = null
@@ -67,12 +68,20 @@ const totalMouse    = computed(() => props.sessions.reduce((s, r) => s + r.mouse
 const hourlyData = computed(() => {
   const kb = Array<number>(24).fill(0)
   const ms = Array<number>(24).fill(0)
-  for (const s of props.sessions) {
-    const hour = Math.floor((s.start_time - props.dayStart) / 3600)
-    if (hour >= 0 && hour < 24) {
-      kb[hour] += s.keyboard_events
-      ms[hour] += s.mouse_events
+  for (let from = props.dayStart; from < props.dayEnd;) {
+    const hour = new Date(from * 1000).getHours()
+    const to = Math.min(from + 3600, props.dayEnd)
+    for (const session of props.sessions) {
+      const start = Math.max(from, session.start_time)
+      const end = Math.min(to, session.end_time)
+      if (end <= start) continue
+      const allocate = (count: number) =>
+        Math.floor(count * ((end - session.start_time) / session.duration))
+        - Math.floor(count * ((start - session.start_time) / session.duration))
+      kb[hour] += allocate(session.keyboard_events)
+      ms[hour] += allocate(session.mouse_events)
     }
+    from = to
   }
   return { kb, ms }
 })
@@ -120,8 +129,8 @@ function formatNum(n: number): string {
 </script>
 
 <style scoped>
+.input-empty { color: var(--muted); }
 .input-stats {
-  background: #1c1c1c;
   border-radius: 8px;
   padding: 16px;
 }
@@ -149,7 +158,11 @@ function formatNum(n: number): string {
 }
 .counter-icon { font-size: 20px; }
 .counter-value { font-size: 24px; font-weight: 700; color: #eee; font-variant-numeric: tabular-nums; }
-.counter-label { font-size: 11px; color: #666; }
+.counter-label { font-size: 11px; color: var(--muted); }
+@media (max-width: 400px) {
+  .input-stats { padding: 0; }
+  .stats-row, .counters { gap: 12px; }
+}
 
 .hourly-chart { margin-top: 12px; }
 </style>

@@ -23,7 +23,7 @@
 | 项目 | 要求 |
 |------|------|
 | 操作系统 | Linux x64（SteamOS 3.x / Ubuntu / Arch / Debian 等） |
-| Node.js | 18.x 或以上 |
+| Node.js | 22.12 或以上 |
 | xdotool | Desktop Mode 下需要（Gaming Mode 下不需要） |
 | libxtst | `uiohook-napi` 的运行时依赖 |
 
@@ -265,3 +265,5 @@ A: 用 volta 管理 Node.js 可以避免这个问题（安装在用户目录，�
 curl https://get.volta.sh | bash && source ~/.bashrc
 volta install node tsx
 ```
+
+窗口标题默认不上报。需要采集标题时，在客户端 `.env` 中添加 `INCLUDE_WINDOW_TITLE=true`。心跳间隔可设置为 2–20 秒。

@@ -17,7 +17,7 @@
 
 | 项目 | 要求 |
 |------|------|
-| Node.js | 18.x 或以上 |
+| Node.js | 22.12 或以上 |
 | 现代浏览器 | Chrome 90+ / Firefox 88+ / Safari 15+ / Edge 90+ |
 
 ---
@@ -42,7 +42,7 @@ npm run dev          # 默认启动在 http://localhost:5173
 ```typescript
 server: {
   proxy: {
-    '/api': { target: 'http://localhost:3000', changeOrigin: true }
+    '/api': { target: 'http://127.0.0.1:3000', changeOrigin: true }
   }
 }
 ```
@@ -63,7 +63,7 @@ cd web && npm run build
 cd ../server && npm start
 ```
 
-浏览器访问 `http://your-vps:3000`（或配置了 HTTPS 的域名）。
+本机访问 `http://127.0.0.1:3000`。跨设备访问使用 HTTPS 反向代理。
 
 ### 方式二：Nginx 单独托管前端
 
@@ -102,7 +102,7 @@ server {
 
 ## 配置
 
-前端通过 `/api` 路径访问后端，无需额外配置。如果后端部署在不同域名，修改 `vite.config.ts` 中的代理目标：
+前端通过同源的 `/api` 路径访问后端。启用实例密钥后，打开看板会要求输入 API Key。密钥留在当前浏览器标签页的会话存储中，可用「锁定看板」清除。如果后端部署在不同域名，修改 `vite.config.ts` 中的代理目标：
 
 ```typescript
 proxy: {
@@ -149,18 +149,18 @@ proxy: {
 **Q: 看板打开后显示「暂无数据」**
 A: 确认服务端已启动，且至少有一台客户端发送过心跳数据。可先用 curl 手动发送测试心跳：
 ```bash
-curl -X POST http://localhost:3000/api/heartbeat \
+curl -X POST http://127.0.0.1:3000/api/heartbeat \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"device_id":"test","device_name":"Test","app_name":"Test App","device_type":"windows"}'
 ```
-然后等 30 秒（等 session 超时写库），刷新看板。
+间隔约 10 秒再发一次相同的请求，然后刷新看板。
 
 **Q: 时间线图上应用名称显示为进程名（如 `chrome.exe`）**
-A: Windows 客户端的 `active-win` 有时返回进程文件名而非友好名称。可在 Windows 客户端的 `window.ts` 中添加进程名映射（参见 Linux 客户端的 `FRIENDLY_NAMES` 对象）。
+A: Windows 采集器通过 PowerShell 获取前台进程，可在 `clients/windows/src/main/get-foreground.ps1` 中查看映射逻辑。
 
 **Q: 日视图的时区不对**
-A: 时间轴以浏览器本地时区显示。如果服务端和客户端所在时区不同，只要客户端发送的 `timestamp` 字段是准确的 Unix 时间戳，显示就应该是正确的。
+A: 时间轴和周视图以浏览器本地时区的午夜划分日期。如果服务端和客户端所在时区不同，只要客户端发送的 `timestamp` 字段是准确的 Unix 时间戳，显示就应该是正确的。
 
 **Q: 生产构建后页面空白**
 A: 检查 `web/dist/index.html` 是否存在，确认 `npm run build` 没有报错。常见原因是 TypeScript 类型错误阻止了构建（`vue-tsc` 会检查类型）。

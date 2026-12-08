@@ -13,7 +13,8 @@ import { getAppColor, formatDuration, formatTime } from '../utils/colors'
 const props = defineProps<{
   sessions: Session[]
   devices: Device[]
-  dayStart: number   // unix seconds of 00:00 local time
+  dayStart: number
+  dayEnd: number
 }>()
 
 // Unique device IDs that appear in the session list (preserving order)
@@ -25,7 +26,7 @@ const deviceLabel = (id: string) =>
 const option = computed(() => {
   const ids = deviceIds.value
   const dayStartMs = props.dayStart * 1000
-  const dayEndMs   = dayStartMs + 86400 * 1000
+  const dayEndMs   = props.dayEnd * 1000
 
   const data = props.sessions.map((s) => ({
     value: [
@@ -41,9 +42,10 @@ const option = computed(() => {
   return {
     backgroundColor: 'transparent',
     tooltip: {
+      renderMode: 'richText',
       formatter: (params: any) => {
         const [, start, end, appName, duration] = params.value as [number, number, number, string, number]
-        return `<b>${appName}</b><br/>${formatTime(start / 1000)} – ${formatTime(end / 1000)}<br/>${formatDuration(duration)}`
+        return `${appName}\n${formatTime(start / 1000)} – ${formatTime(end / 1000)}\n${formatDuration(duration)}`
       },
     },
     grid: { left: 8, right: 16, top: 8, bottom: 32, containLabel: true },
@@ -52,7 +54,8 @@ const option = computed(() => {
       min: dayStartMs,
       max: dayEndMs,
       axisLabel: {
-        color: '#888',
+        color: '#a69eac',
+        hideOverlap: true,
         formatter: (val: number) => {
           const d = new Date(val)
           return `${String(d.getHours()).padStart(2, '0')}:00`
@@ -63,7 +66,7 @@ const option = computed(() => {
     yAxis: {
       type: 'category',
       data: ids.map(deviceLabel),
-      axisLabel: { color: '#ccc' },
+      axisLabel: { color: '#ccc', width: 104, overflow: 'truncate' },
     },
     series: [
       {

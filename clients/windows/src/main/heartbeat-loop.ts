@@ -58,24 +58,26 @@ async function tick(): Promise<void> {
 
     let aiContext: Awaited<ReturnType<typeof describeScreen>> = null
     const aiEvery = cfg.aiScreenshotEvery || 6
-    if (cfg.anthropicApiKey && tickCount % aiEvery === 0) {
+    const timestamp = Math.floor(Date.now() / 1000)
+    if (!isScreenLocked() && cfg.anthropicApiKey && tickCount % aiEvery === 0) {
       const shot = await captureScreen()
       if (shot) {
         aiContext = await describeScreen(shot, cfg.anthropicApiKey, cfg.aiModel)
       }
     }
 
-    await sendHeartbeat(cfg.serverUrl, cfg.apiKey, {
+    const sent = await sendHeartbeat(cfg.serverUrl, cfg.apiKey, {
       device_id:    cfg.deviceId,
       device_name:  cfg.deviceName,
       device_type:  process.platform === 'darwin' ? 'macos' : 'windows',
       app_name:     appName,
-      app_title:    appTitle,
+      timestamp,
+      ...(cfg.includeWindowTitle && appTitle ? { app_title: appTitle.slice(0, 4096) } : {}),
       input_events: inputCounts,
       ...(aiContext ? { ai_context: aiContext } : {}),
     })
 
-    if (inputCounts.keyboard > 0 || inputCounts.mouse > 0) {
+    if (sent && (inputCounts.keyboard > 0 || inputCounts.mouse > 0)) {
       pushEnergyUpdate().catch(() => {})
       syncDailyInput(inputCounts.keyboard, inputCounts.mouse).catch(() => {})
       pushLevelUpdate().catch(() => {})

@@ -42,15 +42,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { getLeaderboardDaily, getLeaderboardWeekly } from '../api/client'
-
-interface LeaderboardEntry {
-  user_id: string
-  display_name: string
-  cat_color: string
-  keyboard_count: number
-  mouse_count: number
-}
+import { getLeaderboardDaily, getLeaderboardWeekly, type LeaderboardEntry } from '../api/client'
 
 const props = defineProps<{ userId: string }>()
 

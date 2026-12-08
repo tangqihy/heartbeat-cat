@@ -19,7 +19,10 @@ export function connectWs(): void {
 
   const wsUrl = cfg.serverUrl.replace(/^http/, 'ws') + `/ws?user_id=${cfg.userId}`
   try {
-    ws = new WebSocket(wsUrl)
+    ws = new WebSocket(wsUrl, {
+      handshakeTimeout: 8_000,
+      headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : undefined,
+    })
   } catch {
     scheduleReconnect()
     return
@@ -37,10 +40,10 @@ export function connectWs(): void {
     } catch {}
   })
 
-  ws.on('close', () => {
+  ws.on('close', (code) => {
     console.log('[ws] disconnected')
     ws = null
-    scheduleReconnect()
+    if (code !== 4003) scheduleReconnect()
   })
 
   ws.on('error', (err) => {
@@ -53,6 +56,7 @@ export function disconnectWs(): void {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
   if (ws) {
     ws.removeAllListeners()
+    ws.on('error', () => {})
     ws.close()
     ws = null
   }

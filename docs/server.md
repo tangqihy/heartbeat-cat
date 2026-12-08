@@ -8,7 +8,7 @@
 
 | 项目 | 要求 |
 |------|------|
-| Node.js | 18.x 或以上 |
+| Node.js | 22.12 或以上 |
 | 操作系统 | Linux（推荐 Ubuntu 22.04）、macOS、Windows |
 | 磁盘空间 | 数据库约 1 MB / 10 万条 session（可忽略不计） |
 | 内存 | 最低 256 MB（单进程） |
@@ -33,16 +33,16 @@ npm run dev                # 开发模式（自动重载）
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|:----:|--------|------|
-| `API_KEY` | ✅ | — | 客户端鉴权密钥。推荐生成：`openssl rand -hex 32` |
+| `API_KEY` | 生产或非回环地址 | — | 所有数据 API 和 WebSocket 共用实例密钥。用 `openssl rand -hex 32` 生成 |
 | `PORT` | | `3000` | HTTP 监听端口 |
-| `HOST` | | `0.0.0.0` | 监听地址。`0.0.0.0` 表示接受所有来源 |
+| `HOST` | | `127.0.0.1` | 监听地址。可在同机使用 HTTPS 代理对外提供服务 |
 | `DATABASE_PATH` | | `./heartbeat.db` | SQLite 文件路径，相对于 server/ 目录 |
 
 **.env 示例：**
 ```dotenv
-API_KEY=a1b2c3d4e5f6...    # 用 openssl rand -hex 32 生成
+API_KEY=                         # 填入 openssl rand -hex 32 生成的密钥
 PORT=3000
-HOST=0.0.0.0
+HOST=127.0.0.1
 DATABASE_PATH=./heartbeat.db
 ```
 
@@ -177,9 +177,11 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ---
 
+仓库的 `v*` 标签会触发 GitHub 镜像和客户端构建。若配置了自动部署，`DEPLOY_KNOWN_HOSTS` 需保存经确认的服务器 SSH 主机密钥，`API_KEY` 使用 `openssl rand -hex 32` 生成的值。自动部署的容器同样通过服务器回环地址接入反向代理。
+
 ## API 参考
 
-所有时间戳均为 **Unix 秒级时间戳**。
+所有时间戳均为 **Unix 秒级时间戳**。除 `/health` 和页面资源外，启用密钥的实例需要对 API 和 WebSocket 握手发送 `Authorization: Bearer <API_KEY>`。
 
 ### POST /api/heartbeat
 
@@ -243,6 +245,7 @@ Content-Type: application/json
 |------|:----:|------|
 | `start` | ✅ | 起始 Unix 时间戳（秒） |
 | `end` | ✅ | 结束 Unix 时间戳（秒） |
+| `user_id` | | 仅查询指定猫咪档案关联的设备 |
 | `device_id` | | 指定设备；省略或填 `all` 表示全部设备 |
 
 **响应示例：**
@@ -257,7 +260,7 @@ Content-Type: application/json
 
 ### GET /api/usage/timeline
 
-获取时间范围内的原始 session 列表，用于甘特图展示。
+返回与范围相交的会话，并裁剪到查询起止时刻。跨边界会话的键鼠次数按时长分摊。
 
 **查询参数：** 同 `/api/usage/summary`
 
@@ -288,6 +291,7 @@ Content-Type: application/json
 | 参数 | 必填 | 说明 |
 |------|:----:|------|
 | `week_start` | ✅ | 周一 00:00:00 的 Unix 时间戳（秒，由前端按本地时区计算） |
+| `day_bounds` | | 逗号分隔的 8 个本地日界线，从周一到次周周一，首个值等于 `week_start`。省略时按 24 小时切分 |
 | `device_id` | | 指定设备；省略或填 `all` 表示全部设备 |
 
 **响应示例：**
@@ -309,11 +313,9 @@ Content-Type: application/json
 
 ### 备份
 
-```bash
-# 方式一：直接复制文件（简单）
-cp server/heartbeat.db server/heartbeat.db.bak
+数据库使用 WAL。通过 SQLite 在线备份命令获取一致快照：
 
-# 方式二：SQLite 在线备份（安全，不影响正在运行的服务）
+```sh
 sqlite3 server/heartbeat.db ".backup server/heartbeat_$(date +%Y%m%d).db"
 ```
 
@@ -363,7 +365,7 @@ rm server/heartbeat.db
 A: 运行 `npm install`，或在 Linux 上执行 `npm install --build-from-source`
 
 **Q: 收到心跳但数据库没有数据**
-A: session 在会话结束后才写入数据库。连续使用同一应用时，session 保持在内存中；切换应用或超过 30 秒无心跳后才会落盘。可通过 `/api/usage/timeline` 验证（需要已完成的 session）。
+A: 服务端每次收到心跳都更新 SQLite。首个心跳时长为零，已有第二次有效心跳或收到 iOS 关闭事件后，时长会显示在看板。桌面端间隔超过 30 秒会另开会话，离线时间不会计入。
 
 **Q: 端口 3000 已被占用**
 A: 修改 `.env` 中的 `PORT`，同时更新所有客户端的 `SERVER_URL`。
