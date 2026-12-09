@@ -10,6 +10,7 @@ export interface HeartbeatPayload {
   segment_id: string
   input_date: string
   input_events: { keyboard: number; mouse: number }
+  interaction_minutes?: number[]
   ai_context?: ScreenContext
 }
 

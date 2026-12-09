@@ -172,3 +172,89 @@ describe('Multi-device timing', () => {
     })
   })
 })
+
+describe('Interaction minutes', () => {
+  function beat(device: string, ts: number, minutes?: number[], extra: Record<string, string> = {}) {
+    return app.inject({
+      method: 'POST', url: '/api/heartbeat', headers: auth,
+      payload: {
+        device_id: device, device_name: device, device_type: 'macos', app_name: 'Editor',
+        timestamp: ts, input_events: { keyboard: 1, mouse: 0 },
+        ...(minutes === undefined ? {} : { interaction_minutes: minutes }),
+        ...extra,
+      },
+    })
+  }
+
+  async function day(deviceId = 'all', mode = 'device_sum', first = start) {
+    const query = new URLSearchParams({
+      start: String(first), end: String(first + DAY), device_id: deviceId, usage_mode: mode,
+    })
+    const response = await app.inject({ url: `/api/usage/day-report?${query}`, headers: auth })
+    expect(response.statusCode).toBe(200)
+    return response.json()
+  }
+
+  it('counts occupied minutes, deduplicates reports across devices, and preserves foreground time', async () => {
+    expect((await beat('desk', start + 5, [start])).statusCode).toBe(200)
+    await beat('desk', start + 5, [start])
+    await beat('desk', start + 25, [])
+    await beat('desk', start + 66, [start + 60])
+    await beat('second', start + 10, [start])
+    await beat('second', start + 22, [])
+
+    const sum = await day()
+    const unique = await day('all', 'deduplicated')
+    expect(sum.interaction_minutes).toBe(3)
+    expect(unique.interaction_minutes).toBe(2)
+    expect(sum.summary[0].total_duration).toBe(32)
+    expect(unique.summary[0].total_duration).toBe(20)
+    expect(sum.timeline).toEqual(unique.timeline)
+    expect((await day('second')).interaction_minutes).toBe(1)
+  })
+
+  it('distinguishes unreported data from a monitored minute with no input', async () => {
+    await beat('legacy', start + 4)
+    await beat('quiet', start + 4, [])
+    await beat('locked', start + 4, [start], { app_name: 'Screen Locked' })
+    await beat('iphone', start + 4, [start], { device_type: 'ios', event: 'open' })
+    expect((await day('legacy')).interaction_minutes).toBeNull()
+    expect((await day('quiet')).interaction_minutes).toBe(0)
+    expect((await day('locked')).interaction_minutes).toBeNull()
+    expect((await day('iphone')).interaction_minutes).toBeNull()
+    expect((await day()).interaction_minutes).toBe(0)
+  })
+
+  it('keeps the actual calendar minute when the next report crosses midnight', async () => {
+    expect((await beat('desk', start + 5, [start - 60, start])).statusCode).toBe(200)
+    expect((await day('desk', 'device_sum', start - DAY)).interaction_minutes).toBe(1)
+    expect((await day('desk')).interaction_minutes).toBe(1)
+  })
+
+  it('compares only completed minutes before each weekly cutoff', async () => {
+    for (const period of [previous, current]) {
+      const anchor = period[2] + 3600
+      expect((await beat('desk', anchor + 10, [anchor - 60, anchor])).statusCode).toBe(200)
+      expect((await beat('second', anchor + 15, [anchor - 60])).statusCode).toBe(200)
+    }
+
+    const params = new URLSearchParams({
+      day_bounds: current.join(','), previous_day_bounds: previous.join(','),
+      until: String(current[2] + 3620), previous_until: String(previous[2] + 3620),
+      usage_mode: 'deduplicated',
+    })
+    const result = await app.inject({ url: `/api/usage/weekly-comparison?${params}`, headers: auth })
+    expect(result.statusCode).toBe(200)
+    expect(result.json().interaction).toEqual({
+      current: [null, null, 1, null, null, null, null],
+      previous: [null, null, 1, null, null, null, null],
+    })
+  })
+
+  it('rejects malformed or out-of-window minute markers', async () => {
+    for (const minutes of [[start + 1], [start + 60], [start - 360], [start, start]]) {
+      expect((await beat('desk', start + 4, minutes)).statusCode).toBe(400)
+    }
+    expect((await day('desk')).interaction_minutes).toBeNull()
+  })
+})

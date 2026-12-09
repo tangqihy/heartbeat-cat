@@ -205,6 +205,7 @@ Content-Type: application/json
   "event":       "open",             // 可选：open | close（iOS 专用）
   "segment_id":  "observation-id",    // 桌面端观察区间，空闲、暂停或重启后换新
   "input_date":  "2026-12-09",        // 桌面端采集所在地的自然日，补传时使用采集日
+  "interaction_minutes": [1699999980], // 可选：发生过键鼠输入的分钟起始 Unix 秒，值须为 60 的倍数
   "input_events": {                  // 可选，本次间隔内的输入计数
     "keyboard": 42,
     "mouse": 8
@@ -222,6 +223,8 @@ Content-Type: application/json
 **响应：** `{"ok": true}`
 
 ---
+
+`interaction_minutes` 只传去重后的 UTC 分钟起点，最多 6 项，每项须在采样所属分钟及此前 5 分钟之内。具备分钟采集能力的客户端可用空数组上报无输入，旧客户端省略此字段。SQLite 每台设备每分钟只保留是否发生过输入。日视图响应的 `interaction_minutes` 为整数或 `null`，周报响应的 `interaction.current` 和 `interaction.previous` 为星期一到星期日各 7 项。两种响应都只统计已结束的分钟；`null` 表示这个时段未收到分钟级记录。
 
 ### GET /api/devices
 

@@ -32,7 +32,7 @@
 
       <section class="metrics" aria-label="时长概览">
         <article class="metric panel current">
-          <p><span class="swatch"></span>{{ selectedLabel }}前台时长</p>
+          <p><span class="swatch"></span>{{ selectedLabel }}前台停留时长</p>
           <strong data-testid="current-total">{{ formatDuration(summary.totals.current) }}</strong>
         </article>
         <article class="metric panel previous">
@@ -92,6 +92,8 @@
         </section>
       </div>
       <p v-else class="report-message panel">这两个统计时段暂无应用记录。</p>
+
+      <WeekInteraction :current-label="selectedLabel" :description="interactionDescription(usageMode, deviceId)" :days="interactionDays" @export="exportInteraction" />
 
       <section v-if="summary.apps.length" class="panel report-card app-card">
         <div class="card-header">
@@ -160,7 +162,8 @@ import { api, type UsageMode, type WeeklyComparison } from '../api/client'
 import { formatDuration } from '../utils/colors'
 import { comparisonWindow, monday, shiftDay, summarizeWeek, WEEKDAYS, type ComparedApp } from '../utils/weekly-comparison'
 import AppWordCloud from '../components/AppWordCloud.vue'
-import { csvScope, downloadUsageCsv, localDateKey, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
+import WeekInteraction from '../components/WeekInteraction.vue'
+import { csvScope, downloadUsageCsv, localDateKey, interactionDescription, INTERACTION_HEADER, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
 
 const props = defineProps<{ deviceId: string; deviceName: string; usageMode: UsageMode; refresh: number }>()
 
@@ -187,6 +190,15 @@ const isPartial = computed(() => windowUsed.value && windowUsed.value.until < wi
 const includedDays = computed(() => {
   const window = windowUsed.value
   return window ? window.bounds.slice(0, 7).filter(day => day < window.until).length : 0
+})
+const interactionDays = computed(() => {
+  const data = report.value?.interaction
+  const length = Math.min(includedDays.value, workdays.value ? 5 : 7)
+  return WEEKDAYS.slice(0, length).map((name, index) => ({
+    name,
+    current: data?.current[index] ?? null,
+    previous: data?.previous[index] ?? null,
+  }))
 })
 const cutoffLabel = computed(() => {
   if (!windowUsed.value) return ''
@@ -245,6 +257,23 @@ function exportWeek(): void {
   downloadUsageCsv(`heartbeat-cat-week-${date}-${props.usageMode}.csv`,
     ['日期', '对比时段', '统计截止（UTC）', ...SCOPE_HEADERS, '应用', '分类', ...USAGE_HEADERS],
     exportRows.value)
+}
+
+function exportInteraction(): void {
+  const ranges = windowUsed.value
+  if (!ranges) return
+  const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
+  const periods = [
+    { key: 'current', label: selectedLabel.value, bounds: ranges.bounds, until: ranges.until },
+    { key: 'previous', label: '前一周', bounds: ranges.previousBounds, until: ranges.previousUntil },
+  ] as const
+  const rows = periods.flatMap(({ key, label, bounds, until }) =>
+    interactionDays.value.map((day, index) => [
+      localDateKey(bounds[index]), label, new Date(until * 1000).toISOString(), ...scope, day[key] ?? '',
+    ]),
+  )
+  downloadUsageCsv(`heartbeat-cat-week-interaction-${localDateKey(ranges.bounds[0])}-${props.usageMode}.csv`,
+    ['日期', '对比时段', '统计截止（UTC）', ...SCOPE_HEADERS, INTERACTION_HEADER], rows)
 }
 
 const wordCloudItems = computed(() => (summary.value?.apps ?? []).filter(application => application.current)

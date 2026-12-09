@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { stmts } from '../db/index'
 import { describeAppCategory, getAllCategories, isLockScreenApp } from '../services/app-category'
 import { aggregate, clip, summarizeRange, type UsageMode } from '../services/usage-report'
+import { interactionTotal, interactionWeek, readInteractionMinutes } from '../services/interaction-minutes'
 import type { Session } from '../services/session'
 
 interface RangeQuery {
@@ -109,7 +110,11 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
     const { device_id, usage_mode = 'device_sum' } = req.query
     const rows = getSessions(start, end, device_id)
     const summary = summarizeRange(rows.filter(row => !isLockScreenApp(row.app_name)), start, end, usage_mode)
-    return { summary, timeline: clip(rows, start, end) }
+    const interactionEnd = Math.min(end, Math.floor(Date.now() / 1000))
+    const interactionMinutes = interactionTotal(
+      readInteractionMinutes(start, interactionEnd, device_id), start, interactionEnd, usage_mode,
+    )
+    return { summary, timeline: clip(rows, start, end), interaction_minutes: interactionMinutes }
   })
 
   const weekSchema = {
@@ -158,10 +163,15 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
       .filter(session => !isLockScreenApp(session.app_name))
     const current = aggregateWeek(rows, bounds, until, usage_mode)
     const previous = aggregateWeek(rows, previousBounds, previousUntil, usage_mode)
+    const input = readInteractionMinutes(previousBounds[0], until, device_id)
     const names = new Set([...current, ...previous].map(row => row.app_name))
     return {
       current,
       previous,
+      interaction: {
+        current: interactionWeek(input, bounds, until, usage_mode),
+        previous: interactionWeek(input, previousBounds, previousUntil, usage_mode),
+      },
       applications: [...names].map(describeAppCategory),
       categories: getAllCategories(),
     }

@@ -4,8 +4,9 @@ import { recordSession } from '../services/session'
 import { accumulateEnergy } from '../services/energy'
 import { accumulateResources } from '../services/resources'
 import { getCategoryQualityBonus } from '../services/intensity'
-import { categorizeApp } from '../services/app-category'
+import { categorizeApp, isLockScreenApp } from '../services/app-category'
 import { notifyAchievements } from '../services/achievements'
+import { INPUT_MINUTE_LOOKBACK, MINUTE_SECONDS, minuteFloor, recordInputMinutes } from '../services/interaction-minutes'
 
 interface InputEvents {
   keyboard: number
@@ -33,6 +34,7 @@ interface HeartbeatBody {
   segment_id?:  string
   input_date?:  string
   input_events?: InputEvents
+  interaction_minutes?: number[]
   ai_context?:   AiContext
 }
 
@@ -56,6 +58,10 @@ const bodySchema = {
       type: 'object',
       required: ['keyboard', 'mouse'],
       properties: { keyboard: inputCount, mouse: inputCount },
+    },
+    interaction_minutes: {
+      type: 'array', maxItems: INPUT_MINUTE_LOOKBACK / MINUTE_SECONDS + 1, uniqueItems: true,
+      items: { type: 'integer', minimum: MINUTE_SECONDS, multipleOf: MINUTE_SECONDS },
     },
     ai_context: {
       type: 'object',
@@ -88,6 +94,10 @@ const storeHeartbeat = db.transaction((body: HeartbeatBody, ts: number) => {
     timestamp: ts, event, segmentId: segment_id, input: input_events,
   })
 
+  if (body.interaction_minutes && !event && !isLockScreenApp(app_name) && device_type !== 'ios') {
+    recordInputMinutes(device_id, ts, body.interaction_minutes)
+  }
+
   if (ai_context && event !== 'close') {
     stmts.insertSnapshot.run({
       device_id,
@@ -119,6 +129,10 @@ export async function heartbeatRoutes(app: FastifyInstance): Promise<void> {
       const ts = req.body.timestamp ?? now
       if (ts > now + 300) {
         return reply.code(400).send({ error: 'Timestamp is too far in the future' })
+      }
+      const minute = minuteFloor(ts)
+      if (req.body.interaction_minutes?.some(value => value > minute || value < minute - INPUT_MINUTE_LOOKBACK)) {
+        return reply.code(400).send({ error: 'Interaction minutes are outside the heartbeat window' })
       }
       const inputDate = req.body.input_date
       if (inputDate) {

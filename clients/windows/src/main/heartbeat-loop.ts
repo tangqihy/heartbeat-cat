@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { app, powerMonitor } from 'electron'
+import { app, powerMonitor, systemPreferences } from 'electron'
 import { deviceSource, getConfig, saveConfig } from './config-store'
 import { localDateKey } from './activity-snapshot'
 import { getForegroundApp } from './window-tracker'
-import { getInputCounts, resetInputCounts, setInputEnabled } from './input'
+import { clearInteractionMinutes, getInputCounts, getInteractionMinutes, resetInputCounts, setInputEnabled } from './input'
 import { sendHeartbeat } from './heartbeat'
 import { HeartbeatQueue } from './heartbeat-queue'
 import { captureScreen } from './screenshot'
@@ -80,6 +80,7 @@ function interrupt(): void {
   segment = randomUUID()
   tickCount = 0
   resetInputCounts()
+  clearInteractionMinutes()
   updateStatus(blocked() ?? 'no-foreground')
 }
 
@@ -138,7 +139,11 @@ async function sample(): Promise<void> {
     const timestamp = Math.floor(now.getTime() / 1000)
     if (timestamp <= lastCaptured) return
     const input = getInputCounts()
+    const minutes = getInteractionMinutes(timestamp)
+    const canReportMinutes = minutes && (minutes.length > 0 || process.platform !== 'darwin'
+      || systemPreferences.isTrustedAccessibilityClient(false))
     resetInputCounts()
+    clearInteractionMinutes()
     lastCaptured = timestamp
 
     let context: Awaited<ReturnType<typeof describeScreen>> = null
@@ -163,6 +168,7 @@ async function sample(): Promise<void> {
       segment_id: segment,
       input_date: localDateKey(now),
       input_events: input,
+      ...(canReportMinutes ? { interaction_minutes: minutes } : {}),
       ...(cfg.includeWindowTitle && foreground.title ? { app_title: foreground.title.slice(0, 4096) } : {}),
       ...(context ? { ai_context: context } : {}),
     })

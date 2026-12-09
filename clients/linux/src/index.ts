@@ -15,7 +15,7 @@
  *   systemctl --user enable --now heartbeat
  */
 import 'dotenv/config'
-import { startInputHook, getInputCounts, resetInputCounts, stopInputHook } from './input'
+import { acknowledgeInteractionMinutes, getInteractionMinutes, startInputHook, getInputCounts, resetInputCounts, stopInputHook } from './input'
 import { getForegroundApp } from './window'
 import { sendHeartbeat }    from './heartbeat'
 import { captureScreen }    from './screenshot'
@@ -41,6 +41,7 @@ async function tick(): Promise<void> {
 
   const timestamp = Math.floor(Date.now() / 1000)
   const inputCounts = getInputCounts()
+  const minutes = getInteractionMinutes(timestamp)
   resetInputCounts()
 
   let aiContext: Awaited<ReturnType<typeof describeScreen>> = null
@@ -49,7 +50,7 @@ async function tick(): Promise<void> {
     if (screenshot) aiContext = await describeScreen(screenshot)
   }
 
-  await sendHeartbeat({
+  const accepted = await sendHeartbeat({
     device_id:    DEVICE_ID,
     device_name:  DEVICE_NAME,
     device_type:  'linux',
@@ -57,8 +58,10 @@ async function tick(): Promise<void> {
     timestamp,
     ...(process.env.INCLUDE_WINDOW_TITLE === 'true' && app.title ? { app_title: app.title.slice(0, 4096) } : {}),
     input_events: inputCounts,
+    ...(minutes ? { interaction_minutes: minutes } : {}),
     ...(aiContext ? { ai_context: aiContext } : {}),
   })
+  if (accepted && minutes) acknowledgeInteractionMinutes(minutes)
 }
 
 // ── Startup ───────────────────────────────────────────────────────────────

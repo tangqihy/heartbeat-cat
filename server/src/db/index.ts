@@ -23,6 +23,15 @@ db.exec(`
     category TEXT CHECK (category IN ('office', 'devtool', 'game', 'browser', 'chat'))
   );
 
+  CREATE TABLE IF NOT EXISTS interaction_minutes (
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    minute_start INTEGER NOT NULL,
+    had_input INTEGER NOT NULL CHECK (had_input IN (0, 1)),
+    PRIMARY KEY (device_id, minute_start)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_interaction_minute ON interaction_minutes(minute_start);
+
   CREATE TABLE IF NOT EXISTS sessions (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id        TEXT    NOT NULL,
@@ -293,6 +302,23 @@ try {
 } catch {}
 
 export const stmts = {
+  recordInteractionMinute: db.prepare(`
+    INSERT INTO interaction_minutes (device_id, minute_start, had_input)
+    VALUES (@device_id, @minute_start, @had_input)
+    ON CONFLICT(device_id, minute_start) DO UPDATE SET had_input = 1
+    WHERE excluded.had_input > interaction_minutes.had_input
+  `),
+
+  readDeviceInteractionMinutes: db.prepare(`
+    SELECT minute_start, had_input FROM interaction_minutes
+    WHERE device_id = @device_id AND minute_start >= @start AND minute_start < @end
+  `),
+
+  readInteractionMinutes: db.prepare(`
+    SELECT minute_start, had_input FROM interaction_minutes
+    WHERE minute_start >= @start AND minute_start < @end
+  `),
+
   getCategoryOverride: db.prepare('SELECT category FROM app_category_overrides WHERE app_key = @app_key'),
 
   setCategoryOverride: db.prepare(`

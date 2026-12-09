@@ -12,9 +12,32 @@ let onInputCb: ((type: 'keyboard' | 'mouse') => void) | null = null
 let hookModule: typeof import('uiohook-napi') | null = null
 
 const pressedKeys = new Set<number>()
+const interactionMinutes = new Set<number>()
+const RECENT_MINUTES = 5
+
+function markInteraction(): void {
+  if (!enabled) return
+  const minute = Math.floor(Date.now() / 60_000) * 60
+  if (interactionMinutes.has(minute)) return
+  interactionMinutes.add(minute)
+  for (const entry of interactionMinutes) {
+    if (entry < minute - RECENT_MINUTES * 60) interactionMinutes.delete(entry)
+  }
+}
+
+export function getInteractionMinutes(timestamp: number): number[] | undefined {
+  if (!hookReady) return undefined
+  const minute = Math.floor(timestamp / 60) * 60
+  return [...interactionMinutes].filter(entry => entry <= minute && entry >= minute - RECENT_MINUTES * 60)
+}
+
+export function clearInteractionMinutes(): void {
+  interactionMinutes.clear()
+}
 
 function onKeydown(e: { keycode: number }): void {
   if (!enabled) return
+  markInteraction()
   if (pressedKeys.has(e.keycode)) return
   pressedKeys.add(e.keycode)
   keyboardCount++
@@ -28,6 +51,7 @@ function onKeyup(e: { keycode: number }): void {
 function onMousedown(): void {
   if (!enabled) return
   mouseCount++
+  markInteraction()
   onInputCb?.('mouse')
 }
 
@@ -41,6 +65,8 @@ export async function startInputHook(): Promise<void> {
   uIOhook.on('keydown', onKeydown as any)
   uIOhook.on('keyup', onKeyup as any)
   uIOhook.on('mousedown', onMousedown)
+  uIOhook.on('mousemove', markInteraction)
+  uIOhook.on('wheel', markInteraction)
   uIOhook.start()
   hookReady = true
 }
@@ -54,6 +80,7 @@ export function setInputEnabled(next: boolean): void {
   enabled = next
   if (!enabled) {
     resetInputCounts()
+    clearInteractionMinutes()
     pressedKeys.clear()
   }
 }
@@ -73,6 +100,9 @@ export function stopInputHook(): void {
   uIOhook.off('keydown', onKeydown as any)
   uIOhook.off('keyup', onKeyup as any)
   uIOhook.off('mousedown', onMousedown)
+  uIOhook.off('mousemove', markInteraction)
+  uIOhook.off('wheel', markInteraction)
+  clearInteractionMinutes()
   pressedKeys.clear()
   uIOhook.stop()
   hookReady = false

@@ -33,6 +33,7 @@ export type UsageMode = 'device_sum' | 'deduplicated'
 export interface DayReport {
   summary: UsageSummary[]
   timeline: Session[]
+  interaction_minutes: number | null
 }
 
 export interface WeeklyEntry extends UsageSummary {
@@ -58,6 +59,7 @@ export interface AppClassification {
 export interface WeeklyComparison {
   current: WeeklyEntry[]
   previous: WeeklyEntry[]
+  interaction: { current: Array<number | null>; previous: Array<number | null> }
   applications: AppClassification[]
   categories: Record<string, AppCategoryMeta>
 }

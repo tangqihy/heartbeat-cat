@@ -14,7 +14,7 @@
 | 2 | `xdotool getactivewindow`（依次尝试 `$DISPLAY`、`:0`、`:1`） | Desktop Mode，X11 |
 
 **输入计数**：通过 `uiohook-napi` 的 X11 全局钩子统计键鼠次数（仅计数，不记录内容）。
-**Gaming Mode 注意**：游戏输入经过 Gamescope（Wayland），绕过 X11 钩子，计数会为 0，这是正常行为。
+**交互时长**：X11 钩子可用时，客户端会上报发生过键盘、鼠标点击、移动或滚动的分钟起点。Gamescope 或 Wayland 的输入无法通过该钩子完整获取，这些会话继续上报前台停留，交互时长显示为暂无记录。
 
 ---
 

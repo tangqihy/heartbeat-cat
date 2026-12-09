@@ -5,7 +5,7 @@
   "main": "dist/main/index.js",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test tests/focus-session.test.cjs",
+    "test": "npm run build && node --test tests/focus-session.test.cjs tests/interaction-minutes.test.cjs",
     "dev": "tsc && electron .",
     "start": "electron .",
     "dist": "tsc && electron-builder"

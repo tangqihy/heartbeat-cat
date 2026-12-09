@@ -10,47 +10,56 @@
 
     <div class="loading" v-if="loading" role="status">正在加载活动…</div>
     <div class="error" v-else-if="error" role="alert">{{ error }} <button class="secondary" @click="load">重试</button></div>
-    <section v-else-if="!sessions.length" class="panel empty-day">
-      <h2>这一天暂无使用记录</h2>
-      <p>桌面客户端连续发送两次心跳后，时长就会显示。iOS 会在关闭应用后记录时长。</p>
-      <button class="secondary" @click="load">刷新记录</button>
-    </section>
-
     <template v-else>
-      <div class="stats">
-        <div class="panel stat"><span>前台使用时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>{{ usageDescription(usageMode, deviceId) }}</small></div>
+      <div v-if="sessions.length" class="stats">
+        <div class="panel stat"><span>前台停留时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>{{ usageDescription(usageMode, deviceId) }}</small></div>
         <div class="panel stat"><span>使用过的应用</span><b>{{ recordedApps.length }}</b></div>
         <div class="panel stat"><span>使用最多</span><b>{{ recordedApps[0]?.app_name ?? '—' }}</b><small v-if="recordedApps.length">{{ formatDuration(recordedApps[0].total_duration) }}</small></div>
       </div>
-      <section class="section panel">
-        <h2 class="section-title">活动时间线</h2>
-        <p v-if="usageMode === 'deduplicated'" class="timeline-note">时间线保留各设备的原始活动，输入次数按各设备实测值相加。</p>
-        <div class="chart-box timeline-box">
-          <TimelineChart :sessions="sessions" :devices="devices" :day-start="dayStart" :day-end="dayEnd" />
+      <section class="panel interaction-day" aria-labelledby="interaction-heading">
+        <div>
+          <h2 id="interaction-heading">交互时长</h2>
+          <strong data-testid="day-interaction">{{ interactionMinutes === null ? '暂无分钟级记录' : `${interactionMinutes} 分钟` }}</strong>
+          <p>{{ interactionDescription(usageMode, deviceId) }}</p>
         </div>
-      </section>
-      <!-- App usage horizontal bars（不含锁屏） -->
-      <section class="section panel">
-        <h2 class="section-title">应用使用时长（不含锁屏）</h2>
-        <div class="chart-box" :style="{ height: barChartHeight }">
-          <AppUsageBar :items="recordedApps" />
-        </div>
+        <button class="secondary" :disabled="interactionMinutes === null" @click="exportInteraction">导出交互 CSV</button>
       </section>
 
-      <!-- Word cloud -->
-      <section class="section panel" v-if="recordedApps.length">
-        <h2 class="section-title">应用使用 文字云</h2>
-        <div class="chart-box word-cloud-box">
-          <AppWordCloud :items="recordedApps" />
-        </div>
+      <section v-if="!sessions.length" class="panel empty-day">
+        <h2>这一天暂无前台停留记录</h2>
+        <p>桌面客户端连续发送两次心跳后，时长就会显示。iOS 会在关闭应用后记录时长。</p>
+        <button class="secondary" @click="load">刷新记录</button>
       </section>
+      <template v-else>
+        <section class="section panel">
+          <h2 class="section-title">活动时间线</h2>
+          <p v-if="usageMode === 'deduplicated'" class="timeline-note">时间线保留各设备的原始活动，输入次数按各设备实测值相加。</p>
+          <div class="chart-box timeline-box">
+            <TimelineChart :sessions="sessions" :devices="devices" :day-start="dayStart" :day-end="dayEnd" />
+          </div>
+        </section>
+        <!-- App usage horizontal bars（不含锁屏） -->
+        <section class="section panel">
+          <h2 class="section-title">应用使用时长（不含锁屏）</h2>
+          <div class="chart-box" :style="{ height: barChartHeight }">
+            <AppUsageBar :items="recordedApps" />
+          </div>
+        </section>
 
-      <!-- Input stats (Bongo Cat) -->
-      <section class="section panel">
-        <h2 class="section-title">输入活动</h2>
-        <InputStats :sessions="inputSessions" :day-start="dayStart" :day-end="dayEnd" />
-      </section>
+        <!-- Word cloud -->
+        <section class="section panel" v-if="recordedApps.length">
+          <h2 class="section-title">应用使用 文字云</h2>
+          <div class="chart-box word-cloud-box">
+            <AppWordCloud :items="recordedApps" />
+          </div>
+        </section>
 
+        <!-- Input stats (Bongo Cat) -->
+        <section class="section panel">
+          <h2 class="section-title">输入活动</h2>
+          <InputStats :sessions="inputSessions" :day-start="dayStart" :day-end="dayEnd" />
+        </section>
+      </template>
     </template>
   </div>
 </template>
@@ -63,7 +72,7 @@ import AppUsageBar from '../components/AppUsageBar.vue'
 import AppWordCloud from '../components/AppWordCloud.vue'
 import TimelineChart from '../components/TimelineChart.vue'
 import InputStats from '../components/InputStats.vue'
-import { csvScope, downloadUsageCsv, localDateKey, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
+import { csvScope, downloadUsageCsv, localDateKey, interactionDescription, INTERACTION_HEADER, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
 
 const props = defineProps<{ deviceId: string; deviceName: string; devices: Device[]; usageMode: UsageMode; refresh: number }>()
 
@@ -75,6 +84,7 @@ const loading  = ref(false)
 const error    = ref('')
 const summary  = ref<UsageSummary[]>([])
 const sessions = ref<Session[]>([])
+const interactionMinutes = ref<number | null>(null)
 
 // --- Computed ---
 const dayStart = computed(() => Math.floor(cursor.value.getTime() / 1000))
@@ -118,11 +128,13 @@ async function load(): Promise<void> {
     if (id !== request) return
     summary.value = report.summary
     sessions.value = report.timeline
+    interactionMinutes.value = report.interaction_minutes ?? null
   } catch {
     if (id !== request) return
     error.value = '加载失败，请检查服务器连接'
     summary.value = []
     sessions.value = []
+    interactionMinutes.value = null
   } finally {
     if (id === request) loading.value = false
   }
@@ -134,6 +146,14 @@ function exportDay(): void {
   downloadUsageCsv(`heartbeat-cat-day-${date}-${props.usageMode}.csv`, ['日期', ...SCOPE_HEADERS, '应用', ...USAGE_HEADERS],
     summary.value.map(row => [date, ...scope, row.app_name, row.total_duration, row.total_keyboard, row.total_mouse]),
   )
+}
+
+function exportInteraction(): void {
+  if (interactionMinutes.value === null) return
+  const date = localDateKey(dayStart.value)
+  const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
+  downloadUsageCsv(`heartbeat-cat-day-interaction-${date}-${props.usageMode}.csv`,
+    ['日期', ...SCOPE_HEADERS, INTERACTION_HEADER], [[date, ...scope, interactionMinutes.value]])
 }
 
 watch([cursor, () => props.deviceId, () => props.usageMode, () => props.refresh], load, { immediate: true })
@@ -165,6 +185,9 @@ watch([cursor, () => props.deviceId, () => props.usageMode, () => props.refresh]
 
 .date-label { font-size: 16px; color: #eee; }
 
+.interaction-day { padding: clamp(12px, 2vw, 20px); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.interaction-day strong { display: block; margin-block: 6px; color: #c3ebdc; font-size: clamp(18px, 3vw, 27px); }
+.interaction-day p { color: var(--muted); font-size: 12px; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .stat { display: grid; align-content: start; gap: 6px; padding: clamp(12px, 2vw, 20px); color: var(--muted); }
 .stat b { color: var(--text); font-size: clamp(17px, 3vw, 27px); overflow-wrap: anywhere; }
