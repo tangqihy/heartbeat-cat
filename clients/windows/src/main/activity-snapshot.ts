@@ -20,6 +20,30 @@ export function activityDay(now: Date) {
   }
 }
 
+function* foregroundIntervals(sessions: ActivitySession[], deviceId: string, start: number, end: number) {
+  for (const session of sessions) {
+    if (session.device_id !== deviceId || session.app_name.trim().toLowerCase() === 'screen locked') continue
+    const from = Math.max(start, session.start_time)
+    const to = Math.min(end, session.end_time)
+    if (to > from) yield { session, from, to }
+  }
+}
+
+function rankApplications(applications: Map<string, number>): Array<[string, number]> {
+  return [...applications].sort((a, b) => b[1] - a[1])
+}
+
+export function summarizeForeground(sessions: ActivitySession[], deviceId: string, start: number, end: number) {
+  const applications = new Map<string, number>()
+  let seconds = 0
+  for (const { session, from, to } of foregroundIntervals(sessions, deviceId, start, end)) {
+    const duration = to - from
+    applications.set(session.app_name, (applications.get(session.app_name) ?? 0) + duration)
+    seconds += duration
+  }
+  return { seconds, apps: rankApplications(applications) }
+}
+
 export function summarizeActivity(sessions: ActivitySession[], deviceId: string, now: Date) {
   const { start, end } = activityDay(now)
   const observedUntil = Math.floor(now.getTime() / 1000)
@@ -29,13 +53,7 @@ export function summarizeActivity(sessions: ActivitySession[], deviceId: string,
   let keyboard = 0
   let mouse = 0
 
-  for (const session of sessions) {
-    // Keep the widget scoped even when a server used the legacy "all" device ID.
-    if (session.device_id !== deviceId || session.app_name.trim().toLowerCase() === 'screen locked') continue
-    const from = Math.max(start, session.start_time)
-    const to = Math.min(end, observedUntil, session.end_time)
-    if (to <= from) continue
-
+  for (const { session, from, to } of foregroundIntervals(sessions, deviceId, start, Math.min(end, observedUntil))) {
     const duration = to - from
     applications.set(session.app_name, (applications.get(session.app_name) ?? 0) + duration)
     total += duration
@@ -62,6 +80,6 @@ export function summarizeActivity(sessions: ActivitySession[], deviceId: string,
     keyboard,
     mouse,
     hours,
-    topApps: [...applications].sort((a, b) => b[1] - a[1]).slice(0, 3),
+    topApps: rankApplications(applications).slice(0, 3),
   }
 }

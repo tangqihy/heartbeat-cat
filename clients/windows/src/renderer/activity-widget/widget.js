@@ -13,6 +13,7 @@ let lastSnapshot
 let refreshTimer
 let request = 0
 let pinRevision = 0
+let captureState
 
 const hours = Array.from({ length: 24 }, () => {
   const element = document.createElement('div')
@@ -174,6 +175,7 @@ function showMode(next) {
 
 function showCapture(state) {
   if (!state) return
+  captureState = state
   const privacy = byId('privacy')
   const label = byId('capture-status')
   const descriptions = {
@@ -219,7 +221,9 @@ byId('dashboard').addEventListener('click', async () => {
 })
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') api.hide()
+  if (event.key !== 'Escape') return
+  if (document.querySelector('.widget').classList.contains('focus-open')) byId('focus-back').click()
+  else api.hide()
 })
 
 api.onSourceChanged(() => {

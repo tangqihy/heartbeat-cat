@@ -2,6 +2,7 @@ import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'node:crypto'
+import type { FocusHistory } from './focus-session'
 
 export interface ActivityWidgetSettings {
   visible: boolean
@@ -22,6 +23,7 @@ export interface AppConfig {
   showBongoCat:      boolean
   privacyPause:     number | 'manual' | null
   activityWidget:    ActivityWidgetSettings
+  focus:             FocusHistory
   includeWindowTitle: boolean
   userId:            string
   friendCode:        string
@@ -39,6 +41,7 @@ const DEFAULT_CONFIG: AppConfig = {
   showBongoCat:      true,
   privacyPause:     null,
   activityWidget:    { visible: true, pinned: false, compact: false },
+  focus:             {},
   includeWindowTitle: false,
   userId:            '',
   friendCode:        '',
@@ -56,7 +59,11 @@ export function loadConfig(): AppConfig {
     if (!fs.existsSync(p)) return saveConfig({})
     const raw = fs.readFileSync(p, 'utf-8')
     const saved = JSON.parse(raw) as Partial<AppConfig>
-    config = { ...DEFAULT_CONFIG, ...saved, activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget } }
+    config = {
+      ...DEFAULT_CONFIG, ...saved,
+      activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget },
+      focus: { ...saved.focus },
+    }
   } catch (err) {
     console.error('[config] failed to load:', (err as Error).message)
     config = { ...DEFAULT_CONFIG }
@@ -77,4 +84,8 @@ export function saveConfig(partial: Partial<AppConfig>): AppConfig {
 
 export function getConfig(): AppConfig {
   return config
+}
+
+export function deviceSource(cfg: Pick<AppConfig, 'serverUrl' | 'deviceId'>): string {
+  return JSON.stringify([cfg.serverUrl.replace(/\/+$/, ''), cfg.deviceId])
 }

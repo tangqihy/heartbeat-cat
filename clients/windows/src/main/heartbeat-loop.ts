@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { app, powerMonitor } from 'electron'
-import { getConfig, saveConfig } from './config-store'
+import { deviceSource, getConfig, saveConfig } from './config-store'
 import { localDateKey } from './activity-snapshot'
 import { getForegroundApp } from './window-tracker'
 import { getInputCounts, resetInputCounts, setInputEnabled } from './input'
@@ -102,8 +102,7 @@ export function restartHeartbeatLoop(): void {
 }
 
 function queueForSource(): HeartbeatQueue {
-  const { serverUrl, deviceId } = getConfig()
-  const source = JSON.stringify([serverUrl.replace(/\/+$/, ''), deviceId])
+  const source = deviceSource(getConfig())
   if (!queue || source !== queueSource) {
     queue = new HeartbeatQueue(path.join(app.getPath('userData'), 'heartbeat-queue'), source)
     queueSource = source

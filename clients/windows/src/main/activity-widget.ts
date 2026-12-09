@@ -3,13 +3,17 @@ import path from 'node:path'
 import { activityDay, summarizeActivity } from './activity-snapshot'
 import { ApiRequestError, getActivitySessions } from './bongo-api'
 import { getCaptureState, setPrivacyPause } from './heartbeat-loop'
-import { getConfig, saveConfig, type ActivityWidgetSettings } from './config-store'
+import { finishFocus, settleFocus, isFocusMinutes, focusRange, summarizeFocus } from './focus-session'
+import { deviceSource, getConfig, saveConfig, type ActivityWidgetSettings } from './config-store'
 
 const WIDTH = 382
-const HEIGHT = 548
+const HEIGHT = 556
 
 let widget: BrowserWindow | null = null
 let quitting = false
+const focusHeights = { start: 308, running: 326, review: 476 }
+let focusPanel: keyof typeof focusHeights | false = false
+let focusOrigin: { x: number; y: number } | undefined
 
 function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
   try {
@@ -21,7 +25,7 @@ function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
 
 function windowBounds(position = getConfig().activityWidget.position) {
   const { compact } = getConfig().activityWidget
-  const requestedHeight = compact ? 182 : HEIGHT
+  const requestedHeight = focusPanel ? focusHeights[focusPanel] : compact ? 182 : HEIGHT
   const display = position
     ? screen.getDisplayNearestPoint({ x: position.x + WIDTH / 2, y: position.y + requestedHeight / 2 })
     : screen.getPrimaryDisplay()
@@ -71,6 +75,7 @@ export function showActivityWidget(): void {
   win.once('ready-to-show', () => win.showInactive())
 
   const rememberPosition = () => {
+    if (focusPanel) return
     const [x, y] = win.getPosition()
     const saved = getConfig().activityWidget.position
     if (saved?.x !== x || saved.y !== y) saveWidget({ position: { x, y } })
@@ -89,6 +94,8 @@ export function showActivityWidget(): void {
     screen.off('display-removed', keepOnScreen)
     screen.off('display-metrics-changed', keepOnScreen)
     widget = null
+    focusPanel = false
+    focusOrigin = undefined
   })
 
   void win.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'activity-widget', 'index.html'), {
@@ -132,6 +139,25 @@ function isWidget(event: IpcMainInvokeEvent): boolean {
   return widget !== null && widget.webContents === event.sender
 }
 
+function getFocus() {
+  const saved = getConfig().focus
+  const settled = settleFocus(saved, Date.now())
+  if (saved !== settled) saveConfig({ focus: settled })
+  return settled
+}
+
+function focusView(focus = getFocus()) {
+  // The window needs timestamps and labels only. Keep the source binding in main.
+  const run = focus.active
+  const latest = focus.latest
+  return {
+    active: run && { startedAt: run.startedAt, endsAt: run.endsAt },
+    latest: latest && {
+      startedAt: latest.startedAt, endsAt: latest.endsAt, finishedAt: latest.finishedAt, deviceName: latest.deviceName,
+    },
+  }
+}
+
 export function registerActivityWidget(): void {
   app.once('before-quit', () => { quitting = true })
 
@@ -153,6 +179,57 @@ export function registerActivityWidget(): void {
     } catch (error) {
       const status = error instanceof ApiRequestError && error.status === 401 ? 'unauthorized' : 'offline'
       return { ...base, status }
+    }
+  })
+
+  ipcMain.handle('activity-widget:focus-panel', (event, panel: unknown) => {
+    if (!isWidget(event) || !widget) return false
+    if (panel !== 'start' && panel !== 'running' && panel !== 'review' && panel !== false) return false
+    if (panel === focusPanel) return !!focusPanel
+    const [x, y] = widget.getPosition()
+    if (!focusPanel && panel) focusOrigin = { x, y }
+    focusPanel = panel
+    widget.setBounds(windowBounds(panel ? { x, y } : focusOrigin ?? { x, y }))
+    if (!panel) focusOrigin = undefined
+    return !!focusPanel
+  })
+
+  ipcMain.handle('activity-widget:get-focus', event => isWidget(event) ? focusView() : null)
+  ipcMain.handle('activity-widget:start-focus', (event, minutes: unknown) => {
+    if (!isWidget(event) || !isFocusMinutes(minutes)) return null
+    const focus = getFocus()
+    if (focus.active) return focusView(focus)
+
+    const cfg = getConfig()
+    const startedAt = Date.now()
+    const next = {
+      ...focus,
+      active: { startedAt, endsAt: startedAt + minutes * 60_000, source: deviceSource(cfg), deviceName: cfg.deviceName },
+    }
+    saveConfig({ focus: next })
+    return focusView(next)
+  })
+  ipcMain.handle('activity-widget:finish-focus', (event, startedAt: unknown) => {
+    if (!isWidget(event)) return null
+    const focus = getFocus()
+    if (!focus.active || focus.active.startedAt !== startedAt) return focusView(focus)
+    const next = finishFocus(focus, Date.now())
+    saveConfig({ focus: next })
+    return focusView(next)
+  })
+  ipcMain.handle('activity-widget:focus-report', async (event, startedAt: unknown) => {
+    if (!isWidget(event)) return null
+    const run = getFocus().latest
+    if (!run || run.startedAt !== startedAt) return null
+    const cfg = getConfig()
+    if (run.source !== deviceSource(cfg)) return { status: 'source-changed' }
+    const range = focusRange(run)
+    try {
+      const sessions = range.end > range.start ? await getActivitySessions(cfg.deviceId, range.start, range.end) : []
+      if (run.source !== deviceSource(getConfig())) return { status: 'source-changed' }
+      return { status: 'ready', ...summarizeFocus(run, sessions, cfg.deviceId) }
+    } catch (error) {
+      return { status: error instanceof ApiRequestError && error.status === 401 ? 'unauthorized' : 'offline' }
     }
   })
 

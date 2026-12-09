@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
   <link rel="stylesheet" href="widget.css">
   <script src="widget.js" defer></script>
+  <script src="focus.js" defer></script>
   <title>Heartbeat Cat · 活动挂件</title>
 </head>
 <body>
@@ -31,6 +32,7 @@
       <div class="capture-row">
         <p id="capture-status" class="capture-status" role="status">正在检查采集…</p>
         <p id="compact-sync" class="compact-sync"></p>
+        <button id="focus-entry" class="focus-entry" type="button">开始专注</button>
       </div>
       <div class="inputs">
         <span>键盘 <b id="keyboard">—</b></span>
@@ -61,6 +63,55 @@
       </button>
       <button id="dashboard" class="open" type="button">打开完整看板 <span aria-hidden="true">↗</span></button>
     </footer>
+
+    <section id="focus-panel" class="focus-panel" aria-labelledby="focus-heading" hidden>
+      <div class="focus-heading">
+        <h2 id="focus-heading">专注</h2>
+        <button id="focus-back" class="focus-link" type="button">← 返回活动</button>
+      </div>
+
+      <div id="focus-start" class="focus-stack">
+        <div class="focus-card">
+          <h3>设置专注时长</h3>
+          <fieldset class="focus-durations">
+            <legend>时长（分钟）</legend>
+            <label><input type="radio" name="minutes" value="15"><span>15 分钟</span></label>
+            <label><input type="radio" name="minutes" value="25" checked><span>25 分钟</span></label>
+            <label><input type="radio" name="minutes" value="50"><span>50 分钟</span></label>
+          </fieldset>
+        </div>
+        <button id="focus-launch" class="focus-primary" type="button">开始专注</button>
+        <button id="focus-previous" class="focus-link" type="button" hidden>查看上次回顾</button>
+      </div>
+
+      <div id="focus-running" class="focus-stack" hidden>
+        <div class="focus-card">
+          <h3>剩余时间</h3>
+          <p id="focus-clock" class="focus-clock" role="timer">00:00</p>
+          <progress id="focus-progress" aria-label="专注进度" max="100" value="0"></progress>
+          <p id="focus-capture" class="focus-note"></p>
+        </div>
+        <button id="focus-stop" class="focus-secondary" type="button">结束并查看回顾</button>
+      </div>
+
+      <div id="focus-review" class="focus-stack" hidden>
+        <div class="focus-card focus-review-card">
+          <h3>专注回顾</h3>
+          <p id="focus-times" class="focus-note"></p>
+          <div class="focus-totals">
+            <div><span>经过</span><b id="focus-elapsed">—</b></div>
+            <div><span>已同步前台时长</span><b id="focus-recorded">—</b></div>
+          </div>
+        </div>
+        <div class="focus-apps">
+          <div class="focus-heading"><h3>使用的应用</h3><button id="focus-retry" class="focus-link" type="button">刷新记录</button></div>
+          <ol id="focus-apps" class="apps"></ol>
+          <p id="focus-report-status" class="focus-note" role="status"></p>
+        </div>
+        <button id="focus-again" class="focus-primary" type="button">再开一段</button>
+      </div>
+      <p id="focus-error" class="focus-note" role="alert" hidden></p>
+    </section>
 
     <template id="app-template">
       <li class="app">
