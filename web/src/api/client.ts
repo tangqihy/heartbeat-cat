@@ -32,6 +32,29 @@ export interface WeeklyEntry extends UsageSummary {
   day_index: number
 }
 
+export interface AppCategoryMeta {
+  name: string
+  resource: string
+  resource_name: string
+  icon: string
+  color: string
+}
+
+export interface AppClassification {
+  app_name: string
+  key: string
+  category: string | null
+  editable: boolean
+  overridden: boolean
+}
+
+export interface WeeklyComparison {
+  current: WeeklyEntry[]
+  previous: WeeklyEntry[]
+  applications: AppClassification[]
+  categories: Record<string, AppCategoryMeta>
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`API error ${status}`)
@@ -43,11 +66,13 @@ export function saveAccessKey(key: string): void {
   else sessionStorage.removeItem(KEY_STORAGE)
 }
 
-async function get<T>(path: string, params: Record<string, string> = {}, override?: string): Promise<T> {
-  const query = new URLSearchParams(params).toString()
+async function request<T>(path: string, options: RequestInit, override?: string): Promise<T> {
   const key = override ?? sessionStorage.getItem(KEY_STORAGE)
-  const res = await fetch(`${BASE}${path}${query ? '?' + query : ''}`, {
-    headers: key ? { Authorization: `Bearer ${key}` } : undefined,
+  const headers = new Headers(options.headers)
+  if (key) headers.set('Authorization', `Bearer ${key}`)
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers,
     signal: AbortSignal.timeout(10_000),
   })
   if (!res.ok) {
@@ -55,6 +80,11 @@ async function get<T>(path: string, params: Record<string, string> = {}, overrid
     throw new ApiError(res.status)
   }
   return res.json() as Promise<T>
+}
+
+function get<T>(path: string, params: Record<string, string> = {}, override?: string): Promise<T> {
+  const query = new URLSearchParams(params).toString()
+  return request<T>(`${path}${query ? '?' + query : ''}`, {}, override)
 }
 
 const range = (start: number, end: number, deviceId?: string) => ({
@@ -69,11 +99,19 @@ export const api = {
     get<UsageSummary[]>('/usage/summary', { ...range(start, end), user_id: userId }),
   getTimeline: (start: number, end: number, deviceId?: string) =>
     get<Session[]>('/usage/timeline', range(start, end, deviceId)),
-  getWeeklyUsage: (bounds: number[], deviceId?: string) =>
-    get<WeeklyEntry[]>('/usage/weekly', {
-      week_start: String(bounds[0]), day_bounds: bounds.join(','),
+  getWeeklyComparison: (week: { bounds: number[]; previousBounds: number[]; until: number; previousUntil: number }, deviceId?: string) =>
+    get<WeeklyComparison>('/usage/weekly-comparison', {
+      day_bounds: week.bounds.join(','), previous_day_bounds: week.previousBounds.join(','),
+      until: String(week.until), previous_until: String(week.previousUntil),
       ...(deviceId ? { device_id: deviceId } : {}),
     }),
+  setAppCategory: (appName: string, category: string | null) =>
+    request<AppClassification>('/app-categories/override', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_name: appName, category }),
+    }),
+
 }
 
 export interface CatalogAchievement {
@@ -148,4 +186,4 @@ export const getUserResourcesDaily = (userId: string, date?: string) =>
 export const getUserIntensity = (userId: string) =>
   get<{ metrics: CategoryIntensity[] }>('/user/intensity', { user_id: userId })
 export const getAppCategories = () =>
-  get<{ categories: Record<string, { name: string; resource: string; resource_name: string; icon: string; color: string }>; mappings: Record<string, string> }>('/app-categories')
+  get<{ categories: Record<string, AppCategoryMeta>; mappings: Record<string, string> }>('/app-categories')

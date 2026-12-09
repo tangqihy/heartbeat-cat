@@ -1,238 +1,395 @@
 <template>
   <div class="week-view">
-    <!-- Week navigation -->
-    <div class="toolbar">
-      <button class="nav-btn" aria-label="前一周" @click="changeWeek(-1)">‹</button>
-      <span class="date-label">{{ weekLabel }}</span>
-      <button class="nav-btn" aria-label="后一周" @click="changeWeek(1)" :disabled="isCurrentWeek">›</button>
+    <header class="report-header">
+      <div>
+        <h2>周报</h2>
+        <p>{{ dateRange(weekStart) }} <span aria-hidden="true">·</span> 对比 {{ dateRange(shiftDay(weekStart, -7)) }}</p>
+      </div>
+      <div class="toolbar" aria-label="选择统计周">
+        <button class="secondary arrow" aria-label="前一周" @click="changeWeek(-1)">‹</button>
+        <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday()">本周</button>
+        <button class="secondary arrow" aria-label="后一周" :disabled="isCurrentWeek" @click="changeWeek(1)">›</button>
+      </div>
+    </header>
+
+    <div v-if="loading" class="report-message panel" role="status">正在加载周报…</div>
+    <div v-else-if="error" class="report-message panel" role="alert">
+      {{ error }} <button class="secondary" @click="load">重试</button>
     </div>
 
-    <div class="loading" v-if="loading">加载中…</div>
-    <div class="error" v-else-if="error" role="alert">{{ error }} <button class="secondary" @click="load">重试</button></div>
-
-    <template v-else>
-      <!-- 总时长（不含锁屏） -->
-      <div class="stats panel" v-if="weekTotalNoLock > 0">
-        <span class="stat">所选周总时长 <b>{{ formatDuration(weekTotalNoLock) }}</b> <span class="stat-hint">(不含锁屏)</span></span>
+    <template v-else-if="report && summary && windowUsed">
+      <div class="filters">
+        <p>
+          <template v-if="isPartial">两周均统计到{{ cutoffLabel }}。 </template>
+          按设备累计前台时长，锁屏不计入。
+        </p>
+        <div class="date-filter" role="group" aria-label="纳入统计的日期">
+          <button :aria-pressed="!workdays" @click="workdays = false">全部日期</button>
+          <button :aria-pressed="workdays" @click="workdays = true">仅工作日</button>
+        </div>
       </div>
 
-      <section class="section panel">
-        <h2 class="section-title">每日应用使用时长（不含锁屏）</h2>
-        <div class="chart-box">
-          <div class="empty" v-if="!hasData">暂无数据</div>
-          <v-chart v-else :option="chartOption" autoresize style="height: 360px" />
-        </div>
+      <section class="metrics" aria-label="时长概览">
+        <article class="metric panel current">
+          <p><span class="swatch"></span>{{ selectedLabel }}前台时长</p>
+          <strong data-testid="current-total">{{ formatDuration(summary.totals.current) }}</strong>
+        </article>
+        <article class="metric panel previous">
+          <p><span class="swatch"></span>前一周{{ isPartial ? '同期' : '' }}</p>
+          <strong data-testid="previous-total">{{ formatDuration(summary.totals.previous) }}</strong>
+        </article>
+        <article class="metric panel change">
+          <p>时长变化</p>
+          <strong v-if="summary.totals.previous" data-testid="week-change">{{ percentChange }}</strong>
+          <strong v-else data-testid="week-change">{{ summary.totals.current ? '无对比基线' : '暂无记录' }}</strong>
+          <small v-if="summary.totals.previous">{{ formatChange(summary.totals.current - summary.totals.previous) }} 前台时长</small>
+        </article>
       </section>
 
-      <section class="section panel" v-if="wordCloudItems.length">
-        <h2 class="section-title">应用使用 文字云</h2>
-        <div class="chart-box word-cloud-box">
-          <AppWordCloud :items="wordCloudItems" />
+      <div v-if="summary.apps.length" class="report-charts">
+        <section class="panel report-card">
+          <div class="card-header">
+            <h3>每日前台时长</h3>
+            <div class="chart-legend">
+              <span><i class="swatch current"></i>{{ selectedLabel }}</span>
+              <span><i class="swatch previous"></i>前一周</span>
+            </div>
+          </div>
+          <div class="chart" aria-label="按星期对比两周的前台使用时长">
+            <div class="chart-scale" aria-hidden="true">
+              <span>{{ formatDuration(dailyMax) }}</span><span>{{ formatDuration(dailyMax / 2) }}</span><span>0</span>
+            </div>
+            <div class="chart-grid" aria-hidden="true"></div>
+            <button v-for="(day, index) in summary.days" :key="day.name" class="chart-day"
+              :aria-pressed="selectedDay === index" :aria-label="dayDescription(day, index)"
+              :disabled="index >= includedDays" :title="dayDescription(day, index)" @click="selectDay(index)">
+              <div class="chart-pair" aria-hidden="true">
+                <span class="current" :style="{ height: barSize(day.current, dailyMax) }"></span>
+                <span class="previous" :style="{ height: barSize(day.previous, dailyMax) }"></span>
+              </div>
+              <span class="day-label" aria-hidden="true">{{ day.name }}</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel report-card">
+          <div class="card-header"><h3>分类分布</h3></div>
+          <ul class="categories">
+            <li v-for="category in summary.categories" :key="category.key ?? 'uncategorized'">
+              <p>
+                <span><i class="category-dot" :style="{ backgroundColor: categoryColor(category.key) }"></i>{{ categoryName(category.key) }}</span>
+                <span class="category-values" :aria-label="`${selectedLabel} ${formatDuration(category.current)}，前一周 ${formatDuration(category.previous)}`">
+                  {{ formatDuration(category.current) }} <span aria-hidden="true">／</span> {{ formatDuration(category.previous) }}
+                </span>
+              </p>
+              <div class="category-bars" aria-hidden="true">
+                <span class="current" :style="{ width: barSize(category.current, categoryMax) }"></span>
+                <span class="previous" :style="{ width: barSize(category.previous, categoryMax) }"></span>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <p v-else class="report-message panel">这两个统计时段暂无应用记录。</p>
+
+      <section v-if="summary.apps.length" class="panel report-card app-card">
+        <div class="card-header">
+          <div>
+            <h3>应用明细<template v-if="selectedDay !== null"> · {{ WEEKDAYS[selectedDay] }}</template></h3>
+            <p>点击分类可以纠错，历史周报会按新分类显示。</p>
+          </div>
+          <div class="app-filters">
+            <button v-if="selectedDay !== null" class="secondary" @click="selectedDay = null">查看整周</button>
+            <input v-model="search" type="search" aria-label="搜索应用" placeholder="搜索应用">
+          </div>
         </div>
+        <p v-if="notice" role="status" class="category-notice">{{ notice }}</p>
+        <div v-if="filteredApps.length" class="app-grid app-header" aria-hidden="true">
+          <span>应用</span><span>分类</span><span>{{ selectedLabel }}</span><span>前一周</span><span>变化</span>
+        </div>
+        <ul class="applications">
+          <li v-for="application in filteredApps.slice(0, limit)" :key="application.key" class="app-grid app-row">
+            <strong class="app-name">{{ application.app_name }}</strong>
+            <button v-if="application.editable" class="classification" :class="{ manual: application.overridden }"
+              :aria-label="`修改 ${application.app_name} 分类`" @click="editCategory(application)">
+              <span>{{ categoryName(application.category) }}</span><small v-if="application.overridden">手动</small><span aria-hidden="true">⌄</span>
+            </button>
+            <span v-else class="muted">{{ categoryName(application.category) }}</span>
+            <span class="amount"><span class="value-label">{{ selectedLabel }}</span>{{ formatDuration(application.current) }}</span>
+            <span class="amount"><span class="value-label">前一周</span>{{ formatDuration(application.previous) }}</span>
+            <span class="amount"><span class="value-label">变化</span>{{ formatChange(application.current - application.previous) }}</span>
+          </li>
+        </ul>
+        <p v-if="!filteredApps.length" class="muted">{{ search.trim() ? '没有匹配的应用。' : '这一天暂无应用记录。' }}</p>
+        <button v-if="filteredApps.length > limit" class="secondary more" @click="limit += 12">显示更多应用</button>
       </section>
+
+      <details v-if="wordCloudItems.length" class="panel report-card word-cloud">
+        <summary>{{ selectedLabel }}应用分布词云</summary>
+        <AppWordCloud :items="wordCloudItems" />
+      </details>
     </template>
+
+    <dialog ref="dialog" class="category-dialog panel" aria-labelledby="category-title" @cancel="onCancel" @close="editing = null">
+      <form v-if="editing" @submit.prevent="saveCategory">
+        <div>
+          <h3 id="category-title">修改应用分类</h3>
+          <p class="edit-name">{{ editing.app_name }}</p>
+        </div>
+        <label for="app-category">分类</label>
+        <select id="app-category" v-model="choice" :disabled="saving" autofocus>
+          <option value="auto">使用自动分类</option>
+          <option v-for="(meta, key) in report?.categories" :key="key" :value="key">{{ meta.name }}</option>
+          <option value="uncategorized">未分类</option>
+        </select>
+        <p class="muted">设置对这个实例里的同名应用生效，历史奖励不变。</p>
+        <p v-if="saveError" class="save-error" role="alert">{{ saveError }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" :disabled="saving" @click="dialog?.close()">取消</button>
+          <button class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存分类' }}</button>
+        </div>
+      </form>
+    </dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { api, type WeeklyEntry } from '../api/client'
-import { getAppColor, formatDuration, excludeLockScreen } from '../utils/colors'
+import { computed, nextTick, ref, watch } from 'vue'
+import { api, type WeeklyComparison } from '../api/client'
+import { formatDuration } from '../utils/colors'
+import { comparisonWindow, monday, shiftDay, summarizeWeek, WEEKDAYS, type ComparedApp } from '../utils/weekly-comparison'
 import AppWordCloud from '../components/AppWordCloud.vue'
 
 const props = defineProps<{ deviceId: string; refresh: number }>()
 
-// --- State ---
-function thisMonday(): Date {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  const day = d.getDay()
-  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1))
-  return d
+const weekStart = ref(monday())
+const loading = ref(false)
+const error = ref('')
+const report = ref<WeeklyComparison>()
+const windowUsed = ref<ReturnType<typeof comparisonWindow>>()
+const workdays = ref(false)
+const selectedDay = ref<number | null>(null)
+const search = ref('')
+const limit = ref(12)
+const notice = ref('')
+const dialog = ref<HTMLDialogElement>()
+const editing = ref<ComparedApp | null>(null)
+const choice = ref('auto')
+const saveError = ref('')
+const saving = ref(false)
+
+const isCurrentWeek = computed(() => weekStart.value.getTime() === monday().getTime())
+const selectedLabel = computed(() => isCurrentWeek.value ? '本周' : '所选周')
+const summary = computed(() => report.value && summarizeWeek(report.value, workdays.value))
+const isPartial = computed(() => windowUsed.value && windowUsed.value.until < windowUsed.value.bounds[7])
+const includedDays = computed(() => {
+  const window = windowUsed.value
+  return window ? window.bounds.slice(0, 7).filter(day => day < window.until).length : 0
+})
+const cutoffLabel = computed(() => {
+  if (!windowUsed.value) return ''
+  const cutoff = new Date(windowUsed.value.until * 1000)
+  return `${WEEKDAYS[(cutoff.getDay() + 6) % 7]} ${cutoff.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+})
+const dailyMax = computed(() => {
+  const max = Math.max(1, ...(summary.value?.days ?? []).flatMap(day => [day.current, day.previous]))
+  const unit = max > 3600 ? 3600 : max > 60 ? 120 : 2
+  return Math.ceil(max / unit) * unit
+})
+const categoryMax = computed(() => Math.max(1, ...((summary.value?.categories ?? []).flatMap(category => [category.current, category.previous]))))
+const percentFormat = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+const percentChange = computed(() => {
+  const totals = summary.value?.totals
+  return totals?.previous ? percentFormat.format((totals.current - totals.previous) / totals.previous) : ''
+})
+const filteredApps = computed(() => {
+  const keyword = search.value.trim().toLowerCase()
+  const day = selectedDay.value
+  const data = report.value
+  const apps = day === null || !data ? summary.value?.apps : summarizeWeek({
+    ...data,
+    current: data.current.filter(entry => entry.day_index === day),
+    previous: data.previous.filter(entry => entry.day_index === day),
+  }, workdays.value).apps
+  return (apps ?? []).filter(application => application.key.includes(keyword))
+})
+const wordCloudItems = computed(() => (summary.value?.apps ?? []).filter(application => application.current)
+  .map(application => ({ app_name: application.app_name, total_duration: application.current })))
+
+function dateRange(start: Date): string {
+  const fmt = (date: Date) => date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+  const end = shiftDay(start, 6)
+  const endYear = start.getFullYear() === end.getFullYear() ? '' : `${end.getFullYear()}年`
+  return `${start.getFullYear()}年${fmt(start)} – ${endYear}${fmt(end)}`
 }
 
-const weekStart = ref(thisMonday())
-const loading   = ref(false)
-const error     = ref('')
-const entries   = ref<WeeklyEntry[]>([])
+function categoryName(key: string | null): string {
+  return key ? report.value?.categories[key]?.name ?? '未分类' : '未分类'
+}
 
-// --- Computed ---
-const weekBounds = computed(() => Array.from({ length: 8 }, (_, index) => {
-  const day = new Date(weekStart.value)
-  day.setDate(day.getDate() + index)
-  return Math.floor(day.getTime() / 1000)
-}))
+function categoryColor(key: string | null): string {
+  return key ? report.value?.categories[key]?.color ?? '#a49aaa' : '#a49aaa'
+}
 
-const isCurrentWeek = computed(() => weekStart.value.getTime() === thisMonday().getTime())
+function barSize(seconds: number, maximum: number): string {
+  return `${seconds ? Math.max(1, seconds * 100 / maximum) : 0}%`
+}
 
-const weekLabel = computed(() => {
-  const start = weekStart.value
-  const end   = new Date(start)
-  end.setDate(end.getDate() + 6)
-  const fmt = (d: Date) => d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })
-  const year = start.getFullYear()
-  return `${year}年 ${fmt(start)} – ${fmt(end)}`
-})
+function formatChange(delta: number): string {
+  if (!delta) return '持平'
+  return `${delta > 0 ? '+' : '−'}${formatDuration(Math.abs(delta))}`
+}
 
-const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+function dayDescription(day: { name: string; current: number; previous: number }, index: number): string {
+  return index >= includedDays.value ? `${day.name}还未纳入统计`
+    : `${day.name}，${selectedLabel.value} ${formatDuration(day.current)}，前一周 ${formatDuration(day.previous)}`
+}
 
-const entriesNoLock = computed(() => excludeLockScreen(entries.value))
-const weekTotalNoLock = computed(() => entriesNoLock.value.reduce((s, e) => s + e.total_duration, 0))
+function selectDay(index: number): void {
+  selectedDay.value = selectedDay.value === index ? null : index
+}
 
-/** 按应用汇总时长，供词云使用 */
-const wordCloudItems = computed(() => {
-  const map = new Map<string, number>()
-  for (const e of entriesNoLock.value) {
-    map.set(e.app_name, (map.get(e.app_name) ?? 0) + e.total_duration)
-  }
-  return [...map].map(([app_name, total_duration]) => ({ app_name, total_duration }))
-})
-
-// Build ECharts stacked bar data（不含锁屏）
-const chartOption = computed(() => {
-  const list = entriesNoLock.value
-  const apps = [...wordCloudItems.value].sort((a, b) => b.total_duration - a.total_duration)
-
-  const series = apps.map(({ app_name: appName }) => {
-    const data = Array<number>(7).fill(0)
-    for (const e of list) {
-      if (e.app_name === appName && e.day_index >= 0 && e.day_index < 7) {
-        data[e.day_index] += e.total_duration
-      }
-    }
-    return {
-      name: appName,
-      type: 'bar',
-      stack: 'total',
-      data,
-      itemStyle: { color: getAppColor(appName) },
-      emphasis: { focus: 'series' },
-    }
-  })
-
-  return {
-    backgroundColor: 'transparent',
-    tooltip: {
-      trigger: 'axis',
-      renderMode: 'richText',
-      axisPointer: { type: 'shadow' },
-      formatter: (params: any[]) => {
-        const lines = params
-          .filter((p) => p.value > 0)
-          .sort((a, b) => b.value - a.value)
-          .map((p) => `${p.seriesName}: ${formatDuration(p.value)}`)
-        const total = params.reduce((s: number, p: any) => s + p.value, 0)
-        return [params[0].name, ...lines, `合计 ${formatDuration(total)}`].join('\n')
-      },
-    },
-    legend: {
-      type: 'scroll',
-      bottom: 0,
-      textStyle: { color: '#aaa', fontSize: 11 },
-      pageTextStyle: { color: '#aaa' },
-    },
-    grid: { left: 8, right: 8, top: 8, bottom: 60, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: DAY_NAMES,
-      axisLabel: { color: '#aaa' },
-    },
-    yAxis: {
-      type: 'value',
-      axisLabel: {
-        color: '#888',
-        formatter: (v: number) => formatDuration(v),
-      },
-      splitLine: { lineStyle: { color: '#2a2a2a' } },
-    },
-    series,
-  }
-})
-
-const hasData = computed(() => entriesNoLock.value.length > 0)
-
-// --- Methods ---
 function changeWeek(delta: number): void {
-  const d = new Date(weekStart.value)
-  d.setDate(d.getDate() + delta * 7)
-  if (d > thisMonday()) return
-  weekStart.value = d
+  const next = shiftDay(weekStart.value, delta * 7)
+  if (next <= monday()) weekStart.value = next
 }
 
 let request = 0
 async function load(): Promise<void> {
   const id = ++request
+  const ranges = comparisonWindow(weekStart.value, new Date())
   loading.value = true
   error.value = ''
+  notice.value = ''
   try {
-    const deviceId = props.deviceId !== 'all' ? props.deviceId : undefined
-    const result = await api.getWeeklyUsage(weekBounds.value, deviceId)
-    if (id === request) entries.value = result
-  } catch {
+    const response = await api.getWeeklyComparison(ranges, props.deviceId === 'all' ? undefined : props.deviceId)
     if (id !== request) return
-    error.value = '加载失败，请检查服务器连接'
-    entries.value = []
+    report.value = response
+    windowUsed.value = ranges
+  } catch {
+    if (id === request) error.value = '周报加载失败，请检查服务器连接。'
   } finally {
     if (id === request) loading.value = false
   }
 }
 
+async function editCategory(application: ComparedApp): Promise<void> {
+  editing.value = application
+  choice.value = application.overridden ? application.category ?? 'uncategorized' : 'auto'
+  saveError.value = ''
+  await nextTick()
+  dialog.value?.showModal()
+}
+
+function onCancel(event: Event): void {
+  if (saving.value) event.preventDefault()
+}
+
+async function saveCategory(): Promise<void> {
+  if (!editing.value || saving.value) return
+  const application = editing.value
+  saving.value = true
+  saveError.value = ''
+  try {
+    const saved = await api.setAppCategory(application.app_name, choice.value === 'uncategorized' ? null : choice.value)
+    if (report.value) {
+      report.value.applications = report.value.applications.map(item =>
+        item.key === saved.key ? { ...saved, app_name: item.app_name } : item)
+    }
+    notice.value = saved.overridden
+      ? `${application.app_name} 已归入「${categoryName(saved.category)}」。`
+      : `${application.app_name} 已恢复自动分类。`
+    dialog.value?.close()
+  } catch {
+    saveError.value = '分类未能保存，请重试。'
+  } finally {
+    saving.value = false
+  }
+}
+
 watch([weekStart, () => props.deviceId, () => props.refresh], load, { immediate: true })
+watch([workdays, weekStart, () => props.deviceId], () => { selectedDay.value = null })
+watch([search, selectedDay], () => { limit.value = 12 })
 </script>
 
 <style scoped>
-.week-view { display: flex; flex-direction: column; gap: 24px; }
+.week-view { display: grid; gap: 18px; }
+.report-header, .card-header, .filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 18px; }
+.report-header h2 { font-size: clamp(24px, 4vw, 32px); letter-spacing: -.035em; }
+.report-header p, .filters p, .card-header p, .muted, .metric p, .metric small, .edit-name { color: var(--muted); }
+.report-header p, .card-header p, .edit-name { margin-top: 6px; }
+.toolbar { display: flex; gap: 6px; }
+.toolbar .arrow { font-size: 20px; line-height: 1; }
+.filters p { font-size: 12px; }
+.date-filter { display: flex; gap: 2px; padding: 3px; background: #211e28; border: 1px solid var(--border); border-radius: 9px; }
+.date-filter button { border: 0; border-radius: 6px; color: var(--muted); background: transparent; padding: 6px 9px; }
+.date-filter button[aria-pressed=true] { color: var(--text); background: #46344e; }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.nav-btn {
-  background: #2a2a2a;
-  border: 1px solid #444;
-  color: #ccc;
-  padding: 4px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-}
-.nav-btn:disabled { opacity: 0.3; cursor: default; }
-.nav-btn:not(:disabled):hover { background: #333; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.metric { padding: clamp(9px, 2vw, 18px); display: grid; align-content: start; gap: 7px; min-height: 100px; }
+.metric.current { background: linear-gradient(125deg, #34273f, var(--panel)); }
+.metric p { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.metric strong { font-size: clamp(16px, 3.3vw, 32px); font-weight: 680; overflow-wrap: anywhere; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.metric.change strong { color: #f3c9ad; }
+.swatch { display: inline-block; width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
+.current .swatch, .swatch.current, .chart-pair .current, .category-bars .current { background: #d4a7f0; }
+.previous .swatch, .swatch.previous, .chart-pair .previous, .category-bars .previous { background: #80738e; }
 
-.date-label { font-size: 16px; color: #eee;  }
+.report-charts { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.report-card { min-width: 0; padding: clamp(12px, 2vw, 20px); }
+.report-card h3, summary { font-size: 15px; font-weight: 660; }
+.chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 12px; }
+.chart-legend > span { display: flex; align-items: center; gap: 4px; }
+.chart { position: relative; display: flex; height: 188px; gap: 8px; margin: 22px 0 0; padding-left: 49px; }
+.chart-scale { position: absolute; display: flex; flex-direction: column; justify-content: space-between; left: 0; width: 43px; top: -5px; bottom: 18px; color: var(--muted); font-size: 10px; text-align: right; }
+.chart-grid { position: absolute; inset: 0 0 24px 49px; border-top: 1px solid #3a3143; border-bottom: 1px solid #3a3143; background: linear-gradient(#3a3143 1px, transparent 1px) 0 0 / 100% 25%; pointer-events: none; }
+.chart-day { flex: 1; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 6px; padding: 0; border: 0; background: none; border-radius: 5px; }
+.chart-pair { display: flex; align-items: end; justify-content: center; gap: 3px; height: 100%; width: 100%; }
+.chart-pair > span { width: clamp(5px, 34%, 24px); border-radius: 4px 4px 0 0; }
+.day-label { height: 18px; flex-shrink: 0; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.chart-day:not(:disabled):hover, .chart-day[aria-pressed=true] { background: #b18bcc1a; }
+.chart-day[aria-pressed=true] .day-label { color: var(--accent); }
 
-.stats {
-  display: flex;
-  gap: 24px;
-  padding: 10px 16px;
-  background: #1c1c1c;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #aaa;
-}
-.stat b { color: #eee; }
-.stat-hint { font-size: 11px; color: #666; }
-.word-cloud-box { min-height: 0; }
+.categories { margin-top: 16px; list-style: none; display: grid; gap: 12px; }
+.categories p { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; font-size: 12px; }
+.category-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 2px; }
+.category-values { font-variant-numeric: tabular-nums; color: var(--muted); }
+.category-bars { display: grid; gap: 3px; margin-top: 5px; }
+.category-bars span { border-radius: 0 3px 3px 0; height: 4px; }
 
-.loading { color: #666; text-align: center; padding: 40px; }
-.error { color: #ef5350; text-align: center; padding: 40px; }
+.app-card .card-header { margin-bottom: 16px; }
+.app-card p { font-size: 12px; }
+.app-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.app-card input { max-width: 100%; min-width: 0; }
+.applications { list-style: none; }
+.app-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) repeat(3, minmax(60px, .68fr)); align-items: center; gap: 8px 12px; }
+.app-header { color: var(--muted); font-size: 11px; padding: 6px 0; }
+.app-row { padding: 9px 0; border-top: 1px solid var(--border); }
+.app-name { font-weight: 620; overflow-wrap: anywhere; }
+.amount { font-variant-numeric: tabular-nums; }
+.classification { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; border: 1px solid #4d4157; border-radius: 7px; background: #2a2433; color: #ead9f4; padding: 4px 8px; }
+.classification:hover, .classification.manual { background: #453451; }
+.classification small { font-size: 10px; color: #ddbae9; }
+.value-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.more { margin-top: 10px; }
+.category-notice { color: #cce8d3; padding-bottom: 10px; }
+.word-cloud summary { cursor: pointer; color: var(--muted); }
 
-.section { padding: clamp(12px, 2vw, 20px); min-width: 0; }
-.section-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 8px;
-}
-.chart-box { width: 100%; }
-.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 200px;
-  color: #555;
-  font-size: 14px;
+.report-message { padding: 18px; color: var(--muted); }
+.report-message button { margin-left: 8px; }
+.category-dialog { margin: auto; color: var(--text); width: min(392px, calc(100vw - 28px)); padding: 18px; }
+.category-dialog::backdrop { background: #110c18bd; }
+.category-dialog form { display: grid; gap: 10px; }
+.edit-name { overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.save-error { color: #ffb8bb; }
+
+@media (max-width: 700px) {
+  .report-charts { grid-template-columns: 1fr; }
+  .app-header { display: none; }
+  .app-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-row .classification, .app-row > .muted { grid-column: 3; grid-row: 1; justify-self: end; }
+  .app-name { grid-column: 1 / 3; }
+  .value-label { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); display: block; font-size: 11px; margin-top: 2px; }
 }
 </style>

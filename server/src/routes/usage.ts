@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { stmts } from '../db/index'
+import { describeAppCategory, getAllCategories, isLockScreenApp } from '../services/app-category'
 import type { Session } from '../services/session'
 
 interface RangeQuery {
@@ -12,6 +13,14 @@ interface RangeQuery {
 interface WeeklyQuery {
   week_start?: string
   day_bounds?: string
+  device_id?: string
+}
+
+interface WeekComparisonQuery {
+  day_bounds: string
+  previous_day_bounds: string
+  until: string
+  previous_until: string
   device_id?: string
 }
 
@@ -70,6 +79,25 @@ function clip(sessions: Session[], start: number, end: number): Session[] {
   return clipped
 }
 
+function validWeekBounds(bounds: number[]): boolean {
+  return bounds.length === 8 && bounds.every((bound, index) => {
+    if (!validTimestamp(bound)) return false
+    if (index === 0) return true
+    const length = bound - bounds[index - 1]
+    return length >= DAY - 7200 && length <= DAY + 7200
+  })
+}
+
+function aggregateWeek(sessions: Session[], bounds: number[], until: number) {
+  return bounds.slice(0, 7).flatMap((start, day_index) =>
+    aggregate(clip(sessions, start, Math.min(until, bounds[day_index + 1]))).map(row => ({ day_index, ...row })),
+  )
+}
+
+function comparedDays(bounds: number[], end: number): number {
+  return bounds.slice(0, 7).filter(start => start < end).length
+}
+
 export async function usageRoutes(app: FastifyInstance): Promise<void> {
   const selector = { type: 'string', minLength: 1, maxLength: 200 }
   const rangeSchema = {
@@ -109,18 +137,44 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
     const bounds = day_bounds === undefined
       ? Array.from({ length: 8 }, (_, i) => weekStart + i * DAY)
       : typeof day_bounds === 'string' ? day_bounds.split(',').map(Number) : []
-    if (bounds.length !== 8 || bounds[0] !== weekStart || bounds.some((bound, index) => {
-      if (!validTimestamp(bound)) return true
-      if (index === 0) return false
-      const length = bound - bounds[index - 1]
-      return length < DAY - 7200 || length > DAY + 7200
-    })) {
+    if (!validWeekBounds(bounds) || bounds[0] !== weekStart) {
       return reply.code(400).send({ error: 'Invalid week_start or day_bounds' })
     }
+    return aggregateWeek(getSessions(bounds[0], bounds[7], device_id), bounds, bounds[7])
+  })
 
-    const sessions = getSessions(bounds[0], bounds[7], device_id)
-    return bounds.slice(0, 7).flatMap((start, day_index) =>
-      aggregate(clip(sessions, start, bounds[day_index + 1])).map(row => ({ day_index, ...row })),
-    )
+  app.get<{ Querystring: WeekComparisonQuery }>('/api/usage/weekly-comparison', {
+    schema: {
+      querystring: {
+        type: 'object',
+        required: ['day_bounds', 'previous_day_bounds', 'until', 'previous_until'],
+        properties: {
+          day_bounds: selector, previous_day_bounds: selector, until: selector, previous_until: selector, device_id: selector,
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const bounds = req.query.day_bounds.split(',').map(Number)
+    const previousBounds = req.query.previous_day_bounds.split(',').map(Number)
+    const until = Number(req.query.until)
+    const previousUntil = Number(req.query.previous_until)
+    if (!validWeekBounds(bounds) || !validWeekBounds(previousBounds) || previousBounds[7] !== bounds[0]
+      || !validTimestamp(until) || until < bounds[0] || until > bounds[7]
+      || !validTimestamp(previousUntil) || previousUntil < previousBounds[0] || previousUntil > previousBounds[7]
+      || comparedDays(bounds, until) !== comparedDays(previousBounds, previousUntil)) {
+      return reply.code(400).send({ error: 'Invalid weekly comparison ranges' })
+    }
+
+    const rows = getSessions(previousBounds[0], until, req.query.device_id)
+      .filter(session => !isLockScreenApp(session.app_name))
+    const current = aggregateWeek(rows, bounds, until)
+    const previous = aggregateWeek(rows, previousBounds, previousUntil)
+    const names = new Set([...current, ...previous].map(row => row.app_name))
+    return {
+      current,
+      previous,
+      applications: [...names].map(describeAppCategory),
+      categories: getAllCategories(),
+    }
   })
 }

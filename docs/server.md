@@ -286,7 +286,7 @@ Content-Type: application/json
 
 ### GET /api/usage/weekly
 
-获取一周内按天分组的使用统计，用于周视图堆叠柱状图。
+获取一周内按天分组的应用使用统计。
 
 **查询参数：**
 
@@ -306,6 +306,16 @@ Content-Type: application/json
 ```
 
 `day_index` 从 0 开始，0 = 周一，6 = 周日。
+
+### GET /api/usage/weekly-comparison
+
+同时查询所选周及前一周。传入 `day_bounds` 和 `previous_day_bounds`，每个值为逗号分隔的 8 个本地日界线，同一实例的浏览器可按自己的时区生成。前一周的最后一个日界线必须等于所选周的首个日界线。
+
+`until` 和 `previous_until` 是各自统计的右开截止时间，均使用 Unix 秒。未结束的本周与前一周的相同星期和本地时刻对比。可用 `device_id` 同时筛选两段。响应包含 `current`、`previous`、`applications` 和 `categories`。
+
+### PUT /api/app-categories/override
+
+发送 `{"app_name":"Figma","category":"office"}` 保存手动分类。分类值为 `GET /api/app-categories` 中的分类键、表示手动未分类的 `null`，或恢复自动分类的 `"auto"`。同名应用的所有设备共用设置。周报对历史记录重新归组，之后采集的事件会按新分类计算资源，已发放的资源不回算。
 
 ---
 

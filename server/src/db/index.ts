@@ -18,6 +18,11 @@ db.exec(`
     last_seen INTEGER NOT NULL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS app_category_overrides (
+    app_key TEXT PRIMARY KEY,
+    category TEXT CHECK (category IN ('office', 'devtool', 'game', 'browser', 'chat'))
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id        TEXT    NOT NULL,
@@ -288,6 +293,15 @@ try {
 } catch {}
 
 export const stmts = {
+  getCategoryOverride: db.prepare('SELECT category FROM app_category_overrides WHERE app_key = @app_key'),
+
+  setCategoryOverride: db.prepare(`
+    INSERT INTO app_category_overrides (app_key, category) VALUES (@app_key, @category)
+    ON CONFLICT(app_key) DO UPDATE SET category = excluded.category
+  `),
+
+  deleteCategoryOverride: db.prepare('DELETE FROM app_category_overrides WHERE app_key = @app_key'),
+
   getDeviceLastSeen: db.prepare('SELECT last_seen FROM devices WHERE id = @id'),
 
   insertPendingDevice: db.prepare(`

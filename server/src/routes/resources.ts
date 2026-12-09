@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 import path from 'path'
 import { getUserResources, getDailyResourceStats, getDailyResourceStatsRange } from '../services/resources'
 import { getIntensityMetrics } from '../services/intensity'
-import { getFullConfig } from '../services/app-category'
+import { getAllCategories, getFullConfig, updateAppCategory, type AppCategory } from '../services/app-category'
 
 let catalystConfigCache: unknown = null
 function getCachedCatalystConfig(): unknown {
@@ -66,6 +66,23 @@ export async function resourceRoutes(app: FastifyInstance): Promise<void> {
       categories: config.categories,
       mappings: config.mappings,
     }
+  })
+
+  app.put<{ Body: { app_name: string; category: AppCategory | null | 'auto' } }>('/api/app-categories/override', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['app_name', 'category'],
+        properties: {
+          app_name: { type: 'string', minLength: 1, maxLength: 4096, pattern: '\\S' },
+          category: { enum: [...Object.keys(getAllCategories()), 'auto', null] },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const updated = updateAppCategory(req.body.app_name, req.body.category)
+    if (!updated) return reply.code(400).send({ error: 'Category cannot be set for this application' })
+    return updated
   })
 
   app.get('/api/catalyst-config', async () => {
