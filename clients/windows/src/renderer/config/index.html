@@ -36,6 +36,10 @@ h1 { font-size: 18px; color: #eee; margin-bottom: 20px; }
 .status { text-align: center; color: #73c0de; margin-top: 12px; font-size: 12px; min-height: 18px; }
 .ai-section { display: none; }
 .ai-section.visible { display: block; }
+.diagnostic { margin-top: 14px; padding: 12px; border: 1px solid #444; border-radius: 8px; }
+.diagnostic h2 { display: inline-block; margin-right: 12px; font-size: 14px; }
+.check { color: #e6d4fa; background: #32283f; border: 1px solid #675679; border-radius: 5px; padding: 4px 8px; cursor: pointer; }
+#checkResults { padding-left: 18px; line-height: 1.6; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -102,6 +106,11 @@ h1 { font-size: 18px; color: #eee; margin-bottom: 20px; }
   </div>
 
   <button class="btn" id="saveBtn">保存</button>
+  <section class="diagnostic" aria-labelledby="diagnosticHeading">
+    <h2 id="diagnosticHeading">接入检查</h2>
+    <button class="check" id="checkBtn" type="button">检查连接</button>
+    <ul id="checkResults" aria-live="polite"></ul>
+  </section>
   <div class="status" id="status"></div>
 
 <script>
@@ -139,7 +148,8 @@ $('saveBtn').addEventListener('click', async () => {
   $('saveBtn').disabled = true
   try {
     await api.saveConfig(data)
-    $('status').textContent = '已保存，请在看板的设备页确认心跳'
+    $('status').textContent = '已保存'
+    void checkSetup()
   } catch (error) {
     $('status').textContent = error.message
   } finally {
@@ -147,7 +157,44 @@ $('saveBtn').addEventListener('click', async () => {
   }
 })
 
-load()
+async function checkSetup() {
+  $('checkBtn').disabled = true
+  const list = $('checkResults')
+  list.textContent = '正在检查…'
+  try {
+    const result = await api.checkSetup({
+      serverUrl: $('serverUrl').value, apiKey: $('apiKey').value, deviceId: $('deviceId').value,
+    })
+    const server = {
+      'invalid-url': '请填写完整的 HTTP 或 HTTPS 服务器地址。',
+      offline: '未连接到服务器，请检查地址或服务器是否已启动。',
+      unexpected: '此地址未返回 Heartbeat Cat 的服务响应。',
+      'invalid-key': '服务器可达。请检查 API Key 是否正确。',
+      ready: '服务器与 API Key 验证通过。',
+    }
+    const permission = {
+      'permission-needed': '请在 macOS 系统设置中为客户端开启辅助功能和输入监控。',
+      'input-unavailable': '键鼠采集尚未就绪，请检查系统权限后重启客户端。',
+      ready: '键鼠采集已就绪。',
+    }
+    const entries = [server[result.server], permission[result.permission]]
+    if (result.server === 'ready') entries.push(result.lastSeen
+      ? '服务器已收到设备心跳 · ' + new Date(result.lastSeen * 1000).toLocaleString()
+      : '等待首条心跳。保存设置并切换到另一个应用后重新检查。')
+    list.replaceChildren(...entries.map(message => {
+      const row = document.createElement('li')
+      row.textContent = message
+      return row
+    }))
+  } catch {
+    list.textContent = '检查未完成，请重试。'
+  } finally {
+    $('checkBtn').disabled = false
+  }
+}
+
+$('checkBtn').addEventListener('click', checkSetup)
+load().then(checkSetup)
 </script>
 </body>
 </html>

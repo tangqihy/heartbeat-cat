@@ -14,6 +14,7 @@ export interface Session {
 interface ActiveSession extends Session {
   id: number
   timeout_sec: number
+  segment_id: string | null
 }
 
 interface InputEvents {
@@ -31,6 +32,7 @@ interface Sample {
   timestamp: number
   deviceType: string
   event?: 'open' | 'close'
+  segmentId?: string
   input?: InputEvents
 }
 
@@ -43,7 +45,7 @@ export function recordSession(sample: Sample): void {
 
   // A desktop sample observes the currently focused app. An iOS open starts
   // a fresh interval, even if a previous close notification was missed.
-  const recent = active && gap <= active.timeout_sec
+  const recent = active && gap <= active.timeout_sec && active.segment_id === (sample.segmentId ?? null)
   const continuing = recent && active.app_name === appName && event === undefined
   const counts = { keyboard: input?.keyboard ?? 0, mouse: input?.mouse ?? 0 }
   if (continuing) {
@@ -75,6 +77,7 @@ export function recordSession(sample: Sample): void {
   stmts.setActiveSession.run({
     ...device,
     session_id: lastInsertRowid,
+    segment_id: sample.segmentId ?? null,
     timeout_sec: deviceType === 'ios' ? IOS_TIMEOUT_SEC : DEFAULT_TIMEOUT_SEC,
   })
 }

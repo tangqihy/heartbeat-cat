@@ -42,6 +42,8 @@ Compose 将 SQLite 存在 `heartbeat-data` 卷中，默认发布到宿主机的 
 
 ## 文档
 
+- [产品开发待办](docs/roadmap.md)
+
 - [服务端、API 和备份](docs/server.md)
 - [Web 看板和日期口径](docs/web.md)
 - [GitHub 仓库](https://github.com/tangqihy/heartbeat-cat)

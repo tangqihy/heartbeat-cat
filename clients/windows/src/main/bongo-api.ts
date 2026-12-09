@@ -251,13 +251,6 @@ export async function getDailyInput(userId: string, date?: string) {
   return api<DailyInput>(`/api/user/daily-input?user_id=${userId}${qs}`)
 }
 
-export async function pushDailyInput(userId: string, keyboard: number, mouse: number) {
-  return api<DailyInput & { ok: boolean }>(
-    '/api/user/daily-input', 'POST',
-    { user_id: userId, keyboard, mouse },
-  )
-}
-
 // Achievements
 export interface Achievement {
   id: string

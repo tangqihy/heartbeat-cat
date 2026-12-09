@@ -1,5 +1,6 @@
 import db, { stmts } from '../db/index'
 import { getUserLevel } from './level'
+import { broadcastToUser } from '../ws/hub'
 
 interface AchievementCondition {
   type: string
@@ -39,6 +40,12 @@ export function checkAchievements(userId: string): UnlockedAchievement[] {
   }
 
   return newlyUnlocked
+}
+
+export function notifyAchievements(userId: string): void {
+  for (const achievement of checkAchievements(userId)) {
+    broadcastToUser(userId, { type: 'achievement_unlocked', achievement })
+  }
 }
 
 function evaluateCondition(userId: string, cond: AchievementCondition): boolean {

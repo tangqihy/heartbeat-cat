@@ -1,11 +1,12 @@
-import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { activityDay, summarizeActivity } from './activity-snapshot'
 import { ApiRequestError, getActivitySessions } from './bongo-api'
+import { getCaptureState, setPrivacyPause } from './heartbeat-loop'
 import { getConfig, saveConfig, type ActivityWidgetSettings } from './config-store'
 
 const WIDTH = 382
-const HEIGHT = 520
+const HEIGHT = 548
 
 let widget: BrowserWindow | null = null
 let quitting = false
@@ -18,14 +19,15 @@ function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
   }
 }
 
-function windowBounds() {
-  const { position } = getConfig().activityWidget
+function windowBounds(position = getConfig().activityWidget.position) {
+  const { compact } = getConfig().activityWidget
+  const requestedHeight = compact ? 182 : HEIGHT
   const display = position
-    ? screen.getDisplayNearestPoint({ x: position.x + WIDTH / 2, y: position.y + HEIGHT / 2 })
+    ? screen.getDisplayNearestPoint({ x: position.x + WIDTH / 2, y: position.y + requestedHeight / 2 })
     : screen.getPrimaryDisplay()
   const area = display.workArea
   const width = Math.min(WIDTH, area.width)
-  const height = Math.min(HEIGHT, area.height)
+  const height = Math.min(requestedHeight, area.height)
   const x = position?.x ?? area.x + area.width - width - 16
   const y = position?.y ?? area.y + 16
 
@@ -89,7 +91,9 @@ export function showActivityWidget(): void {
     widget = null
   })
 
-  void win.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'activity-widget', 'index.html')).catch(error => {
+  void win.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'activity-widget', 'index.html'), {
+    query: { compact: String(getConfig().activityWidget.compact) },
+  }).catch(error => {
     console.error('[activity-widget] could not load:', error)
     if (!win.isDestroyed()) win.close()
   })
@@ -107,6 +111,21 @@ export function toggleActivityWidget(): void {
 
 export function refreshActivityWidget(): void {
   widget?.webContents.send('activity-widget:source-changed')
+}
+
+export function refreshWidgetControls(): void {
+  widget?.webContents.send('activity-widget:capture-changed', getCaptureState())
+}
+
+export function showPrivacyMenu(): void {
+  const state = getCaptureState()
+  const paused = state.pauseUntil === 'manual' || typeof state.pauseUntil === 'number' && state.pauseUntil > Date.now()
+  Menu.buildFromTemplate([
+    { label: '暂停采集 30 分钟', click: () => setPrivacyPause('half-hour') },
+    { label: '暂停至手动恢复', click: () => setPrivacyPause('manual') },
+    { type: 'separator' },
+    { label: '恢复采集', enabled: paused, click: () => setPrivacyPause('resume') },
+  ]).popup({ window: widget ?? undefined })
 }
 
 function isWidget(event: IpcMainInvokeEvent): boolean {
@@ -135,6 +154,18 @@ export function registerActivityWidget(): void {
       const status = error instanceof ApiRequestError && error.status === 401 ? 'unauthorized' : 'offline'
       return { ...base, status }
     }
+  })
+
+  ipcMain.handle('activity-widget:get-capture', event => isWidget(event) ? getCaptureState() : null)
+  ipcMain.handle('activity-widget:privacy', event => {
+    if (isWidget(event)) showPrivacyMenu()
+  })
+  ipcMain.handle('activity-widget:set-compact', (event, compact: unknown) => {
+    if (!isWidget(event) || !widget || typeof compact !== 'boolean') return null
+    const [x, y] = widget.getPosition()
+    saveWidget({ compact, position: { x, y } })
+    widget.setBounds(windowBounds({ x, y }))
+    return getConfig().activityWidget.compact
   })
 
   ipcMain.handle('activity-widget:set-pin', (event, pin: unknown) => {

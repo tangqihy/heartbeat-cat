@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 contextBridge.exposeInMainWorld('heartbeatAPI', {
+  checkSetup: (values: Record<string, string>) => ipcRenderer.invoke('check-setup', values),
   getConfig:  ()                              => ipcRenderer.invoke('get-config'),
   saveConfig: (cfg: Record<string, unknown>)  => ipcRenderer.invoke('save-config', cfg),
 

@@ -57,6 +57,8 @@ function showPin(pinned) {
 
 function showStatus(status, text) {
   byId('status').dataset.state = status
+  const compactLabel = byId('compact-sync')
+  compactLabel.textContent = status === 'unauthorized' ? '密钥无效' : status === 'offline' ? '离线' : ''
   const label = byId('status-text')
   if (label.textContent !== text) label.textContent = text
 }
@@ -158,6 +160,52 @@ pin.addEventListener('click', async () => {
     showPin(pinned)
   }
 })
+
+const mode = byId('mode')
+let compact = new URLSearchParams(location.search).get('compact') === 'true'
+
+function showMode(next) {
+  compact = next
+  document.querySelector('.widget').classList.toggle('compact', next)
+  mode.setAttribute('aria-pressed', String(next))
+  mode.title = next ? '展开挂件' : '切换紧凑模式'
+  mode.querySelector('span').textContent = next ? '+' : '−'
+}
+
+function showCapture(state) {
+  if (!state) return
+  const privacy = byId('privacy')
+  const label = byId('capture-status')
+  const descriptions = {
+    tracking: state.activeApp ? '采集中 · ' + state.activeApp : '正在采集',
+    paused: '隐私暂停',
+    locked: '锁屏 · 暂停采集',
+    suspended: '休眠 · 暂停采集',
+    idle: '空闲 · 暂停采集',
+    'no-foreground': '等待识别前台应用',
+  }
+  const text = state.status === 'paused' && typeof state.pauseUntil === 'number'
+    ? `隐私暂停至 ${new Date(state.pauseUntil).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+    : descriptions[state.status]
+  if (label.textContent !== text) label.textContent = text
+  label.dataset.state = state.status
+  label.title = text
+  privacy.dataset.paused = String(state.status === 'paused')
+}
+
+mode.addEventListener('click', async () => {
+  mode.disabled = true
+  try {
+    const next = await api.setCompact(!compact)
+    if (typeof next === 'boolean') showMode(next)
+  } finally {
+    mode.disabled = false
+  }
+})
+byId('privacy').addEventListener('click', () => void api.openPrivacy())
+api.onCaptureChanged(showCapture)
+void api.getCapture().then(showCapture).catch(() => {})
+showMode(compact)
 
 byId('hide').addEventListener('click', () => api.hide())
 byId('status').addEventListener('click', refresh)

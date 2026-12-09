@@ -34,7 +34,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS active_sessions (
     device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
     session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    timeout_sec INTEGER NOT NULL
+    timeout_sec INTEGER NOT NULL,
+    segment_id TEXT
   );
 
   CREATE INDEX IF NOT EXISTS idx_sessions_end_time ON sessions(end_time);
@@ -267,6 +268,10 @@ try {
   // column already exists
 }
 
+if (!(db.pragma('table_info(active_sessions)') as Array<{ name: string }>).some(col => col.name === 'segment_id')) {
+  db.exec('ALTER TABLE active_sessions ADD COLUMN segment_id TEXT')
+}
+
 // Add last_box_opened_at column for 30-min cooldown
 try {
   db.exec(`ALTER TABLE user_energy ADD COLUMN last_box_opened_at INTEGER NOT NULL DEFAULT 0`)
@@ -319,16 +324,16 @@ export const stmts = {
   `),
 
   getActiveSession: db.prepare(`
-    SELECT sessions.*, active_sessions.timeout_sec
+    SELECT sessions.*, active_sessions.timeout_sec, active_sessions.segment_id
     FROM active_sessions JOIN sessions ON sessions.id = active_sessions.session_id
     WHERE active_sessions.device_id = @device_id
   `),
 
   setActiveSession: db.prepare(`
-    INSERT INTO active_sessions (device_id, session_id, timeout_sec)
-    VALUES (@device_id, @session_id, @timeout_sec)
+    INSERT INTO active_sessions (device_id, session_id, timeout_sec, segment_id)
+    VALUES (@device_id, @session_id, @timeout_sec, @segment_id)
     ON CONFLICT(device_id) DO UPDATE SET
-      session_id = excluded.session_id, timeout_sec = excluded.timeout_sec
+      session_id = excluded.session_id, timeout_sec = excluded.timeout_sec, segment_id = excluded.segment_id
   `),
 
   clearActiveSession: db.prepare('DELETE FROM active_sessions WHERE device_id = @device_id'),

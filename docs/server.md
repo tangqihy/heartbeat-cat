@@ -203,6 +203,8 @@ Content-Type: application/json
   "app_title":   "GitHub - Chrome",  // 可选，窗口标题
   "timestamp":   1700000000,         // 可选，缺省取服务器时间
   "event":       "open",             // 可选：open | close（iOS 专用）
+  "segment_id":  "observation-id",    // 桌面端观察区间，空闲、暂停或重启后换新
+  "input_date":  "2026-12-09",        // 桌面端采集所在地的自然日，补传时使用采集日
   "input_events": {                  // 可选，本次间隔内的输入计数
     "keyboard": 42,
     "mouse": 8

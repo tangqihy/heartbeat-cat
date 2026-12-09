@@ -284,3 +284,45 @@ describe('Private instance access', () => {
     }
   })
 })
+
+describe('Desktop observation segments', () => {
+  it('preserves pre-pause usage without bridging an unobserved interval on the same app', async () => {
+    const deviceId = 'segmented-desktop'
+    const registration = await app.inject({
+      method: 'POST', url: '/api/user/register', payload: { device_id: deviceId, display_name: 'Segment User' },
+    })
+    expect(registration.statusCode).toBe(200)
+    const userId = registration.json().user.id
+    const start = Math.floor(Date.now() / 1000) - 60
+    const inputDate = new Date(start * 1000).toISOString().slice(0, 10)
+    const send = (offset: number, segmentId: string) => app.inject({
+      method: 'POST',
+      url: '/api/heartbeat',
+      payload: {
+        device_id: deviceId, device_name: 'Desktop', device_type: 'macos',
+        app_name: 'Editor', timestamp: start + offset, segment_id: segmentId,
+        input_date: inputDate, input_events: { keyboard: 1, mouse: 2 },
+      },
+    })
+
+    for (const [offset, segment] of [[0, 'before'], [10, 'before'], [10, 'before'], [15, 'after'], [25, 'after']] as const) {
+      expect((await send(offset, segment)).statusCode).toBe(200)
+    }
+    const usage = await app.inject(`/api/usage/timeline?start=${start}&end=${start + 30}&device_id=${deviceId}`)
+    expect(usage.json()).toMatchObject([
+      { start_time: start, end_time: start + 10, duration: 10 },
+      { start_time: start + 15, end_time: start + 25, duration: 10 },
+    ])
+    const stats = await app.inject(`/api/user/daily-input?user_id=${userId}&date=${inputDate}`)
+    expect(stats.json()).toMatchObject({ keyboard: 4, mouse: 8 })
+  })
+
+  it('rejects invalid local dates before recording desktop activity', async () => {
+    const response = await app.inject({
+      method: 'POST', url: '/api/heartbeat',
+      payload: { device_id: 'desktop', device_name: 'Desktop', app_name: 'Editor', input_date: '2026-02-30' },
+    })
+    expect(response.statusCode).toBe(400)
+    expect((await app.inject('/api/devices')).json()).toEqual([])
+  })
+})

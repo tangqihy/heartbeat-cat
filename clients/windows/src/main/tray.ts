@@ -4,6 +4,7 @@ export interface TrayCallbacks {
   onSettings:       () => void
   onToggleBongoCat: () => void
   onToggleActivity: () => void
+  onPrivacy: () => void
   onWardrobe:       () => void
   onFriends:        () => void
   onQuit:           () => void
@@ -50,6 +51,7 @@ export function createTray(cb: TrayCallbacks): Tray {
 
   const contextMenu = Menu.buildFromTemplate([
     { label: '显示／隐藏活动挂件', click: cb.onToggleActivity },
+    { label: '采集与隐私…', click: cb.onPrivacy },
     { label: '设置',                click: cb.onSettings },
     { label: '背包 / 衣柜',        click: cb.onWardrobe },
     { label: '好友',                click: cb.onFriends },

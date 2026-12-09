@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 export interface ActivityWidgetSettings {
   visible: boolean
   pinned: boolean
+  compact: boolean
   position?: { x: number; y: number }
 }
 
@@ -19,6 +20,7 @@ export interface AppConfig {
   aiModel:           string
   aiScreenshotEvery: number
   showBongoCat:      boolean
+  privacyPause:     number | 'manual' | null
   activityWidget:    ActivityWidgetSettings
   includeWindowTitle: boolean
   userId:            string
@@ -35,7 +37,8 @@ const DEFAULT_CONFIG: AppConfig = {
   aiModel:           'claude-haiku-4-5-20251001',
   aiScreenshotEvery: 6,
   showBongoCat:      true,
-  activityWidget:    { visible: true, pinned: false },
+  privacyPause:     null,
+  activityWidget:    { visible: true, pinned: false, compact: false },
   includeWindowTitle: false,
   userId:            '',
   friendCode:        '',
@@ -52,7 +55,8 @@ export function loadConfig(): AppConfig {
     const p = configPath()
     if (!fs.existsSync(p)) return saveConfig({})
     const raw = fs.readFileSync(p, 'utf-8')
-    config = { ...DEFAULT_CONFIG, ...JSON.parse(raw) }
+    const saved = JSON.parse(raw) as Partial<AppConfig>
+    config = { ...DEFAULT_CONFIG, ...saved, activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget } }
   } catch (err) {
     console.error('[config] failed to load:', (err as Error).message)
     config = { ...DEFAULT_CONFIG }

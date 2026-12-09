@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, screen, systemPreferences } from 'electron'
 import path from 'path'
 import { loadConfig, saveConfig, getConfig } from './config-store'
+import { localDateKey } from './activity-snapshot'
 import { createTray } from './tray'
-import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget } from './activity-widget'
-import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop } from './heartbeat-loop'
+import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu } from './activity-widget'
+import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture } from './heartbeat-loop'
 import { startInputHook, stopInputHook, setInputCallback, resetInputCounts } from './input'
-import { initLockDetection } from './window-tracker'
+import { checkSetup } from './setup-check'
 import * as bongoApi from './bongo-api'
 import { setBongoCatWindowRef, pushEnergyUpdate, pushEquipUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
 import { connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
@@ -28,7 +29,7 @@ function showConfigWindow(): void {
   if (configWindow) { configWindow.focus(); return }
 
   configWindow = new BrowserWindow({
-    width: 500, height: 650,
+    width: 500, height: 730,
     resizable: false,
     autoHideMenuBar: true,
     backgroundColor: '#141414',
@@ -141,9 +142,14 @@ async function ensureUserRegistered(): Promise<void> {
 app.whenReady().then(async () => {
   const cfg = loadConfig()
   registerActivityWidget()
+  initializeCapture(refreshWidgetControls)
 
   // IPC: config
   ipcMain.handle('get-config', () => getConfig())
+  ipcMain.handle('check-setup', (event, values) => {
+    if (configWindow?.webContents !== event.sender || !values) return null
+    return checkSetup(String(values.serverUrl ?? ''), String(values.apiKey ?? ''), String(values.deviceId ?? ''))
+  })
   ipcMain.handle('save-config', async (_e, partial) => {
     const previous = getConfig()
     const url = new URL(String(partial.serverUrl).trim())
@@ -373,7 +379,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('bongo-get-daily-input', async () => {
     const cfg = getConfig()
     if (!cfg.userId) return null
-    return bongoApi.getDailyInput(cfg.userId)
+    return bongoApi.getDailyInput(cfg.userId, localDateKey())
   })
 
   // IPC: Friends
@@ -399,15 +405,12 @@ app.whenReady().then(async () => {
     return bongoApi.getFriendProfile(friendId)
   })
 
-  // Lock detection
-  initLockDetection()
-
   // macOS: check accessibility permission for input hook
   if (process.platform === 'darwin') {
-    const isTrusted = (systemPreferences as any).isTrustedAccessibilityClient?.(false)
+    const isTrusted = systemPreferences.isTrustedAccessibilityClient(false)
     if (!isTrusted) {
       console.warn('[input] macOS accessibility not granted — requesting...')
-      ;(systemPreferences as any).isTrustedAccessibilityClient?.(true)
+      systemPreferences.isTrustedAccessibilityClient(true)
     }
   }
 
@@ -425,6 +428,7 @@ app.whenReady().then(async () => {
     onSettings:       showConfigWindow,
     onToggleBongoCat: toggleBongoCat,
     onToggleActivity: toggleActivityWidget,
+    onPrivacy: showPrivacyMenu,
     onWardrobe:       showWardrobeWindow,
     onFriends:        showFriendsWindow,
     onQuit: () => {

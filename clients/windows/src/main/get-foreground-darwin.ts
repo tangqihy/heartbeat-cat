@@ -2,7 +2,8 @@
  * macOS foreground app detection using AppleScript (osascript).
  * Returns the name and window title of the frontmost application.
  */
-import { execFileSync } from 'child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
 export interface ForegroundApp {
   appName: string
@@ -21,14 +22,16 @@ tell application "System Events"
 end tell
 `
 
-export function getForegroundAppDarwin(): ForegroundApp | null {
+const run = promisify(execFile)
+
+export async function getForegroundAppDarwin(): Promise<ForegroundApp | null> {
   try {
-    const raw = execFileSync('osascript', ['-e', APPLESCRIPT], {
+    const { stdout } = await run('osascript', ['-e', APPLESCRIPT], {
       timeout: 5000,
       encoding: 'utf-8',
-    }).trim()
+    })
 
-    const parts = raw.split('|||')
+    const parts = stdout.trim().split('|||')
     const appName = (parts[0] || '').trim()
     const title = (parts[1] || '').trim()
 

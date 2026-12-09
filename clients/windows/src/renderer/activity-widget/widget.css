@@ -164,3 +164,18 @@ h2 { font-size: 12px; font-weight: 680; letter-spacing: .025em; }
 .open { flex-shrink: 0; white-space: nowrap; color: var(--orchid); font-weight: 650; }
 .open span { margin-left: 2px; }
 .open:hover, .status:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.privacy span, .mode span { font-size: 15px; line-height: 1; }
+.privacy[data-paused="true"] { color: #ffba96; border-color: #9b664e; background: #47303b; }
+.capture-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.capture-status, .compact-sync { font-size: 11px; color: var(--muted); }
+.capture-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-sync { display: none; flex-shrink: 0; }
+.compact .compact-sync { display: block; }
+.capture-status[data-state="tracking"] { color: #c7ebd4; }
+.capture-status[data-state="paused"] { color: #ffba96; }
+.widget.compact { gap: 8px; padding: 12px 14px; }
+.compact .hero { padding: 9px 12px; }
+.compact .duration { font-size: 31px; margin: 3px 0 5px; }
+.compact .capture-row { margin-bottom: 0; }
+.compact .inputs, .compact .rhythm, .compact .top, .compact .footer { display: none; }

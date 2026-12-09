@@ -16,16 +16,22 @@
         <h1>Heartbeat Cat</h1>
         <p id="device">本机活动</p>
       </div>
+      <button id="mode" class="icon mode" type="button" aria-label="切换紧凑模式" aria-pressed="false" title="切换紧凑模式"><span aria-hidden="true">−</span></button>
+      <button id="privacy" class="icon privacy" type="button" aria-label="隐私暂停选项" aria-haspopup="menu" title="隐私暂停选项"><span aria-hidden="true">Ⅱ</span></button>
       <button id="pin" class="icon pin" type="button" aria-label="置顶挂件" aria-pressed="false" title="置顶挂件" disabled><span aria-hidden="true"></span></button>
       <button id="hide" class="icon close" type="button" aria-label="隐藏挂件" title="隐藏挂件"><span aria-hidden="true">×</span></button>
     </header>
 
     <section class="hero" aria-labelledby="usage-heading">
       <div class="hero-heading">
-        <h2 id="usage-heading">今日使用</h2>
+        <h2 id="usage-heading">今日前台时长</h2>
         <time id="day"></time>
       </div>
       <p id="duration" class="duration">—</p>
+      <div class="capture-row">
+        <p id="capture-status" class="capture-status" role="status">正在检查采集…</p>
+        <p id="compact-sync" class="compact-sync"></p>
+      </div>
       <div class="inputs">
         <span>键盘 <b id="keyboard">—</b></span>
         <span>鼠标 <b id="mouse">—</b></span>

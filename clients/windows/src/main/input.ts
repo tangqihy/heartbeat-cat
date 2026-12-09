@@ -4,6 +4,8 @@
  * uiohook-napi is loaded lazily to speed up app startup.
  */
 
+let enabled = false
+let hookReady = false
 let keyboardCount = 0
 let mouseCount    = 0
 let onInputCb: ((type: 'keyboard' | 'mouse') => void) | null = null
@@ -12,6 +14,7 @@ let hookModule: typeof import('uiohook-napi') | null = null
 const pressedKeys = new Set<number>()
 
 function onKeydown(e: { keycode: number }): void {
+  if (!enabled) return
   if (pressedKeys.has(e.keycode)) return
   pressedKeys.add(e.keycode)
   keyboardCount++
@@ -23,6 +26,7 @@ function onKeyup(e: { keycode: number }): void {
 }
 
 function onMousedown(): void {
+  if (!enabled) return
   mouseCount++
   onInputCb?.('mouse')
 }
@@ -38,6 +42,20 @@ export async function startInputHook(): Promise<void> {
   uIOhook.on('keyup', onKeyup as any)
   uIOhook.on('mousedown', onMousedown)
   uIOhook.start()
+  hookReady = true
+}
+
+export function isInputHookReady(): boolean {
+  return hookReady
+}
+
+export function setInputEnabled(next: boolean): void {
+  if (enabled === next) return
+  enabled = next
+  if (!enabled) {
+    resetInputCounts()
+    pressedKeys.clear()
+  }
 }
 
 export function getInputCounts(): { keyboard: number; mouse: number } {
@@ -57,4 +75,5 @@ export function stopInputHook(): void {
   uIOhook.off('mousedown', onMousedown)
   pressedKeys.clear()
   uIOhook.stop()
+  hookReady = false
 }

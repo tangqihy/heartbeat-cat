@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
 import path from 'path'
 import db, { stmts } from '../db/index'
-import { checkAchievements } from '../services/achievements'
+import { notifyAchievements } from '../services/achievements'
 import { broadcastToUser } from '../ws/hub'
 import { getUserSkillEffect, ensureLevel } from '../services/level'
 import { trackDailyActivity } from '../services/quests'
@@ -206,13 +206,7 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
 
   function triggerAchievementCheck(userId: string): void {
     try {
-      const unlocked = checkAchievements(userId)
-      for (const ach of unlocked) {
-        broadcastToUser(userId, {
-          type: 'achievement_unlocked',
-          achievement: ach,
-        })
-      }
+      notifyAchievements(userId)
     } catch (err) {
       app.log.error('[achievements] check failed: %s', (err as Error).message)
     }

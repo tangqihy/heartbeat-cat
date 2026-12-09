@@ -17,7 +17,7 @@
 
     <template v-else>
       <div class="stats">
-        <div class="panel stat"><span>应用使用时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>跨设备合计，不含锁屏</small></div>
+        <div class="panel stat"><span>前台使用时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>跨设备合计，不含锁屏</small></div>
         <div class="panel stat"><span>使用过的应用</span><b>{{ summaryNoLock.length }}</b></div>
         <div class="panel stat"><span>使用最多</span><b>{{ summaryNoLock[0]?.app_name ?? '—' }}</b><small v-if="summaryNoLock.length">{{ formatDuration(summaryNoLock[0].total_duration) }}</small></div>
       </div>
