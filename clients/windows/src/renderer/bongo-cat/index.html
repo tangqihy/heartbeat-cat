@@ -221,9 +221,63 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 .fish-anim { font-size:24px; animation: fishFly 1.2s ease-out forwards; top:40%; left:30%; }
 .heart-anim { font-size:18px; animation: heartFloat 1s ease-out forwards; }
 .gift-anim { font-size:24px; animation: starBurst 1s ease-out forwards; top:30%; left:45%; }
+
+/* Coaching uses a separate state so input and game animations can continue. */
+@keyframes coachHop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  23%, 65% { transform: translateY(-8px) rotate(-3deg); }
+  45% { transform: translateY(1px) rotate(3deg); }
+}
+@keyframes coachPawTap {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -8px; }
+  65% { translate: 0 2px; }
+}
+@keyframes coachCelebrate {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-15px) scale(1.08); }
+  68% { transform: translateY(-4px) scale(.96, 1.05); }
+}
+@keyframes coachBreathe {
+  0%, 100% { transform: translateY(4px) scaleY(.98); }
+  50% { transform: translateY(6px) scaleY(.95); }
+}
+.cat-wrapper[data-coaching="focus-finished"] > .cat-svg { animation: coachHop .85s ease-out 2; }
+.cat-wrapper[data-coaching="focus-finished"] #pawL,
+.cat-wrapper[data-coaching="focus-finished"] #pawR { animation: coachPawTap .65s ease-out 2; }
+.cat-wrapper[data-coaching="focus-finished"] #pawR { animation-delay: .22s; }
+.cat-wrapper[data-coaching="goal-reached"] > .cat-svg { animation: coachCelebrate .95s cubic-bezier(.25,.7,.55,1) 2; }
+.cat-wrapper[data-coaching="rest-finished"] > .cat-svg { animation: coachHop 1.1s ease-out; }
+.cat-wrapper[data-rest="true"] > .cat-svg { animation: coachBreathe 3.2s ease-in-out infinite; }
+.cat-wrapper[data-rest="true"] #eyeL, .cat-wrapper[data-rest="true"] #eyeR { ry: 1.5 !important; }
+.cat-wrapper[data-rest="true"] .zzz-bubble { display: block; }
+.coach-bubble {
+  position: fixed; z-index: 1100; inset: 8px 12px auto;
+  display: flex; align-items: center; gap: 9px; pointer-events: none;
+  padding: 8px 11px; border: 1px solid #a37cb3; border-radius: 12px;
+  background: #251c30f5; box-shadow: 0 3px 16px #160c2280; color: #fff5ff;
+  font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.coach-bubble[hidden] { display: none; }
+.coach-bubble strong { display: block; }
+.coach-bubble .coach-icon { color: #dfb6ff; font-size: 18px; }
+.coach-bubble[data-event="goal-reached"] { border-color: #f0b86c; }
+.coach-bubble[data-event="goal-reached"] .coach-icon { color: #ffcf83; }
+.coach-bubble[data-event^="rest"] { border-color: #83a6c2; }
+.coach-bubble[data-event^="rest"] .coach-icon { color: #b4d8f5; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-wrapper[data-coaching] > .cat-svg, .cat-wrapper[data-rest] > .cat-svg,
+  .cat-wrapper[data-coaching] #pawL, .cat-wrapper[data-coaching] #pawR,
+  .cat-wrapper[data-rest="true"] .zzz-char { animation: none; }
+}
 </style>
 </head>
 <body>
+<div id="coachBubble" class="coach-bubble" role="status" hidden>
+  <span class="coach-icon" aria-hidden="true"></span>
+  <div><strong id="coachTitle"></strong><span id="coachText"></span></div>
+</div>
+
 
 <div class="cats-row" id="catsRow">
   <!-- Friend cats will be inserted here dynamically -->
@@ -507,11 +561,11 @@ api.onInputEvent((data) => {
 
   if (data.type === 'keyboard') {
     kbTotal++; kbEl.textContent = fmt(dailyKb + kbTotal)
-    tapPaw(nextPaw); nextPaw = nextPaw === 'left' ? 'right' : 'left'
+    if (wrapper.dataset.rest !== 'true') { tapPaw(nextPaw); nextPaw = nextPaw === 'left' ? 'right' : 'left' }
     recordKeyInput()
   } else {
     msTotal++; msEl.textContent = fmt(dailyMs + msTotal)
-    mouseReact()
+    if (wrapper.dataset.rest !== 'true') mouseReact()
     recordMouseInput()
   }
 })
@@ -905,6 +959,37 @@ function scheduleBlink() {
   }, delay)
 }
 scheduleBlink()
+
+/* ══ Focus, daily goals, and breaks ══ */
+const coachingEvents = []
+let coachingTimer
+const coachingBubble = document.getElementById('coachBubble')
+const coachIcons = { 'focus-finished': '✦', 'goal-reached': '★', 'rest-started': '☾', 'rest-finished': '☀' }
+
+function showNextCoachingEvent() {
+  const next = coachingEvents.shift()
+  if (!next) return
+  coachingBubble.dataset.event = next.event
+  coachingBubble.querySelector('.coach-icon').textContent = coachIcons[next.event]
+  document.getElementById('coachTitle').textContent = next.title
+  document.getElementById('coachText').textContent = next.body
+  coachingBubble.hidden = false
+  wrapper.dataset.coaching = next.event
+  coachingTimer = setTimeout(() => {
+    coachingBubble.hidden = true
+    delete wrapper.dataset.coaching
+    coachingTimer = undefined
+    showNextCoachingEvent()
+  }, 3800)
+}
+
+api.onCatRest(resting => {
+  wrapper.dataset.rest = String(resting)
+})
+api.onCatFeedback(event => {
+  coachingEvents.push(event)
+  if (!coachingTimer) showNextCoachingEvent()
+})
 
 /* ══ Achievement Popup ══ */
 api.onAchievementUnlocked((data) => {

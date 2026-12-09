@@ -32,6 +32,7 @@
       <div class="capture-row">
         <p id="capture-status" class="capture-status" role="status">正在检查采集…</p>
         <p id="compact-sync" class="compact-sync"></p>
+        <button id="goal-entry" class="focus-entry goal-entry" type="button">每日目标</button>
         <button id="focus-entry" class="focus-entry" type="button">开始专注</button>
       </div>
       <div class="inputs">
@@ -80,7 +81,10 @@
             <label><input type="radio" name="minutes" value="50"><span>50 分钟</span></label>
           </fieldset>
         </div>
-        <button id="focus-launch" class="focus-primary" type="button">开始专注</button>
+        <div class="focus-actions">
+          <button id="focus-launch" class="focus-primary" type="button">开始专注</button>
+          <button id="rest-start" class="focus-secondary" type="button">休息 5 分钟</button>
+        </div>
         <button id="focus-previous" class="focus-link" type="button" hidden>查看上次回顾</button>
       </div>
 
@@ -108,10 +112,40 @@
           <ol id="focus-apps" class="apps"></ol>
           <p id="focus-report-status" class="focus-note" role="status"></p>
         </div>
-        <button id="focus-again" class="focus-primary" type="button">再开一段</button>
+        <div class="focus-actions">
+          <button id="focus-again" class="focus-primary" type="button">再开一段</button>
+          <button id="rest-review" class="focus-secondary" type="button">休息 5 分钟</button>
+        </div>
+      </div>
+      <div id="focus-rest" class="focus-stack" hidden>
+        <div class="focus-card rest-card">
+          <h3>休息剩余</h3>
+          <p id="rest-clock" class="focus-clock" role="timer">05:00</p>
+          <p class="focus-note">猫咪也在休息。计时结束后会提醒你。</p>
+        </div>
+        <button id="rest-end" class="focus-secondary" type="button">结束休息</button>
+      </div>
+
+      <div id="focus-goal" class="focus-stack" hidden>
+        <div class="focus-card goal-card">
+          <h3>今天的专注</h3>
+          <p id="goal-total" class="goal-total"></p>
+          <progress id="goal-progress" aria-label="今日专注目标进度" max="100" value="0" hidden></progress>
+          <p id="goal-hint" class="focus-note"></p>
+        </div>
+        <form id="goal-form" class="goal-form">
+          <label for="goal-minutes">每天专注多少分钟？</label>
+          <input id="goal-minutes" type="number" min="1" max="1440" inputmode="numeric" step="1" placeholder="例如 45" required>
+          <div class="focus-actions">
+            <button class="focus-primary" type="submit">保存目标</button>
+            <button id="goal-clear" class="focus-secondary" type="button">关闭目标</button>
+          </div>
+        </form>
       </div>
       <p id="focus-error" class="focus-note" role="alert" hidden></p>
     </section>
+
+    <div id="widget-feedback" class="widget-feedback" role="status" hidden></div>
 
     <template id="app-template">
       <li class="app">

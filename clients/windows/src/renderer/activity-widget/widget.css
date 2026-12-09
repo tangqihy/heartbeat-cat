@@ -233,3 +233,24 @@ h2 { font-size: 12px; font-weight: 680; letter-spacing: .025em; }
 .focus-totals b { color: #ffdcc7; font-size: 16px; font-variant-numeric: tabular-nums; }
 .focus-apps .apps { grid-template-rows: none; }
 .compact .focus-entry { padding-block: 3px; }
+
+.goal-entry { color: #e7d7f4; border-color: #625471; background: #342b41; }
+.goal-entry[data-achieved="true"] { color: #ffdc9e; border-color: #93754e; }
+.focus-entry[data-rest="true"] { color: #d2edff; background: #344e64; border-color: #6793b2; }
+.focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.goal-form { display: grid; gap: 9px; }
+.goal-form input {
+  min-width: 0; width: 100%; padding: 8px 10px; color: var(--ink);
+  border: 1px solid #625471; background: #211b2b; border-radius: 7px; font: inherit;
+}
+.goal-form input:focus-visible { outline: 2px solid var(--orchid); outline-offset: 2px; }
+.goal-total { color: #ffdcc7; margin: 4px 0 8px; font-size: 26px; font-weight: 700; }
+.rest-card { background: #23313f; border-color: #536b7f; }
+.rest-card .focus-clock { color: #cceafd; }
+.widget-feedback {
+  position: fixed; z-index: 5; top: 61px; left: 15px; right: 15px;
+  padding: 9px 11px; border: 1px solid #a785ac; border-radius: 9px;
+  background: #31213df5; color: #fbecff; box-shadow: 0 3px 15px #10091c9c;
+  pointer-events: none;
+}
+.widget-feedback strong { display: block; margin-bottom: 3px; }

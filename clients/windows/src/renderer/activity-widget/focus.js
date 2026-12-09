@@ -8,6 +8,7 @@ const focusTimeWithSeconds = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit',
 let focusState = {}
 let isFocusOpen = false
 let focusStage = 'start'
+let goalPane = false
 let focusTimer
 let focusBusy = false
 let focusReportRequest = 0
@@ -38,7 +39,8 @@ function showFocusCapture(state = captureState) {
 function setFocusStage(stage) {
   if (isFocusOpen && stage !== focusStage) void api.setFocusPanel(stage).catch(() => {})
   focusStage = stage
-  for (const name of ['start', 'running', 'review']) byId('focus-' + name).hidden = name !== stage
+  for (const name of ['start', 'running', 'review', 'goal', 'rest']) byId('focus-' + name).hidden = name !== stage
+  byId('focus-heading').textContent = stage === 'goal' ? '每日目标' : stage === 'rest' ? '休息' : '专注'
   byId('focus-previous').hidden = !focusState.latest
   if (stage !== 'review') focusReportRequest++
   if (stage === 'running') showFocusCapture()
@@ -55,21 +57,31 @@ function showFocusTime() {
     byId('focus-progress').value = 100 * (1 - left / duration)
     label = '专注 ' + clock
     if (!left && !focusBusy) void changeFocus(() => api.getFocus())
+  } else if (focusState.rest) {
+    const left = Math.max(0, focusState.rest.endsAt - Date.now())
+    const clock = focusClockText(Math.ceil(left / 1000))
+    byId('rest-clock').textContent = clock
+    label = '休息 ' + clock
+    if (!left && !focusBusy) void changeFocus(() => api.getFocus())
   } else if (focusState.latest) {
     label = '专注回顾'
   }
   if (focusButton.textContent !== label) focusButton.textContent = label
-  focusButton.setAttribute('aria-label', run ? '查看专注计时' : label)
+  focusButton.setAttribute('aria-label', run ? '查看专注计时' : focusState.rest ? '查看休息计时' : label)
   focusButton.dataset.running = String(Boolean(run))
+  focusButton.dataset.rest = String(Boolean(focusState.rest))
 }
 
 function showFocus(state) {
   if (!state) return
   focusState = state
   clearInterval(focusTimer)
-  if (state.active) focusTimer = setInterval(showFocusTime, 1000)
+  if (state.active || state.rest) focusTimer = setInterval(showFocusTime, 1000)
+  renderGoal()
   if (isFocusOpen) {
-    if (state.active) setFocusStage('running')
+    if (goalPane) setFocusStage('goal')
+    else if (state.rest) setFocusStage('rest')
+    else if (state.active) setFocusStage('running')
     else if (state.latest) {
       setFocusStage('review')
       void refreshFocusReport()
@@ -88,7 +100,7 @@ async function changeFocus(action) {
   try {
     showFocus(await action())
   } catch {
-    showFocusError('专注状态未能保存，请重试。')
+    showFocusError('暂时无法保存，请重试。')
   } finally {
     focusBusy = false
     launch.disabled = stop.disabled = false
@@ -141,12 +153,17 @@ async function refreshFocusReport() {
     : '这段时间暂无已同步记录。隐私暂停期间不会采集应用。'
 }
 
-async function toggleFocusPanel(open) {
+async function toggleFocusPanel(open, goal = false) {
   if (focusPanelBusy) return
   focusPanelBusy = true
   try {
-    const next = focusState.active ? 'running' : focusState.latest ? 'review' : 'start'
-    if (open) focusStage = next
+    const next = goal ? 'goal' : focusState.rest ? 'rest' : focusState.active ? 'running' : focusState.latest ? 'review' : 'start'
+    if (open) {
+      focusStage = next
+      goalPane = goal
+      setFocusStage(next)
+      if (goal) byId('goal-minutes').value = focusState.goal?.minutes ?? ''
+    } else goalPane = false
     isFocusOpen = await api.setFocusPanel(open ? next : false)
     document.querySelector('.widget').classList.toggle('focus-open', isFocusOpen)
     focusNode.hidden = !isFocusOpen
@@ -155,7 +172,8 @@ async function toggleFocusPanel(open) {
       await changeFocus(() => api.getFocus())
     } else {
       focusReportRequest++
-      focusButton.focus()
+      const returnTo = goal ? byId('goal-entry') : focusButton
+      returnTo.focus()
     }
   } catch {
     showFocusError('暂时无法切换专注面板。')
@@ -165,7 +183,7 @@ async function toggleFocusPanel(open) {
 }
 
 focusButton.addEventListener('click', () => void toggleFocusPanel(true))
-focusBack.addEventListener('click', () => void toggleFocusPanel(false))
+focusBack.addEventListener('click', () => void toggleFocusPanel(false, goalPane))
 byId('focus-launch').addEventListener('click', () => {
   const minutes = Number(document.querySelector('input[name=minutes]:checked').value)
   void changeFocus(() => api.startFocus(minutes))
@@ -179,6 +197,56 @@ byId('focus-previous').addEventListener('click', () => {
   void refreshFocusReport()
 })
 byId('focus-retry').addEventListener('click', refreshFocusReport)
+function renderGoal() {
+  const goal = focusState.goal
+  if (!goal) return
+  const reached = goal.minutes !== null && goal.focused >= goal.minutes
+  byId('goal-total').textContent = goal.minutes === null
+    ? goal.focused + ' 分钟' : `${goal.focused} / ${goal.minutes} 分钟`
+  const bar = byId('goal-progress')
+  bar.hidden = goal.minutes === null
+  bar.value = goal.minutes ? Math.min(100, goal.focused * 100 / goal.minutes) : 0
+  byId('goal-hint').textContent = reached ? '今日目标达成。' : '本机专注计时按当地午夜换日。'
+  byId('goal-clear').disabled = goal.minutes === null
+  byId('goal-entry').dataset.achieved = String(reached)
+}
+
+byId('goal-entry').addEventListener('click', () => void toggleFocusPanel(true, true))
+byId('goal-form').addEventListener('submit', event => {
+  event.preventDefault()
+  const minutes = byId('goal-minutes').valueAsNumber
+  if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440) void changeFocus(() => api.setGoal(minutes))
+})
+byId('goal-clear').addEventListener('click', async () => {
+  await changeFocus(() => api.setGoal(null))
+  if (focusState.goal?.minutes === null) byId('goal-minutes').value = ''
+})
+for (const control of ['rest-start', 'rest-review']) byId(control).addEventListener('click', () => void changeFocus(() => api.startRest()))
+byId('rest-end').addEventListener('click', () => void changeFocus(() => api.finishRest()))
+
+api.onRoutine(showFocus)
+api.onOpenGoal(() => void toggleFocusPanel(true, true))
+const widgetFeedback = []
+let widgetFeedbackTimer
+function showWidgetFeedback() {
+  const next = widgetFeedback.shift()
+  if (!next) return
+  const toast = byId('widget-feedback')
+  const heading = document.createElement('strong')
+  heading.textContent = next.title
+  toast.replaceChildren(heading, next.body)
+  toast.hidden = false
+  widgetFeedbackTimer = setTimeout(() => {
+    toast.hidden = true
+    widgetFeedbackTimer = undefined
+    showWidgetFeedback()
+  }, 3800)
+}
+api.onFeedback(message => {
+  widgetFeedback.push(message)
+  if (!widgetFeedbackTimer) showWidgetFeedback()
+})
+
 api.onCaptureChanged(showFocusCapture)
 api.onSourceChanged(refreshFocusReport)
 void changeFocus(() => api.getFocus())

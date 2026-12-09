@@ -3,7 +3,9 @@ import path from 'node:path'
 import { activityDay, summarizeActivity } from './activity-snapshot'
 import { ApiRequestError, getActivitySessions } from './bongo-api'
 import { getCaptureState, setPrivacyPause } from './heartbeat-loop'
-import { finishFocus, settleFocus, isFocusMinutes, focusRange, summarizeFocus } from './focus-session'
+import { isFocusMinutes, focusRange, summarizeFocus } from './focus-session'
+import { CAT_MESSAGES, type CatFeedback, validGoal } from './cat-routine'
+import { updateRoutine } from './routine-timer'
 import { deviceSource, getConfig, saveConfig, type ActivityWidgetSettings } from './config-store'
 
 const WIDTH = 382
@@ -11,7 +13,7 @@ const HEIGHT = 556
 
 let widget: BrowserWindow | null = null
 let quitting = false
-const focusHeights = { start: 308, running: 326, review: 476 }
+const focusHeights = { start: 352, running: 326, review: 504, goal: 433, rest: 338 }
 let focusPanel: keyof typeof focusHeights | false = false
 let focusOrigin: { x: number; y: number } | undefined
 
@@ -139,23 +141,24 @@ function isWidget(event: IpcMainInvokeEvent): boolean {
   return widget !== null && widget.webContents === event.sender
 }
 
-function getFocus() {
-  const saved = getConfig().focus
-  const settled = settleFocus(saved, Date.now())
-  if (saved !== settled) saveConfig({ focus: settled })
-  return settled
+export function refreshWidgetRoutine(view: ReturnType<typeof updateRoutine>): void {
+  widget?.webContents.send('activity-widget:routine', view)
 }
 
-function focusView(focus = getFocus()) {
-  // The window needs timestamps and labels only. Keep the source binding in main.
-  const run = focus.active
-  const latest = focus.latest
-  return {
-    active: run && { startedAt: run.startedAt, endsAt: run.endsAt },
-    latest: latest && {
-      startedAt: latest.startedAt, endsAt: latest.endsAt, finishedAt: latest.finishedAt, deviceName: latest.deviceName,
-    },
-  }
+export function showWidgetFeedback(event: CatFeedback): boolean {
+  if (!widget?.isVisible() || widget.webContents.isLoadingMainFrame()) return false
+  widget.webContents.send('activity-widget:feedback', CAT_MESSAGES[event])
+  return true
+}
+
+export function showGoalSettings(): void {
+  const alreadyOpen = widget !== null
+  showActivityWidget()
+  const win = widget
+  if (!win) return
+  const open = () => win.webContents.send('activity-widget:open-goal')
+  if (!alreadyOpen || win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', open)
+  else open()
 }
 
 export function registerActivityWidget(): void {
@@ -184,42 +187,34 @@ export function registerActivityWidget(): void {
 
   ipcMain.handle('activity-widget:focus-panel', (event, panel: unknown) => {
     if (!isWidget(event) || !widget) return false
-    if (panel !== 'start' && panel !== 'running' && panel !== 'review' && panel !== false) return false
+    if (panel !== false && (typeof panel !== 'string' || !Object.hasOwn(focusHeights, panel))) return false
     if (panel === focusPanel) return !!focusPanel
     const [x, y] = widget.getPosition()
     if (!focusPanel && panel) focusOrigin = { x, y }
-    focusPanel = panel
+    focusPanel = panel as typeof focusPanel
     widget.setBounds(windowBounds(panel ? { x, y } : focusOrigin ?? { x, y }))
     if (!panel) focusOrigin = undefined
     return !!focusPanel
   })
 
-  ipcMain.handle('activity-widget:get-focus', event => isWidget(event) ? focusView() : null)
+  ipcMain.handle('activity-widget:get-focus', event => isWidget(event) ? updateRoutine() : null)
   ipcMain.handle('activity-widget:start-focus', (event, minutes: unknown) => {
     if (!isWidget(event) || !isFocusMinutes(minutes)) return null
-    const focus = getFocus()
-    if (focus.active) return focusView(focus)
-
     const cfg = getConfig()
-    const startedAt = Date.now()
-    const next = {
-      ...focus,
-      active: { startedAt, endsAt: startedAt + minutes * 60_000, source: deviceSource(cfg), deviceName: cfg.deviceName },
-    }
-    saveConfig({ focus: next })
-    return focusView(next)
+    return updateRoutine({ type: 'start-focus', minutes, source: deviceSource(cfg), deviceName: cfg.deviceName })
   })
-  ipcMain.handle('activity-widget:finish-focus', (event, startedAt: unknown) => {
-    if (!isWidget(event)) return null
-    const focus = getFocus()
-    if (!focus.active || focus.active.startedAt !== startedAt) return focusView(focus)
-    const next = finishFocus(focus, Date.now())
-    saveConfig({ focus: next })
-    return focusView(next)
-  })
+  ipcMain.handle('activity-widget:finish-focus', (event, startedAt: unknown) =>
+    isWidget(event) ? updateRoutine({ type: 'finish-focus', startedAt }) : null)
+  ipcMain.handle('activity-widget:set-goal', (event, minutes: unknown) =>
+    isWidget(event) && validGoal(minutes) ? updateRoutine({ type: 'set-goal', minutes }) : null)
+  ipcMain.handle('activity-widget:start-rest', event =>
+    isWidget(event) ? updateRoutine({ type: 'start-rest' }) : null)
+  ipcMain.handle('activity-widget:finish-rest', event =>
+    isWidget(event) ? updateRoutine({ type: 'finish-rest' }) : null)
   ipcMain.handle('activity-widget:focus-report', async (event, startedAt: unknown) => {
     if (!isWidget(event)) return null
-    const run = getFocus().latest
+    updateRoutine()
+    const run = getConfig().focus.latest
     if (!run || run.startedAt !== startedAt) return null
     const cfg = getConfig()
     if (run.source !== deviceSource(cfg)) return { status: 'source-changed' }

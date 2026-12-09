@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'node:crypto'
 import type { FocusHistory } from './focus-session'
+import { addFocusTime, EMPTY_ROUTINE, type CatRoutine } from './cat-routine'
 
 export interface ActivityWidgetSettings {
   visible: boolean
@@ -24,6 +25,7 @@ export interface AppConfig {
   privacyPause:     number | 'manual' | null
   activityWidget:    ActivityWidgetSettings
   focus:             FocusHistory
+  routine:           CatRoutine
   includeWindowTitle: boolean
   userId:            string
   friendCode:        string
@@ -42,6 +44,7 @@ const DEFAULT_CONFIG: AppConfig = {
   privacyPause:     null,
   activityWidget:    { visible: true, pinned: false, compact: false },
   focus:             {},
+  routine:           EMPTY_ROUTINE,
   includeWindowTitle: false,
   userId:            '',
   friendCode:        '',
@@ -59,10 +62,16 @@ export function loadConfig(): AppConfig {
     if (!fs.existsSync(p)) return saveConfig({})
     const raw = fs.readFileSync(p, 'utf-8')
     const saved = JSON.parse(raw) as Partial<AppConfig>
+    const prior = saved.focus?.latest
+    const routine = saved.routine ?? {
+      ...EMPTY_ROUTINE,
+      focusByDay: prior ? addFocusTime({}, prior.startedAt, prior.finishedAt) : {},
+    }
     config = {
       ...DEFAULT_CONFIG, ...saved,
       activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget },
       focus: { ...saved.focus },
+      routine,
     }
   } catch (err) {
     console.error('[config] failed to load:', (err as Error).message)

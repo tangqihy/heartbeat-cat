@@ -11,6 +11,13 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     return () => ipcRenderer.removeListener('input-event', handler)
   },
 
+  onCatFeedback: (callback: (message: unknown) => void) => {
+    ipcRenderer.on('cat:feedback', (_event, message) => callback(message))
+  },
+  onCatRest: (callback: (resting: boolean) => void) => {
+    ipcRenderer.on('cat:rest-state', (_event, resting) => callback(resting))
+  },
+
   // Bongo Cat gamification
   bongoRegister:   (deviceId: string, displayName: string) => ipcRenderer.invoke('bongo-register', deviceId, displayName),
   bongoGetEnergy:  ()                                      => ipcRenderer.invoke('bongo-get-energy'),

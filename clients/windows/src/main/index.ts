@@ -1,15 +1,17 @@
-import { app, BrowserWindow, ipcMain, screen, systemPreferences } from 'electron'
+import { app, BrowserWindow, ipcMain, Notification, screen, systemPreferences } from 'electron'
 import path from 'path'
 import { loadConfig, saveConfig, getConfig } from './config-store'
 import { localDateKey } from './activity-snapshot'
 import { createTray } from './tray'
-import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu } from './activity-widget'
+import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu, refreshWidgetRoutine, showWidgetFeedback, showGoalSettings } from './activity-widget'
 import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture } from './heartbeat-loop'
 import { startInputHook, stopInputHook, setInputCallback, resetInputCounts } from './input'
 import { checkSetup } from './setup-check'
 import * as bongoApi from './bongo-api'
 import { setBongoCatWindowRef, pushEnergyUpdate, pushEquipUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
 import { connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
+import { CAT_MESSAGES, type CatFeedback } from './cat-routine'
+import { startRoutineTimer } from './routine-timer'
 import { initSteam, activateAchievement, shutdownSteam } from './steam'
 
 let configWindow:   BrowserWindow | null = null
@@ -56,6 +58,9 @@ function showBongoCat(): void {
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
   })
 
+  bongoCatWindow.webContents.once('did-finish-load', () => {
+    bongoCatWindow?.webContents.send('cat:rest-state', Boolean(getConfig().routine.rest))
+  })
   bongoCatWindow.loadFile(rendererPath('bongo-cat/index.html'))
   setBongoCatWindowRef(bongoCatWindow)
   setWsBongoCatRef(bongoCatWindow)
@@ -68,6 +73,15 @@ function hideBongoCat(): void {
 
 function toggleBongoCat(): void {
   if (bongoCatWindow) hideBongoCat(); else showBongoCat()
+}
+
+function showCatFeedback(event: CatFeedback): void {
+  const message = CAT_MESSAGES[event]
+  if (bongoCatWindow?.isVisible() && !bongoCatWindow.webContents.isLoadingMainFrame()) {
+    bongoCatWindow.webContents.send('cat:feedback', { ...message, event })
+  } else if (!showWidgetFeedback(event) && Notification.isSupported()) {
+    new Notification({ title: message.title, body: message.body, silent: true }).show()
+  }
 }
 
 // ── Wardrobe window ──────────────────────────────────────────────────────
@@ -429,6 +443,7 @@ app.whenReady().then(async () => {
     onToggleBongoCat: toggleBongoCat,
     onToggleActivity: toggleActivityWidget,
     onPrivacy: showPrivacyMenu,
+    onGoal: showGoalSettings,
     onWardrobe:       showWardrobeWindow,
     onFriends:        showFriendsWindow,
     onQuit: () => {
@@ -444,6 +459,12 @@ app.whenReady().then(async () => {
   if (cfg.showBongoCat) showBongoCat()
   if (cfg.activityWidget.visible) showActivityWidget()
   if (!cfg.userId) showConfigWindow()
+
+  const stopRoutine = startRoutineTimer(view => {
+    refreshWidgetRoutine(view)
+    bongoCatWindow?.webContents.send('cat:rest-state', Boolean(view.rest))
+  }, showCatFeedback)
+  app.once('before-quit', stopRoutine)
 
   // Heartbeat
   startHeartbeatLoop()
