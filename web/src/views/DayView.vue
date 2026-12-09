@@ -5,6 +5,7 @@
       <button class="nav-btn" aria-label="前一天" @click="changeDay(-1)">‹</button>
       <span class="date-label">{{ dateLabel }}</span>
       <button class="nav-btn" aria-label="后一天" @click="changeDay(1)" :disabled="isToday">›</button>
+      <button class="secondary export" :disabled="loading || !!error || !summary.length" @click="exportDay">导出 CSV</button>
     </div>
 
     <div class="loading" v-if="loading" role="status">正在加载活动…</div>
@@ -17,12 +18,13 @@
 
     <template v-else>
       <div class="stats">
-        <div class="panel stat"><span>前台使用时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>跨设备合计，不含锁屏</small></div>
-        <div class="panel stat"><span>使用过的应用</span><b>{{ summaryNoLock.length }}</b></div>
-        <div class="panel stat"><span>使用最多</span><b>{{ summaryNoLock[0]?.app_name ?? '—' }}</b><small v-if="summaryNoLock.length">{{ formatDuration(summaryNoLock[0].total_duration) }}</small></div>
+        <div class="panel stat"><span>前台使用时长</span><b>{{ formatDuration(totalDurationNoLock) }}</b><small>{{ usageDescription(usageMode, deviceId) }}</small></div>
+        <div class="panel stat"><span>使用过的应用</span><b>{{ recordedApps.length }}</b></div>
+        <div class="panel stat"><span>使用最多</span><b>{{ recordedApps[0]?.app_name ?? '—' }}</b><small v-if="recordedApps.length">{{ formatDuration(recordedApps[0].total_duration) }}</small></div>
       </div>
       <section class="section panel">
         <h2 class="section-title">活动时间线</h2>
+        <p v-if="usageMode === 'deduplicated'" class="timeline-note">时间线保留各设备的原始活动，输入次数按各设备实测值相加。</p>
         <div class="chart-box timeline-box">
           <TimelineChart :sessions="sessions" :devices="devices" :day-start="dayStart" :day-end="dayEnd" />
         </div>
@@ -31,22 +33,22 @@
       <section class="section panel">
         <h2 class="section-title">应用使用时长（不含锁屏）</h2>
         <div class="chart-box" :style="{ height: barChartHeight }">
-          <AppUsageBar :items="summaryNoLock" />
+          <AppUsageBar :items="recordedApps" />
         </div>
       </section>
 
       <!-- Word cloud -->
-      <section class="section panel" v-if="summaryNoLock.length">
+      <section class="section panel" v-if="recordedApps.length">
         <h2 class="section-title">应用使用 文字云</h2>
         <div class="chart-box word-cloud-box">
-          <AppWordCloud :items="summaryNoLock" />
+          <AppWordCloud :items="recordedApps" />
         </div>
       </section>
 
       <!-- Input stats (Bongo Cat) -->
       <section class="section panel">
         <h2 class="section-title">输入活动</h2>
-        <InputStats :sessions="sessions" :day-start="dayStart" :day-end="dayEnd" />
+        <InputStats :sessions="inputSessions" :day-start="dayStart" :day-end="dayEnd" />
       </section>
 
     </template>
@@ -55,14 +57,15 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { api, type Device, type UsageSummary, type Session } from '../api/client'
-import { formatDuration, excludeLockScreen } from '../utils/colors'
+import { api, type Device, type UsageSummary, type Session, type UsageMode } from '../api/client'
+import { excludeLockScreen, formatDuration } from '../utils/colors'
 import AppUsageBar from '../components/AppUsageBar.vue'
 import AppWordCloud from '../components/AppWordCloud.vue'
 import TimelineChart from '../components/TimelineChart.vue'
 import InputStats from '../components/InputStats.vue'
+import { csvScope, downloadUsageCsv, localDateKey, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
 
-const props = defineProps<{ deviceId: string; devices: Device[]; refresh: number }>()
+const props = defineProps<{ deviceId: string; deviceName: string; devices: Device[]; usageMode: UsageMode; refresh: number }>()
 
 // --- State ---
 const today    = new Date()
@@ -76,9 +79,8 @@ const sessions = ref<Session[]>([])
 // --- Computed ---
 const dayStart = computed(() => Math.floor(cursor.value.getTime() / 1000))
 const dayEnd = computed(() => {
-  const next = new Date(cursor.value)
-  next.setDate(next.getDate() + 1)
-  return Math.floor(next.getTime() / 1000)
+  const day = cursor.value
+  return Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() / 1000)
 })
 
 const isToday = computed(() => cursor.value.getTime() === today.getTime())
@@ -88,18 +90,19 @@ const dateLabel = computed(() => {
   return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
 })
 
-const summaryNoLock = computed(() => excludeLockScreen(summary.value))
-const totalDurationNoLock = computed(() => summaryNoLock.value.reduce((s, r) => s + r.total_duration, 0))
+const inputSessions = computed(() => excludeLockScreen(sessions.value))
+const recordedApps = computed(() => summary.value.filter(row => row.total_duration > 0))
+const totalDurationNoLock = computed(() => summary.value.reduce((s, r) => s + r.total_duration, 0))
 
 const barChartHeight = computed(() => {
-  const n = summaryNoLock.value.length
+  const n = recordedApps.value.length
   return `${Math.max(120, n * 32 + 32)}px`
 })
 
 // --- Methods ---
 function changeDay(delta: number): void {
-  const d = new Date(cursor.value)
-  d.setDate(d.getDate() + delta)
+  const current = cursor.value
+  const d = new Date(current.getFullYear(), current.getMonth(), current.getDate() + delta)
   if (d > today) return
   cursor.value = d
 }
@@ -111,13 +114,10 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     const deviceId = props.deviceId !== 'all' ? props.deviceId : undefined
-    const [sum, sesList] = await Promise.all([
-      api.getUsageSummary(dayStart.value, dayEnd.value, deviceId),
-      api.getTimeline(dayStart.value, dayEnd.value, deviceId),
-    ])
+    const report = await api.getDayReport(dayStart.value, dayEnd.value, props.usageMode, deviceId)
     if (id !== request) return
-    summary.value  = sum
-    sessions.value = sesList
+    summary.value = report.summary
+    sessions.value = report.timeline
   } catch {
     if (id !== request) return
     error.value = '加载失败，请检查服务器连接'
@@ -128,7 +128,15 @@ async function load(): Promise<void> {
   }
 }
 
-watch([cursor, () => props.deviceId, () => props.refresh], load, { immediate: true })
+function exportDay(): void {
+  const date = localDateKey(dayStart.value)
+  const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
+  downloadUsageCsv(`heartbeat-cat-day-${date}-${props.usageMode}.csv`, ['日期', ...SCOPE_HEADERS, '应用', ...USAGE_HEADERS],
+    summary.value.map(row => [date, ...scope, row.app_name, row.total_duration, row.total_keyboard, row.total_mouse]),
+  )
+}
+
+watch([cursor, () => props.deviceId, () => props.usageMode, () => props.refresh], load, { immediate: true })
 </script>
 
 <style scoped>
@@ -136,9 +144,12 @@ watch([cursor, () => props.deviceId, () => props.refresh], load, { immediate: tr
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
+.export { margin-left: auto; }
+.timeline-note { color: var(--muted); margin-bottom: 8px; font-size: 12px; }
 .nav-btn {
   background: #2a2a2a;
   border: 1px solid #444;

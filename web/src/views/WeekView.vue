@@ -9,6 +9,7 @@
         <button class="secondary arrow" aria-label="前一周" @click="changeWeek(-1)">‹</button>
         <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday()">本周</button>
         <button class="secondary arrow" aria-label="后一周" :disabled="isCurrentWeek" @click="changeWeek(1)">›</button>
+        <button class="secondary" :disabled="loading || !!error || !exportRows.length" @click="exportWeek">导出 CSV</button>
       </div>
     </header>
 
@@ -21,7 +22,7 @@
       <div class="filters">
         <p>
           <template v-if="isPartial">两周均统计到{{ cutoffLabel }}。 </template>
-          按设备累计前台时长，锁屏不计入。
+          {{ usageDescription(usageMode, deviceId) }}
         </p>
         <div class="date-filter" role="group" aria-label="纳入统计的日期">
           <button :aria-pressed="!workdays" @click="workdays = false">全部日期</button>
@@ -155,12 +156,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { api, type WeeklyComparison } from '../api/client'
+import { api, type UsageMode, type WeeklyComparison } from '../api/client'
 import { formatDuration } from '../utils/colors'
 import { comparisonWindow, monday, shiftDay, summarizeWeek, WEEKDAYS, type ComparedApp } from '../utils/weekly-comparison'
 import AppWordCloud from '../components/AppWordCloud.vue'
+import { csvScope, downloadUsageCsv, localDateKey, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
 
-const props = defineProps<{ deviceId: string; refresh: number }>()
+const props = defineProps<{ deviceId: string; deviceName: string; usageMode: UsageMode; refresh: number }>()
 
 const weekStart = ref(monday())
 const loading = ref(false)
@@ -213,6 +215,38 @@ const filteredApps = computed(() => {
   }, workdays.value).apps
   return (apps ?? []).filter(application => application.key.includes(keyword))
 })
+const exportRows = computed(() => {
+  const data = report.value
+  const ranges = windowUsed.value
+  if (!data || !ranges) return []
+
+  const names = new Map(data.applications.map(app => [app.app_name, app]))
+  const selected = new Set(filteredApps.value.map(app => app.key))
+  const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
+  const periods = [
+    { label: selectedLabel.value, entries: data.current, bounds: ranges.bounds, until: ranges.until },
+    { label: '前一周', entries: data.previous, bounds: ranges.previousBounds, until: ranges.previousUntil },
+  ]
+  return periods.flatMap(({ label, entries, bounds, until }) => {
+    const cutoff = new Date(until * 1000).toISOString()
+    return entries.flatMap(row => {
+      const app = names.get(row.app_name)
+      if (!app || !selected.has(app.key) || (workdays.value && row.day_index >= 5)
+        || (selectedDay.value !== null && row.day_index !== selectedDay.value)) return []
+      return [[localDateKey(bounds[row.day_index]), label, cutoff, ...scope, row.app_name, categoryName(app.category),
+        row.total_duration, row.total_keyboard, row.total_mouse]]
+    })
+  })
+})
+
+function exportWeek(): void {
+  if (!windowUsed.value) return
+  const date = localDateKey(windowUsed.value.bounds[0])
+  downloadUsageCsv(`heartbeat-cat-week-${date}-${props.usageMode}.csv`,
+    ['日期', '对比时段', '统计截止（UTC）', ...SCOPE_HEADERS, '应用', '分类', ...USAGE_HEADERS],
+    exportRows.value)
+}
+
 const wordCloudItems = computed(() => (summary.value?.apps ?? []).filter(application => application.current)
   .map(application => ({ app_name: application.app_name, total_duration: application.current })))
 
@@ -262,7 +296,7 @@ async function load(): Promise<void> {
   error.value = ''
   notice.value = ''
   try {
-    const response = await api.getWeeklyComparison(ranges, props.deviceId === 'all' ? undefined : props.deviceId)
+    const response = await api.getWeeklyComparison(ranges, props.usageMode, props.deviceId === 'all' ? undefined : props.deviceId)
     if (id !== request) return
     report.value = response
     windowUsed.value = ranges
@@ -307,7 +341,7 @@ async function saveCategory(): Promise<void> {
   }
 }
 
-watch([weekStart, () => props.deviceId, () => props.refresh], load, { immediate: true })
+watch([weekStart, () => props.deviceId, () => props.usageMode, () => props.refresh], load, { immediate: true })
 watch([workdays, weekStart, () => props.deviceId], () => { selectedDay.value = null })
 watch([search, selectedDay], () => { limit.value = 12 })
 </script>
@@ -318,7 +352,7 @@ watch([search, selectedDay], () => { limit.value = 12 })
 .report-header h2 { font-size: clamp(24px, 4vw, 32px); letter-spacing: -.035em; }
 .report-header p, .filters p, .card-header p, .muted, .metric p, .metric small, .edit-name { color: var(--muted); }
 .report-header p, .card-header p, .edit-name { margin-top: 6px; }
-.toolbar { display: flex; gap: 6px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
 .toolbar .arrow { font-size: 20px; line-height: 1; }
 .filters p { font-size: 12px; }
 .date-filter { display: flex; gap: 2px; padding: 3px; background: #211e28; border: 1px solid var(--border); border-radius: 9px; }

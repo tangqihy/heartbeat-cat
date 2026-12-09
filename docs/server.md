@@ -284,6 +284,12 @@ Content-Type: application/json
 
 ---
 
+### GET /api/usage/day-report
+
+需要 `start` 和 `end`（Unix 秒，最长 26 小时），可传入 `device_id` 筛选设备和 `usage_mode` 切换统计口径。响应的 `summary` 排除锁屏，`timeline` 保留裁剪到查询范围的原始设备会话。
+
+`usage_mode` 默认为 `device_sum`（逐设备累计）。`deduplicated` 表示将重叠秒数计到最近开始的前台会话，同一秒开始时按设备 ID 排序。输入次数在两种模式下均按设备相加。周报对比接口也支持这两个值，对两段统计区间采用同一口径。
+
 ### GET /api/usage/weekly
 
 获取一周内按天分组的应用使用统计。

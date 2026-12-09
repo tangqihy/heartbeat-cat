@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { stmts } from '../db/index'
 import { describeAppCategory, getAllCategories, isLockScreenApp } from '../services/app-category'
+import { aggregate, clip, summarizeRange, type UsageMode } from '../services/usage-report'
 import type { Session } from '../services/session'
 
 interface RangeQuery {
@@ -8,6 +9,10 @@ interface RangeQuery {
   end?: string
   device_id?: string
   user_id?: string
+}
+
+interface DayReportQuery extends RangeQuery {
+  usage_mode?: UsageMode
 }
 
 interface WeeklyQuery {
@@ -22,6 +27,7 @@ interface WeekComparisonQuery {
   until: string
   previous_until: string
   device_id?: string
+  usage_mode?: UsageMode
 }
 
 const DAY = 86400
@@ -39,46 +45,6 @@ function getSessions(start: number, end: number, device?: string): Session[] {
   return rows as Session[]
 }
 
-function aggregate(sessions: Session[]) {
-  const apps = new Map<string, {
-    app_name: string; total_duration: number; total_keyboard: number; total_mouse: number
-  }>()
-  for (const row of sessions) {
-    const total = apps.get(row.app_name) ?? {
-      app_name: row.app_name, total_duration: 0, total_keyboard: 0, total_mouse: 0,
-    }
-    total.total_duration += row.duration
-    total.total_keyboard += row.keyboard_events
-    total.total_mouse += row.mouse_events
-    apps.set(row.app_name, total)
-  }
-  return [...apps.values()].sort((a, b) => b.total_duration - a.total_duration)
-}
-
-function clip(sessions: Session[], start: number, end: number): Session[] {
-  const clipped: Session[] = []
-  for (const row of sessions) {
-    const from = Math.max(start, row.start_time)
-    const to = Math.min(end, row.end_time)
-    if (from >= to) continue
-
-    // Legacy sessions store counts per interval. Allocate counts proportionally,
-    // using cumulative rounding so adjacent ranges add back to the full count.
-    const allocate = (count: number) =>
-      Math.floor(count * ((to - row.start_time) / row.duration))
-      - Math.floor(count * ((from - row.start_time) / row.duration))
-    clipped.push({
-      ...row,
-      start_time: from,
-      end_time: to,
-      duration: to - from,
-      keyboard_events: allocate(row.keyboard_events),
-      mouse_events: allocate(row.mouse_events),
-    })
-  }
-  return clipped
-}
-
 function validWeekBounds(bounds: number[]): boolean {
   return bounds.length === 8 && bounds.every((bound, index) => {
     if (!validTimestamp(bound)) return false
@@ -88,9 +54,9 @@ function validWeekBounds(bounds: number[]): boolean {
   })
 }
 
-function aggregateWeek(sessions: Session[], bounds: number[], until: number) {
+function aggregateWeek(sessions: Session[], bounds: number[], until: number, mode: UsageMode = 'device_sum') {
   return bounds.slice(0, 7).flatMap((start, day_index) =>
-    aggregate(clip(sessions, start, Math.min(until, bounds[day_index + 1]))).map(row => ({ day_index, ...row })),
+    summarizeRange(sessions, start, Math.min(until, bounds[day_index + 1]), mode).map(row => ({ day_index, ...row })),
   )
 }
 
@@ -100,6 +66,7 @@ function comparedDays(bounds: number[], end: number): number {
 
 export async function usageRoutes(app: FastifyInstance): Promise<void> {
   const selector = { type: 'string', minLength: 1, maxLength: 200 }
+  const usageMode = { enum: ['device_sum', 'deduplicated'] }
   const rangeSchema = {
     querystring: {
       type: 'object',
@@ -125,6 +92,26 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
     })
   }
 
+  app.get<{ Querystring: DayReportQuery }>('/api/usage/day-report', {
+    schema: {
+      querystring: {
+        type: 'object',
+        required: ['start', 'end'],
+        properties: { start: selector, end: selector, device_id: selector, usage_mode: usageMode },
+      },
+    },
+  }, (req, reply) => {
+    const start = Number(req.query.start)
+    const end = Number(req.query.end)
+    if (!validTimestamp(start) || !validTimestamp(end) || end <= start || end - start > 26 * 3600) {
+      return reply.code(400).send({ error: 'Invalid day report range' })
+    }
+    const { device_id, usage_mode = 'device_sum' } = req.query
+    const rows = getSessions(start, end, device_id)
+    const summary = summarizeRange(rows.filter(row => !isLockScreenApp(row.app_name)), start, end, usage_mode)
+    return { summary, timeline: clip(rows, start, end) }
+  })
+
   const weekSchema = {
     querystring: {
       type: 'object',
@@ -149,7 +136,8 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
         type: 'object',
         required: ['day_bounds', 'previous_day_bounds', 'until', 'previous_until'],
         properties: {
-          day_bounds: selector, previous_day_bounds: selector, until: selector, previous_until: selector, device_id: selector,
+          day_bounds: selector, previous_day_bounds: selector, until: selector, previous_until: selector,
+          device_id: selector, usage_mode: usageMode,
         },
       },
     },
@@ -165,10 +153,11 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: 'Invalid weekly comparison ranges' })
     }
 
-    const rows = getSessions(previousBounds[0], until, req.query.device_id)
+    const { device_id, usage_mode = 'device_sum' } = req.query
+    const rows = getSessions(previousBounds[0], until, device_id)
       .filter(session => !isLockScreenApp(session.app_name))
-    const current = aggregateWeek(rows, bounds, until)
-    const previous = aggregateWeek(rows, previousBounds, previousUntil)
+    const current = aggregateWeek(rows, bounds, until, usage_mode)
+    const previous = aggregateWeek(rows, previousBounds, previousUntil, usage_mode)
     const names = new Set([...current, ...previous].map(row => row.app_name))
     return {
       current,

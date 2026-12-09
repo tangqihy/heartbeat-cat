@@ -54,14 +54,23 @@
       </section>
       <template v-else-if="view === 'day' || view === 'week'">
         <div class="filter-row">
-          <label for="device-filter">设备</label>
-          <select id="device-filter" v-model="deviceId">
-            <option value="all">全部设备</option>
-            <option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option>
-          </select>
+          <div class="filter-control">
+            <label for="device-filter">设备</label>
+            <select id="device-filter" v-model="deviceId">
+              <option value="all">全部设备</option>
+              <option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option>
+            </select>
+          </div>
+          <div v-if="deviceId === 'all'" class="filter-control">
+            <label for="usage-mode">统计口径</label>
+            <select id="usage-mode" v-model="usageMode">
+              <option v-for="(label, mode) in USAGE_MODES" :key="mode" :value="mode">{{ label }}</option>
+            </select>
+          </div>
         </div>
-        <DayView v-if="view === 'day'" :device-id="deviceId" :devices="devices" :refresh="revision" />
-        <WeekView v-else :device-id="deviceId" :refresh="revision" />
+        <DayView v-if="view === 'day'" :device-id="deviceId" :device-name="deviceName" :devices="devices"
+          :usage-mode="effectiveUsageMode" :refresh="revision" />
+        <WeekView v-else :device-id="deviceId" :device-name="deviceName" :usage-mode="effectiveUsageMode" :refresh="revision" />
       </template>
       <template v-else-if="profiles.length">
         <div class="filter-row">
@@ -84,8 +93,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
-import { api, ApiError, saveAccessKey, type Device } from './api/client'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { api, ApiError, saveAccessKey, type Device, type UsageMode } from './api/client'
+import { USAGE_MODES } from './utils/usage-export'
 
 const DayView = defineAsyncComponent(() => import('./views/DayView.vue'))
 const WeekView = defineAsyncComponent(() => import('./views/WeekView.vue'))
@@ -112,6 +122,11 @@ const busy = ref(false)
 const error = ref('')
 const accessKey = ref('')
 const deviceId = ref('all')
+const modeKey = 'heartbeat-cat.usage-mode'
+const usageMode = ref<UsageMode>(localStorage.getItem(modeKey) === 'deduplicated' ? 'deduplicated' : 'device_sum')
+const effectiveUsageMode = computed(() => deviceId.value === 'all' ? usageMode.value : 'device_sum')
+const deviceName = computed(() => devices.value.find(device => device.id === deviceId.value)?.name ?? '全部设备')
+watch(usageMode, mode => localStorage.setItem(modeKey, mode))
 const userId = ref('')
 const devices = ref<Device[]>([])
 const revision = ref(0)
@@ -215,7 +230,8 @@ h2 { font-size: 17px; }
 .nav { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
 .nav button { padding: 10px 14px; border-radius: 9px; background: transparent; color: var(--muted); border: 0; }
 .nav button:hover, .nav button[aria-current] { color: var(--accent); background: #302538; }
-.filter-row { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 16px; color: var(--muted); }
+.filter-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 14px; margin-bottom: 16px; color: var(--muted); }
+.filter-control { display: flex; align-items: center; gap: 7px; }
 .filter-row select { max-width: min(70vw, 320px); }
 .access { width: min(100%, 430px); margin: 8vh auto; padding: 28px; display: grid; gap: 16px; }
 .access form { display: grid; gap: 10px; }

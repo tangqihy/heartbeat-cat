@@ -28,6 +28,13 @@ export interface Session {
   mouse_events: number
 }
 
+export type UsageMode = 'device_sum' | 'deduplicated'
+
+export interface DayReport {
+  summary: UsageSummary[]
+  timeline: Session[]
+}
+
 export interface WeeklyEntry extends UsageSummary {
   day_index: number
 }
@@ -99,10 +106,16 @@ export const api = {
     get<UsageSummary[]>('/usage/summary', { ...range(start, end), user_id: userId }),
   getTimeline: (start: number, end: number, deviceId?: string) =>
     get<Session[]>('/usage/timeline', range(start, end, deviceId)),
-  getWeeklyComparison: (week: { bounds: number[]; previousBounds: number[]; until: number; previousUntil: number }, deviceId?: string) =>
+  getDayReport: (start: number, end: number, usageMode: UsageMode, deviceId?: string) =>
+    get<DayReport>('/usage/day-report', { ...range(start, end, deviceId), usage_mode: usageMode }),
+  getWeeklyComparison: (
+    week: { bounds: number[]; previousBounds: number[]; until: number; previousUntil: number },
+    usageMode: UsageMode,
+    deviceId?: string,
+  ) =>
     get<WeeklyComparison>('/usage/weekly-comparison', {
       day_bounds: week.bounds.join(','), previous_day_bounds: week.previousBounds.join(','),
-      until: String(week.until), previous_until: String(week.previousUntil),
+      until: String(week.until), previous_until: String(week.previousUntil), usage_mode: usageMode,
       ...(deviceId ? { device_id: deviceId } : {}),
     }),
   setAppCategory: (appName: string, category: string | null) =>

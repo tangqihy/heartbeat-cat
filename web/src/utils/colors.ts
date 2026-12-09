@@ -2,7 +2,8 @@
 export const LOCK_SCREEN_APP_NAME = 'Screen Locked'
 
 export function isLockScreen(appName: string): boolean {
-  return (appName || '').trim().toLowerCase() === LOCK_SCREEN_APP_NAME.toLowerCase()
+  const key = (appName || '').trim().toLowerCase()
+  return key === LOCK_SCREEN_APP_NAME.toLowerCase() || key === 'lock screen'
 }
 
 /** 从使用列表中排除锁屏，返回新数组 */
