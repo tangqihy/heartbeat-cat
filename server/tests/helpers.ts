@@ -22,6 +22,8 @@ export function cleanUserData(): void {
     DELETE FROM user_box_roadmap;
     DELETE FROM app_category_overrides;
     DELETE FROM interaction_minutes;
+    DELETE FROM heartbeat_receipts;
+    DELETE FROM deleted_activity_ranges;
     DELETE FROM active_sessions;
     DELETE FROM sessions;
     DELETE FROM heartbeat_snapshots;

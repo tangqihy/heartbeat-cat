@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 contextBridge.exposeInMainWorld('activityWidget', {
+  getPet: () => ipcRenderer.invoke('activity-widget:get-pet'),
+  onOutfit: (callback: (items: unknown) => void) => {
+    ipcRenderer.on('equip-update', (_event, items) => callback(items))
+  },
+  onPet: (callback: (pet: unknown) => void) => { ipcRenderer.on('activity-widget:pet', (_event, pet) => callback(pet)) },
+  onPetInput: (callback: (type: string) => void) => { ipcRenderer.on('activity-widget:pet-input', (_event, type) => callback(type)) },
   setFocusPanel: (panel: false | 'start' | 'running' | 'review' | 'goal' | 'rest') => ipcRenderer.invoke('activity-widget:focus-panel', panel),
   getFocus: () => ipcRenderer.invoke('activity-widget:get-focus'),
   startFocus: (minutes: number) => ipcRenderer.invoke('activity-widget:start-focus', minutes),
@@ -19,6 +25,7 @@ contextBridge.exposeInMainWorld('activityWidget', {
     ipcRenderer.on('activity-widget:feedback', (_event, message) => callback(message))
   },
   getCapture: () => ipcRenderer.invoke('activity-widget:get-capture'),
+  openInputSettings: () => ipcRenderer.invoke('activity-widget:input-settings'),
   openPrivacy: () => ipcRenderer.invoke('activity-widget:privacy'),
   setCompact: (compact: boolean) => ipcRenderer.invoke('activity-widget:set-compact', compact),
   onCaptureChanged: (callback: (state: unknown) => void) => {

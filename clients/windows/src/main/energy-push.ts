@@ -26,17 +26,30 @@ export async function pushEnergyUpdate(): Promise<void> {
   }
 }
 
+let outfitRevision = 0
+let widgetOutfit: ((items: bongoApi.EquippedItem[]) => void) | undefined
+
+export function onWidgetOutfit(send: (items: bongoApi.EquippedItem[]) => void): void {
+  widgetOutfit = send
+}
+
+export function publishOutfit(items: bongoApi.EquippedItem[]): void {
+  outfitRevision++
+  if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
+    bongoCatWindowRef.webContents.send('equip-update', items)
+  }
+  widgetOutfit?.(items)
+}
+
 export async function pushEquipUpdate(): Promise<void> {
   const cfg = getConfig()
   if (!cfg.userId) return
-
+  const revision = outfitRevision
   try {
     const profile = await bongoApi.getUserProfile(cfg.userId)
-    if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
-      bongoCatWindowRef.webContents.send('equip-update', profile.equipped || [])
-    }
+    if (revision === outfitRevision) publishOutfit(profile.equipped || [])
   } catch {
-    // server might be down
+    // Keep the last confirmed outfit while offline.
   }
 }
 

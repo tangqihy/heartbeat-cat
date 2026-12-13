@@ -189,6 +189,12 @@ export async function getInventory(userId: string) {
   return api<InventoryItem[]>(`/api/items/inventory?user_id=${userId}`)
 }
 
+export type OutfitChange = { slot: string; item_id: string | null }
+
+export function saveOutfit(user_id: string, changes: OutfitChange[]) {
+  return api<{ ok: boolean; equipped: EquippedItem[] }>('/api/items/outfit', 'POST', { user_id, changes })
+}
+
 export async function equipItem(userId: string, slot: string, itemId?: string) {
   return api<{ ok: boolean; equipped: EquippedItem[] }>(
     '/api/items/equip', 'POST',
@@ -257,6 +263,7 @@ export interface Achievement {
   name: string
   description: string
   icon: string
+  pixel_icon?: string
   category: string
   condition: string
   reward_energy: number
@@ -268,6 +275,7 @@ export interface UserAchievement {
   name: string
   description: string
   icon: string
+  pixel_icon?: string
   category: string
   reward_energy: number
 }

@@ -27,7 +27,7 @@
                   class="cell"
                   :class="{ empty: !cell.count }"
                   :style="{ background: cell.color }"
-                  :title="`${cell.date}\n⌨️ ${cell.keyboard_count || 0}  🖱️ ${cell.mouse_count || 0}`"
+                  :title="`${cell.date}\n键盘 ${cell.keyboard_count || 0}  鼠标 ${cell.mouse_count || 0}`"
                 />
               </div>
             </div>
@@ -76,7 +76,7 @@
               class="resource-card"
               :style="{ borderColor: r.color + '40' }"
             >
-              <span class="res-icon">{{ r.icon }}</span>
+              <img class="game-icon" :src="gameIcon(r.key)" width="32" height="32" alt="">
               <span class="res-name" :style="{ color: r.color }">{{ r.name }}</span>
               <span class="res-amount" :style="{ color: r.color }">{{ r.amount.toLocaleString() }}</span>
             </div>
@@ -106,6 +106,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { gameIcon } from '../utils/game-icons'
+import { chartTheme } from '../utils/chart-theme'
 import { api, getHeatmap, getInputTrend, getUserResources, getUserIntensity } from '../api/client'
 import type { ResourceInfo, CategoryIntensity, InputEntry, UsageSummary } from '../api/client'
 import { getAppColor, formatDuration, excludeLockScreen } from '../utils/colors'
@@ -125,12 +127,12 @@ const catNames: Record<string, string> = {
   office: '办公', devtool: '工具', game: '游戏', browser: '浏览器', chat: '聊天',
 }
 
-const RESOURCE_DEFS: Record<string, { name: string; icon: string; color: string }> = {
-  order_crystal: { name: '秩序晶体', icon: '💎', color: '#42a5f5' },
-  creation_shard: { name: '创造结晶', icon: '🔮', color: '#ab47bc' },
-  passion_spark: { name: '激情火花', icon: '🔥', color: '#ef5350' },
-  info_fragment: { name: '信息碎片', icon: '🧩', color: '#66bb6a' },
-  social_spark: { name: '社交火花', icon: '⚡', color: '#ffa726' },
+const RESOURCE_DEFS: Record<string, { name: string; color: string }> = {
+  order_crystal: { name: '秩序晶体', color: '#42a5f5' },
+  creation_shard: { name: '创造结晶', color: '#ab47bc' },
+  passion_spark: { name: '激情火花', color: '#ef5350' },
+  info_fragment: { name: '信息碎片', color: '#66bb6a' },
+  social_spark: { name: '社交火花', color: '#ffa726' },
 }
 
 const hasResources = computed(() => resources.value && Object.values(resources.value).some(v => v > 0))
@@ -149,7 +151,7 @@ const resourcePieOption = computed(() => {
   const data = resourceList.value.filter(r => r.amount > 0)
   return {
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    tooltip: { backgroundColor: chartTheme().panel, borderColor: chartTheme().grid, textStyle: { color: chartTheme().text }, trigger: 'item', formatter: '{b}: {c} ({d}%)' },
     series: [{
       type: 'pie',
       radius: ['40%', '70%'],
@@ -166,7 +168,10 @@ const resourcePieOption = computed(() => {
 const appUsageNoLock = computed(() => excludeLockScreen(appUsage.value))
 const totalDurationNoLock = computed(() => appUsageNoLock.value.reduce((s, r) => s + r.total_duration, 0))
 
-const heatColors = ['transparent', '#1a3a4a', '#2d6a8a', '#4fc3f7', '#7c4dff']
+const heatColors = computed(() => [
+  'transparent', 'color-mix(in srgb, var(--sage) 24%, var(--panel))',
+  'color-mix(in srgb, var(--sage) 48%, var(--panel))', 'var(--sage)', 'var(--accent)',
+])
 
 // Heatmap: 52 cols x 7 rows, past year
 const heatmapCells = computed(() => {
@@ -187,11 +192,11 @@ const heatmapCells = computed(() => {
   const q3 = counts[Math.floor(counts.length * 0.75)] ?? 0
 
   function getColor(count: number): string {
-    if (count <= 0) return heatColors[0]
-    if (count <= q1) return heatColors[1]
-    if (count <= q2) return heatColors[2]
-    if (count <= q3) return heatColors[3]
-    return heatColors[4]
+    if (count <= 0) return heatColors.value[0]
+    if (count <= q1) return heatColors.value[1]
+    if (count <= q2) return heatColors.value[2]
+    if (count <= q3) return heatColors.value[3]
+    return heatColors.value[4]
   }
 
   const today = new Date()
@@ -240,6 +245,7 @@ const inputTrendOption = computed(() => {
   return {
     backgroundColor: 'transparent',
     tooltip: {
+      backgroundColor: chartTheme().panel, borderColor: chartTheme().grid, textStyle: { color: chartTheme().text },
       trigger: 'axis',
       renderMode: 'richText',
       formatter: (params: any[]) => {
@@ -251,22 +257,22 @@ const inputTrendOption = computed(() => {
     legend: {
       data: ['键盘', '鼠标'],
       bottom: 0,
-      textStyle: { color: '#aaa', fontSize: 11 },
+      textStyle: { color: chartTheme().axis, fontSize: 11 },
     },
     grid: { left: 40, right: 24, top: 24, bottom: 50, containLabel: true },
     xAxis: {
       type: 'category',
       data: dates,
-      axisLabel: { color: '#888', fontSize: 10, rotate: 30 },
+      axisLabel: { color: chartTheme().axis, fontSize: 10, rotate: 30 },
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: '#888' },
-      splitLine: { lineStyle: { color: '#2a2a2a' } },
+      axisLabel: { color: chartTheme().axis },
+      splitLine: { lineStyle: { color: chartTheme().grid } },
     },
     series: [
-      { name: '键盘', type: 'line', data: kb, smooth: true, itemStyle: { color: '#4fc3f7' }, lineStyle: { color: '#4fc3f7' } },
-      { name: '鼠标', type: 'line', data: ms, smooth: true, itemStyle: { color: '#7c4dff' }, lineStyle: { color: '#7c4dff' } },
+      { name: '键盘', type: 'line', data: kb, smooth: true, itemStyle: { color: chartTheme().sage }, lineStyle: { color: chartTheme().sage } },
+      { name: '鼠标', type: 'line', data: ms, smooth: true, itemStyle: { color: chartTheme().coral }, lineStyle: { color: chartTheme().coral } },
     ],
   }
 })
@@ -276,6 +282,7 @@ const appUsageOption = computed(() => {
   return {
     backgroundColor: 'transparent',
     tooltip: {
+      backgroundColor: chartTheme().panel, borderColor: chartTheme().grid, textStyle: { color: chartTheme().text },
       trigger: 'item',
       renderMode: 'richText',
       formatter: (params: any) => {
@@ -285,7 +292,7 @@ const appUsageOption = computed(() => {
     legend: {
       type: 'scroll',
       bottom: 0,
-      textStyle: { color: '#aaa', fontSize: 11 },
+      textStyle: { color: chartTheme().axis, fontSize: 11 },
       formatter: (name: string) => name,
     },
     series: [
@@ -358,25 +365,25 @@ watch(
 <style scoped>
 .stats-view { display: flex; flex-direction: column; gap: 24px; }
 
-.empty-msg { color: #888; font-size: 14px; padding: 24px 0; }
+.empty-msg { color: var(--muted); font-size: 14px; padding: 24px 0; }
 
 .stats-summary {
   padding: 10px 16px;
-  background: #1c1c1c;
+  background: var(--panel);
   border-radius: 8px;
   font-size: 13px;
-  color: #aaa;
+  color: var(--muted);
 }
-.stats-total b { color: #eee; }
-.stat-hint { font-size: 11px; color: #666; }
+.stats-total b { color: var(--text); }
+.stat-hint { font-size: 11px; color: var(--muted); }
 
-.loading { color: #666; text-align: center; padding: 40px; }
-.error { color: #ef5350; text-align: center; padding: 40px; }
+.loading { color: var(--muted); text-align: center; padding: 40px; }
+.error { color: var(--danger); text-align: center; padding: 40px; }
 
 .section-title {
   font-size: 13px;
   font-weight: 600;
-  color: #666;
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 8px;
@@ -388,13 +395,13 @@ watch(
   align-items: center;
   justify-content: center;
   height: 200px;
-  color: #555;
+  color: var(--muted);
   font-size: 14px;
 }
 
-.heatmap-wrap { background: #1e1e1e; border-radius: 8px; padding: 16px; border: 1px solid #333; }
+.heatmap-wrap { background: var(--panel); border-radius: 8px; padding: 16px; border: 1px solid var(--border); }
 .heatmap-months { position: relative; height: 16px; margin-bottom: 8px; }
-.month-label { position: absolute; font-size: 10px; color: #888; transform: translateX(-50%); }
+.month-label { position: absolute; font-size: 10px; color: var(--muted); transform: translateX(-50%); }
 
 .heatmap-grid { display: flex; align-items: flex-start; gap: 12px; }
 .heatmap-legend {
@@ -403,7 +410,7 @@ watch(
   align-items: center;
   gap: 2px;
   font-size: 10px;
-  color: #888;
+  color: var(--muted);
 }
 .legend-cell { width: 10px; height: 10px; border-radius: 2px; }
 
@@ -423,7 +430,7 @@ watch(
   min-width: 8px;
   min-height: 8px;
 }
-.cell.empty { background: #252525 !important; }
+.cell.empty { background: var(--raised) !important; }
 
 .resource-cards {
   display: grid;
@@ -432,8 +439,8 @@ watch(
   margin-bottom: 16px;
 }
 .resource-card {
-  background: #1e1e1e;
-  border: 1px solid #333;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   text-align: center;
@@ -452,14 +459,14 @@ watch(
   gap: 10px;
 }
 .intensity-card {
-  background: #1e1e1e;
-  border: 1px solid #333;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
 }
-.int-cat { font-size: 13px; font-weight: 600; color: #ddd; margin-bottom: 6px; }
-.int-row { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-bottom: 2px; }
-.int-label { color: #666; }
-.int-val { color: #aaa; }
-.int-bonus { font-size: 12px; color: #4caf50; font-weight: 600; margin-top: 4px; }
+.int-cat { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.int-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.int-label { color: var(--muted); }
+.int-val { color: var(--muted); }
+.int-bonus { font-size: 12px; color: var(--sage); font-weight: 600; margin-top: 4px; }
 </style>

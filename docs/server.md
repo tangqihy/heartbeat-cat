@@ -201,11 +201,11 @@ Content-Type: application/json
   "device_type": "windows",          // 可选：windows | linux | ios | unknown
   "app_name":    "Google Chrome",    // 必填，当前前台应用名称
   "app_title":   "GitHub - Chrome",  // 可选，窗口标题
-  "timestamp":   1700000000,         // 可选，缺省取服务器时间
-  "event":       "open",             // 可选：open | close（iOS 专用）
+  "timestamp":   1796817605,         // 可选，缺省取服务器时间
+  "interval_start": 1796817590,      // 可选，桌面端显式前台区间起点，timestamp 为区间终点
   "segment_id":  "observation-id",    // 桌面端观察区间，空闲、暂停或重启后换新
   "input_date":  "2026-12-09",        // 桌面端采集所在地的自然日，补传时使用采集日
-  "interaction_minutes": [1699999980], // 可选：发生过键鼠输入的分钟起始 Unix 秒，值须为 60 的倍数
+  "interaction_minutes": [1796817600], // 可选：发生过键鼠输入的分钟起始 Unix 秒，值须为 60 的倍数
   "input_events": {                  // 可选，本次间隔内的输入计数
     "keyboard": 42,
     "mouse": 8
@@ -220,7 +220,13 @@ Content-Type: application/json
 }
 ```
 
-**响应：** `{"ok": true}`
+同时发送 `timestamp` 和 `segment_id` 的桌面心跳会收到 `{"ok":true,"result":"accepted"}`。`duplicate` 表示该心跳已接收，`erased` 表示记录属于已删除的范围，`stale` 表示时间戳落后于已登记的心跳，或同一秒已有另一条记录。后三种结果均不会重复增加活动、键鼠或奖励。离线补传的每日资源统计使用 `input_date`，旧客户端未提供该字段时按采样时间的服务器本地日期统计。
+
+iOS 快捷指令可发送 `event: "open"` 或 `event: "close"`。iOS 和未提供区间标识的客户端继续收到 `{"ok":true}`。
+
+新版桌面端会先检查 `/health` 的 `heartbeat_receipts` 能力，再发送带稳定 `sample_id` 的心跳。服务端在同一个事务里入账并保存回执，成功响应会回传 `sample_id`。即使后续心跳已经入账，重试已处理的记录仍会返回 `duplicate`。被删除的区间优先返回 `erased`。
+
+提供 `interval_start` 时，`app_name` 对应整个 `[interval_start, timestamp)` 前台区间。端点使用 Unix 秒，区间最多 30 秒，并且不能跨入已删除的历史范围。新客户端和服务端应一起升级。日视图及周报都按浏览器提供的本地日界线切分前台区间，并分别统计结束了的交互分钟。
 
 ---
 
@@ -331,6 +337,14 @@ Content-Type: application/json
 ## 数据库管理
 
 数据库是一个 SQLite 文件，默认位于 `server/heartbeat.db`。
+
+### 网页数据管理
+
+在看板打开「数据管理」，可以下载服务器 JSON 备份，再选择备份文件恢复。备份包括设备、活动记录、截图描述、猫咪档案、装扮、成就和应用分类。桌面本机的设置、专注记录、待补传队列、像素母版，以及服务器环境配置中的密钥需要另行保管。
+
+恢复会用备份替换服务器数据，支持当前备份格式的 64 MiB 以内文件。建议恢复前暂停采集并下载当前备份。较大的数据库可使用下文的 SQLite 备份方式。
+
+删除可以按单台设备的现有历史，或按浏览器时区的完整日期范围清除所有设备的活动。设备登记、装扮、成就和已获得的奖励保留。跨界的活动保留范围外的停留秒数，当时的标题及键鼠次数汇总无法准确拆分，因此从拆分后的记录中清除。按日期同时清理相同日历日期的每日输入和资源统计。按设备时，多台设备共用档案的旧每日汇总缺少设备归属，因此保留这类汇总。正在采集的设备仍可继续产生新记录，已删除范围内的迟到心跳会被忽略。
 
 ### 备份
 

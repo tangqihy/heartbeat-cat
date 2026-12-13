@@ -7,7 +7,7 @@ const empty = byId('empty')
 
 const number = new Intl.NumberFormat('zh-CN')
 const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
-const colors = ['#d9a5f2', '#ffbb9b', '#a6c5f5']
+const colors = ['#cc7962', '#85a37e', '#c49763']
 
 let lastSnapshot
 let refreshTimer
@@ -15,19 +15,46 @@ let request = 0
 let pinRevision = 0
 let captureState
 
-const hours = Array.from({ length: 24 }, () => {
+const hours = Array.from({ length: 24 }, (_, index) => {
   const element = document.createElement('div')
   const fill = document.createElement('span')
   element.className = 'hour'
+  element.dataset.hour = String(index)
   element.append(fill)
   chart.append(element)
   return { element, fill }
+})
+
+let inspectedHour = null
+let peakHour = 0
+function inspectHour(hour) {
+  inspectedHour = hour
+  const index = hour ?? peakHour
+  const text = hours[index].element.title
+  hours.forEach(({ element }, i) => element.classList.toggle('inspecting', i === hour))
+  byId('hour-detail').textContent = hour === null && !chart.dataset.hasUsage ? '' :
+    (hour === null ? '高峰 ' : '') + text
+  chart.setAttribute('aria-valuenow', String(index))
+  chart.setAttribute('aria-valuetext', text)
+}
+chart.addEventListener('pointerover', event => {
+  if (event.target.dataset.hour !== undefined) inspectHour(Number(event.target.dataset.hour))
+})
+chart.addEventListener('pointerleave', () => { if (document.activeElement !== chart) inspectHour(null) })
+chart.addEventListener('blur', () => inspectHour(null))
+chart.addEventListener('keydown', event => {
+  const index = inspectedHour ?? peakHour
+  const next = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: 23 }[event.key]
+  if (typeof next !== 'number') return
+  event.preventDefault()
+  inspectHour(Math.max(0, Math.min(23, next)))
 })
 
 function timeParts(seconds) {
   if (seconds < 60) return [[seconds, '秒']]
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return [[minutes, '分钟']]
+  if (minutes % 60 === 0) return [[minutes / 60, '小时']]
   return [[Math.floor(minutes / 60), '小时'], [minutes % 60, '分']]
 }
 
@@ -53,6 +80,7 @@ function showHero(total) {
 function showPin(pinned) {
   pin.setAttribute('aria-pressed', String(pinned))
   pin.title = pinned ? '取消置顶' : '置顶挂件'
+  pin.setAttribute('aria-label', pin.title)
   pin.disabled = false
 }
 
@@ -86,10 +114,9 @@ function showActivity(snapshot, status = 'waiting') {
     fill.style.setProperty('--height', `${seconds ? Math.max(6, seconds * 100 / max) : 0}%`)
   }
   const peak = Math.max(0, ...values)
-  const peakHour = peak ? values.indexOf(peak) : 0
-  chart.setAttribute('aria-label', peak
-    ? `今日分时活动，高峰在 ${peakHour} 点，使用 ${describeTime(peak)}`
-    : '暂无分时活动记录')
+  chart.dataset.hasUsage = peak ? 'true' : ''
+  peakHour = peak ? values.indexOf(peak) : currentHour
+  inspectHour(inspectedHour)
 
   apps.replaceChildren()
   for (const [index, [name, seconds]] of (snapshot?.topApps ?? []).entries()) {
@@ -170,6 +197,7 @@ function showMode(next) {
   document.querySelector('.widget').classList.toggle('compact', next)
   mode.setAttribute('aria-pressed', String(next))
   mode.title = next ? '展开挂件' : '切换紧凑模式'
+  mode.setAttribute('aria-label', mode.title)
   mode.querySelector('span').textContent = next ? '+' : '−'
 }
 
@@ -193,6 +221,7 @@ function showCapture(state) {
   label.dataset.state = state.status
   label.title = text
   privacy.dataset.paused = String(state.status === 'paused')
+  byId('input-settings').hidden = state.inputReady !== false
 }
 
 mode.addEventListener('click', async () => {
@@ -204,6 +233,7 @@ mode.addEventListener('click', async () => {
     mode.disabled = false
   }
 })
+byId('input-settings').addEventListener('click', () => void api.openInputSettings())
 byId('privacy').addEventListener('click', () => void api.openPrivacy())
 api.onCaptureChanged(showCapture)
 void api.getCapture().then(showCapture).catch(() => {})

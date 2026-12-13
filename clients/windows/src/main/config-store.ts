@@ -12,7 +12,23 @@ export interface ActivityWidgetSettings {
   position?: { x: number; y: number }
 }
 
+const CAT_APPEARANCES = ['golden', 'bobtail', 'custom', 'classic'] as const
+export type CatAppearance = typeof CAT_APPEARANCES[number]
+
+export function isCatAppearance(value: unknown): value is CatAppearance {
+  return CAT_APPEARANCES.some(appearance => appearance === value)
+}
+
+export const scaleOptions = [50, 65, 80, 100, 125]
+export interface FloatingSettings {
+  catOnly: boolean
+  clickThrough: boolean
+  catScale: number
+  widgetScale: number
+}
+
 export interface AppConfig {
+  floating: FloatingSettings
   deviceId:          string
   deviceName:        string
   serverUrl:         string
@@ -22,11 +38,14 @@ export interface AppConfig {
   aiModel:           string
   aiScreenshotEvery: number
   showBongoCat:      boolean
+  catAppearance:    CatAppearance
+  pixelScarf:       boolean
   privacyPause:     number | 'manual' | null
   activityWidget:    ActivityWidgetSettings
   focus:             FocusHistory
   routine:           CatRoutine
   includeWindowTitle: boolean
+  developerMode:     boolean
   userId:            string
   friendCode:        string
 }
@@ -40,12 +59,16 @@ const DEFAULT_CONFIG: AppConfig = {
   anthropicApiKey:   '',
   aiModel:           'claude-haiku-4-5-20251001',
   aiScreenshotEvery: 6,
+  floating: { catOnly: false, clickThrough: false, catScale: 100, widgetScale: 100 },
   showBongoCat:      true,
+  catAppearance:    'golden',
+  pixelScarf:       false,
   privacyPause:     null,
   activityWidget:    { visible: true, pinned: false, compact: false },
   focus:             {},
   routine:           EMPTY_ROUTINE,
   includeWindowTitle: false,
+  developerMode:     false,
   userId:            '',
   friendCode:        '',
 }
@@ -69,6 +92,15 @@ export function loadConfig(): AppConfig {
     }
     config = {
       ...DEFAULT_CONFIG, ...saved,
+      floating: {
+        catOnly: saved.floating?.catOnly === true,
+        clickThrough: saved.floating?.clickThrough === true,
+        catScale: saved.floating && scaleOptions.includes(saved.floating.catScale) ? saved.floating.catScale : 100,
+        widgetScale: saved.floating && scaleOptions.includes(saved.floating.widgetScale) ? saved.floating.widgetScale : 100,
+      },
+      catAppearance: isCatAppearance(saved.catAppearance) ? saved.catAppearance : DEFAULT_CONFIG.catAppearance,
+      pixelScarf: saved.pixelScarf === true,
+      developerMode: saved.developerMode === true,
       activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget },
       focus: { ...saved.focus },
       routine,

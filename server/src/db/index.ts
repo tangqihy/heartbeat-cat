@@ -32,6 +32,23 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_interaction_minute ON interaction_minutes(minute_start);
 
+  CREATE TABLE IF NOT EXISTS heartbeat_receipts (
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    sample_id TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    interval_start INTEGER,
+    PRIMARY KEY (device_id, sample_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_heartbeat_receipts_time ON heartbeat_receipts(timestamp);
+
+  CREATE TABLE IF NOT EXISTS deleted_activity_ranges (
+    device_scope TEXT NOT NULL,
+    start_time INTEGER NOT NULL,
+    end_time INTEGER NOT NULL CHECK (end_time > start_time),
+    PRIMARY KEY (device_scope, start_time)
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id        TEXT    NOT NULL,
@@ -302,6 +319,21 @@ try {
 } catch {}
 
 export const stmts = {
+  getHeartbeatReceipt: db.prepare('SELECT timestamp FROM heartbeat_receipts WHERE device_id = @device_id AND sample_id = @sample_id'),
+  insertHeartbeatReceipt: db.prepare(`
+    INSERT INTO heartbeat_receipts (device_id, sample_id, timestamp, interval_start)
+    VALUES (@device_id, @sample_id, @timestamp, @interval_start)
+  `),
+  findDeletedActivity: db.prepare(`
+    SELECT 1 FROM deleted_activity_ranges
+    WHERE device_scope IN ('', @device_id) AND start_time <= @timestamp AND end_time > @timestamp
+    LIMIT 1
+  `),
+  findDeletedActivityOverlap: db.prepare(`
+    SELECT 1 FROM deleted_activity_ranges
+    WHERE device_scope IN ('', @device_id) AND start_time < @end AND end_time > @start
+    LIMIT 1
+  `),
   recordInteractionMinute: db.prepare(`
     INSERT INTO interaction_minutes (device_id, minute_start, had_input)
     VALUES (@device_id, @minute_start, @had_input)

@@ -31,8 +31,8 @@
           <span :class="['rank', rankClass(idx + 1)]">{{ rankMedal(idx + 1) }}</span>
           <span class="dot" :style="{ background: entry.cat_color || '#666' }"></span>
           <span class="name">{{ entry.display_name || entry.user_id }}</span>
-          <span class="stat">⌨️ {{ formatNum(entry.keyboard_count) }}</span>
-          <span class="stat">🖱️ {{ formatNum(entry.mouse_count) }}</span>
+          <span class="stat"><img class="game-icon" :src="gameIcon('keyboard')" width="16" height="16" alt="键盘"> {{ formatNum(entry.keyboard_count) }}</span>
+          <span class="stat"><img class="game-icon" :src="gameIcon('mouse')" width="16" height="16" alt="鼠标"> {{ formatNum(entry.mouse_count) }}</span>
           <span class="stat total">{{ formatNum(totalCount(entry)) }}</span>
         </div>
       </div>
@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import { gameIcon } from '../utils/game-icons'
 import { ref, watch } from 'vue'
 import { getLeaderboardDaily, getLeaderboardWeekly, type LeaderboardEntry } from '../api/client'
 
@@ -105,33 +106,33 @@ watch(
 <style scoped>
 .leaderboard-view { display: flex; flex-direction: column; gap: 20px; }
 
-.empty-msg { color: #888; font-size: 14px; padding: 24px 0; }
+.empty-msg { color: var(--muted); font-size: 14px; padding: 24px 0; }
 
 .toolbar { display: flex; gap: 8px; }
 .tab-btn {
-  background: #2a2a2a;
-  border: 1px solid #444;
-  color: #888;
+  background: var(--track);
+  border: 1px solid var(--border);
+  color: var(--muted);
   padding: 8px 16px;
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
 }
-.tab-btn:hover { background: #333; color: #ccc; }
-.tab-btn.active { background: #3a3a3a; color: #eee; border-color: #555; }
+.tab-btn:hover { background: var(--border); color: var(--text); }
+.tab-btn.active { background: var(--raised); color: var(--text); border-color: var(--muted); }
 
-.loading { color: #666; text-align: center; padding: 40px; }
-.error { color: #ef5350; text-align: center; padding: 40px; }
-.empty { color: #555; text-align: center; padding: 40px; font-size: 14px; }
+.loading { color: var(--muted); text-align: center; padding: 40px; }
+.error { color: var(--danger); text-align: center; padding: 40px; }
+.empty { color: var(--muted); text-align: center; padding: 40px; font-size: 14px; }
 
 .leaderboard-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: #1e1e1e;
+  background: var(--panel);
   border-radius: 8px;
   padding: 12px;
-  border: 1px solid #333;
+  border: 1px solid var(--border);
 }
 
 .leaderboard-row {
@@ -139,16 +140,16 @@ watch(
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  background: #252525;
+  background: var(--raised);
   border-radius: 6px;
-  border: 1px solid #2a2a2a;
+  border: 1px solid var(--track);
 }
 
 .rank {
   min-width: 28px;
   font-size: 14px;
   font-weight: 600;
-  color: #888;
+  color: var(--muted);
   text-align: center;
 }
 .rank.gold { color: #ffd700; }
@@ -166,7 +167,7 @@ watch(
   flex: 1;
   font-size: 14px;
   font-weight: 600;
-  color: #e0e0e0;
+  color: var(--text);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -175,9 +176,9 @@ watch(
 
 .stat {
   font-size: 13px;
-  color: #888;
+  color: var(--muted);
   min-width: 70px;
   text-align: right;
 }
-.stat.total { color: #7c4dff; font-weight: 600; min-width: 80px; }
+.stat.total { color: var(--accent); font-weight: 600; min-width: 80px; }
 </style>

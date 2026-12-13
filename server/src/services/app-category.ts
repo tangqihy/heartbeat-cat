@@ -23,14 +23,14 @@ const configPath = path.resolve(__dirname, '../../data/app-categories.json')
 const config: AppCategoriesConfig = JSON.parse(readFileSync(configPath, 'utf-8'))
 
 const mappingEntries = Object.entries(config.mappings)
+const LOCK_SCREEN_APPS = new Set(['screen locked', 'lock screen', 'loginwindow', 'logonui', 'lockapp'])
 
 function appKey(appName: string): string {
   return appName.trim().toLowerCase()
 }
 
 export function isLockScreenApp(appName: string): boolean {
-  const key = appKey(appName)
-  return key === 'screen locked' || key === 'lock screen'
+  return LOCK_SCREEN_APPS.has(appKey(appName))
 }
 
 function canEditCategory(appName: string): boolean {

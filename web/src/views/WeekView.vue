@@ -7,7 +7,7 @@
       </div>
       <div class="toolbar" aria-label="选择统计周">
         <button class="secondary arrow" aria-label="前一周" @click="changeWeek(-1)">‹</button>
-        <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday()">本周</button>
+        <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday(today)">本周</button>
         <button class="secondary arrow" aria-label="后一周" :disabled="isCurrentWeek" @click="changeWeek(1)">›</button>
         <button class="secondary" :disabled="loading || !!error || !exportRows.length" @click="exportWeek">导出 CSV</button>
       </div>
@@ -71,6 +71,7 @@
               <span class="day-label" aria-hidden="true">{{ day.name }}</span>
             </button>
           </div>
+          <button v-if="selectedDay !== null" class="secondary" @click="emit('open-day', shiftDay(weekStart, selectedDay))">查看{{ WEEKDAYS[selectedDay] }}的日视图 ↗</button>
         </section>
 
         <section class="panel report-card">
@@ -160,14 +161,19 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { api, type UsageMode, type WeeklyComparison } from '../api/client'
 import { formatDuration } from '../utils/colors'
-import { comparisonWindow, monday, shiftDay, summarizeWeek, WEEKDAYS, type ComparedApp } from '../utils/weekly-comparison'
+import { comparisonWindow, monday, summarizeWeek, WEEKDAYS, type ComparedApp } from '../utils/weekly-comparison'
+import { shiftDay, useLocalDay } from '../utils/local-day'
 import AppWordCloud from '../components/AppWordCloud.vue'
 import WeekInteraction from '../components/WeekInteraction.vue'
 import { csvScope, downloadUsageCsv, localDateKey, interactionDescription, INTERACTION_HEADER, SCOPE_HEADERS, usageDescription, USAGE_HEADERS } from '../utils/usage-export'
 
 const props = defineProps<{ deviceId: string; deviceName: string; usageMode: UsageMode; refresh: number }>()
 
-const weekStart = ref(monday())
+const today = useLocalDay()
+const date = defineModel<Date>('date', { required: true })
+const emit = defineEmits<{ 'open-day': [date: Date] }>()
+const weekStart = ref(monday(date.value))
+watch(weekStart, start => { date.value = start.getTime() === monday(today.value).getTime() ? today.value : start })
 const loading = ref(false)
 const error = ref('')
 const report = ref<WeeklyComparison>()
@@ -183,7 +189,7 @@ const choice = ref('auto')
 const saveError = ref('')
 const saving = ref(false)
 
-const isCurrentWeek = computed(() => weekStart.value.getTime() === monday().getTime())
+const isCurrentWeek = computed(() => weekStart.value.getTime() === monday(today.value).getTime())
 const selectedLabel = computed(() => isCurrentWeek.value ? '本周' : '所选周')
 const summary = computed(() => report.value && summarizeWeek(report.value, workdays.value))
 const isPartial = computed(() => windowUsed.value && windowUsed.value.until < windowUsed.value.bounds[7])
@@ -314,7 +320,7 @@ function selectDay(index: number): void {
 
 function changeWeek(delta: number): void {
   const next = shiftDay(weekStart.value, delta * 7)
-  if (next <= monday()) weekStart.value = next
+  if (next <= monday(today.value)) weekStart.value = next
 }
 
 let request = 0
@@ -371,6 +377,12 @@ async function saveCategory(): Promise<void> {
 }
 
 watch([weekStart, () => props.deviceId, () => props.usageMode, () => props.refresh], load, { immediate: true })
+watch(today, (current, previous) => {
+  if (weekStart.value.getTime() !== monday(previous).getTime()) return
+  const nextWeek = monday(current)
+  if (nextWeek.getTime() === weekStart.value.getTime()) void load()
+  else weekStart.value = nextWeek
+})
 watch([workdays, weekStart, () => props.deviceId], () => { selectedDay.value = null })
 watch([search, selectedDay], () => { limit.value = 12 })
 </script>
@@ -384,19 +396,19 @@ watch([search, selectedDay], () => { limit.value = 12 })
 .toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
 .toolbar .arrow { font-size: 20px; line-height: 1; }
 .filters p { font-size: 12px; }
-.date-filter { display: flex; gap: 2px; padding: 3px; background: #211e28; border: 1px solid var(--border); border-radius: 9px; }
+.date-filter { display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; }
 .date-filter button { border: 0; border-radius: 6px; color: var(--muted); background: transparent; padding: 6px 9px; }
-.date-filter button[aria-pressed=true] { color: var(--text); background: #46344e; }
+.date-filter button[aria-pressed=true] { color: var(--text); background: var(--raised); }
 
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .metric { padding: clamp(9px, 2vw, 18px); display: grid; align-content: start; gap: 7px; min-height: 100px; }
-.metric.current { background: linear-gradient(125deg, #34273f, var(--panel)); }
+.metric.current { background: var(--raised); }
 .metric p { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .metric strong { font-size: clamp(16px, 3.3vw, 32px); font-weight: 680; overflow-wrap: anywhere; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.metric.change strong { color: #f3c9ad; }
+.metric.change strong { color: var(--gold); }
 .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
-.current .swatch, .swatch.current, .chart-pair .current, .category-bars .current { background: #d4a7f0; }
-.previous .swatch, .swatch.previous, .chart-pair .previous, .category-bars .previous { background: #80738e; }
+.current .swatch, .swatch.current, .chart-pair .current, .category-bars .current { background: var(--sage); }
+.previous .swatch, .swatch.previous, .chart-pair .previous, .category-bars .previous { background: var(--gold); }
 
 .report-charts { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .report-card { min-width: 0; padding: clamp(12px, 2vw, 20px); }
@@ -405,12 +417,12 @@ watch([search, selectedDay], () => { limit.value = 12 })
 .chart-legend > span { display: flex; align-items: center; gap: 4px; }
 .chart { position: relative; display: flex; height: 188px; gap: 8px; margin: 22px 0 0; padding-left: 49px; }
 .chart-scale { position: absolute; display: flex; flex-direction: column; justify-content: space-between; left: 0; width: 43px; top: -5px; bottom: 18px; color: var(--muted); font-size: 10px; text-align: right; }
-.chart-grid { position: absolute; inset: 0 0 24px 49px; border-top: 1px solid #3a3143; border-bottom: 1px solid #3a3143; background: linear-gradient(#3a3143 1px, transparent 1px) 0 0 / 100% 25%; pointer-events: none; }
+.chart-grid { position: absolute; inset: 0 0 24px 49px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: linear-gradient(var(--border) 1px, transparent 1px) 0 0 / 100% 25%; pointer-events: none; }
 .chart-day { flex: 1; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 6px; padding: 0; border: 0; background: none; border-radius: 5px; }
 .chart-pair { display: flex; align-items: end; justify-content: center; gap: 3px; height: 100%; width: 100%; }
 .chart-pair > span { width: clamp(5px, 34%, 24px); border-radius: 4px 4px 0 0; }
 .day-label { height: 18px; flex-shrink: 0; color: var(--muted); font-size: 11px; white-space: nowrap; }
-.chart-day:not(:disabled):hover, .chart-day[aria-pressed=true] { background: #b18bcc1a; }
+.chart-day:not(:disabled):hover, .chart-day[aria-pressed=true] { background: color-mix(in srgb, var(--sage) 18%, transparent); }
 .chart-day[aria-pressed=true] .day-label { color: var(--accent); }
 
 .categories { margin-top: 16px; list-style: none; display: grid; gap: 12px; }
@@ -430,22 +442,22 @@ watch([search, selectedDay], () => { limit.value = 12 })
 .app-row { padding: 9px 0; border-top: 1px solid var(--border); }
 .app-name { font-weight: 620; overflow-wrap: anywhere; }
 .amount { font-variant-numeric: tabular-nums; }
-.classification { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; border: 1px solid #4d4157; border-radius: 7px; background: #2a2433; color: #ead9f4; padding: 4px 8px; }
-.classification:hover, .classification.manual { background: #453451; }
-.classification small { font-size: 10px; color: #ddbae9; }
+.classification { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--text); padding: 4px 8px; }
+.classification:hover, .classification.manual { background: var(--raised); }
+.classification small { font-size: 10px; color: var(--accent); }
 .value-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .more { margin-top: 10px; }
-.category-notice { color: #cce8d3; padding-bottom: 10px; }
+.category-notice { color: var(--sage); padding-bottom: 10px; }
 .word-cloud summary { cursor: pointer; color: var(--muted); }
 
 .report-message { padding: 18px; color: var(--muted); }
 .report-message button { margin-left: 8px; }
 .category-dialog { margin: auto; color: var(--text); width: min(392px, calc(100vw - 28px)); padding: 18px; }
-.category-dialog::backdrop { background: #110c18bd; }
+.category-dialog::backdrop { background: #232b37bd; }
 .category-dialog form { display: grid; gap: 10px; }
 .edit-name { overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 7px; }
-.save-error { color: #ffb8bb; }
+.save-error { color: var(--danger); }
 
 @media (max-width: 700px) {
   .report-charts { grid-template-columns: 1fr; }

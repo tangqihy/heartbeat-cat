@@ -2,6 +2,10 @@
 
 把多台设备的应用使用记录放在一个看板里。Windows 和 macOS 支持独立的桌面活动挂件，以及随键鼠活动打拍子、累积能量并解锁装扮的桌面猫咪。Linux、Steam Deck 和 iOS 可以接入使用统计。
 
+## 产品官网和短片
+
+启动服务后访问 [官网](http://127.0.0.1:3000/hello/) 或 [32 秒产品短片](http://127.0.0.1:3000/hello/heartbeat-cat.mp4)。根路径仍是活动看板。官网使用演示数据，敲键互动只在页面内运行。运行 `npm run build --prefix web` 时，会从桌面客户端复制猫咪素材。可单独将 `web/dist/hello/` 的内容发布到静态站点，无需公开看板和 API。
+
 ## 快速开始
 
 需要 Node.js 22.12 或以上版本（Docker 方式只需要 Docker Compose）。从仓库根目录运行：

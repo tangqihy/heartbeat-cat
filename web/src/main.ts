@@ -1,3 +1,4 @@
+import '../../clients/windows/src/renderer/branding/game-icons.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 import VChart from 'vue-echarts'

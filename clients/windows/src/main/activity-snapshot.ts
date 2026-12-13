@@ -7,6 +7,12 @@ export interface ActivitySession {
   mouse_events: number
 }
 
+const LOCK_APPS = new Set(['screen locked', 'lock screen', 'loginwindow', 'logonui', 'lockapp'])
+
+export function isLockScreenApp(name: string): boolean {
+  return LOCK_APPS.has(name.trim().toLowerCase())
+}
+
 export function localDateKey(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
@@ -22,7 +28,7 @@ export function activityDay(now: Date) {
 
 function* foregroundIntervals(sessions: ActivitySession[], deviceId: string, start: number, end: number) {
   for (const session of sessions) {
-    if (session.device_id !== deviceId || session.app_name.trim().toLowerCase() === 'screen locked') continue
+    if (session.device_id !== deviceId || isLockScreenApp(session.app_name)) continue
     const from = Math.max(start, session.start_time)
     const to = Math.min(end, session.end_time)
     if (to > from) yield { session, from, to }

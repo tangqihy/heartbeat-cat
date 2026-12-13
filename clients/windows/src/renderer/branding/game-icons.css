@@ -1,0 +1,6 @@
+.game-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}

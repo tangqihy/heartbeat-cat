@@ -1,3 +1,5 @@
+import { onWidgetOutfit, pushEquipUpdate } from './energy-push'
+import { petAppearanceView } from './custom-pet'
 import { app, BrowserWindow, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { activityDay, summarizeActivity } from './activity-snapshot'
@@ -13,7 +15,7 @@ const HEIGHT = 556
 
 let widget: BrowserWindow | null = null
 let quitting = false
-const focusHeights = { start: 352, running: 326, review: 504, goal: 433, rest: 338 }
+const focusHeights = { start: 352, running: 394, review: 504, goal: 433, rest: 338 }
 let focusPanel: keyof typeof focusHeights | false = false
 let focusOrigin: { x: number; y: number } | undefined
 
@@ -25,15 +27,28 @@ function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
   }
 }
 
+export function resizeActivityWidget(): void {
+  if (!widget) return
+  const { x, y, width } = widget.getBounds()
+  const scale = getConfig().floating.widgetScale / 100
+  const dx = width - Math.round(WIDTH * scale)
+  if (focusOrigin) focusOrigin.x += dx
+  widget.webContents.setZoomFactor(scale)
+  widget.setBounds(windowBounds({ x: x + dx, y }))
+}
+
 function windowBounds(position = getConfig().activityWidget.position) {
   const { compact } = getConfig().activityWidget
   const requestedHeight = focusPanel ? focusHeights[focusPanel] : compact ? 182 : HEIGHT
+  const scale = getConfig().floating.widgetScale / 100
+  const targetWidth = Math.round(WIDTH * scale)
+  const targetHeight = Math.round(requestedHeight * scale)
   const display = position
-    ? screen.getDisplayNearestPoint({ x: position.x + WIDTH / 2, y: position.y + requestedHeight / 2 })
+    ? screen.getDisplayNearestPoint({ x: position.x + Math.floor(targetWidth / 2), y: position.y + Math.floor(targetHeight / 2) })
     : screen.getPrimaryDisplay()
   const area = display.workArea
-  const width = Math.min(WIDTH, area.width)
-  const height = Math.min(requestedHeight, area.height)
+  const width = Math.min(targetWidth, area.width)
+  const height = Math.min(targetHeight, area.height)
   const x = position?.x ?? area.x + area.width - width - 16
   const y = position?.y ?? area.y + 16
 
@@ -66,12 +81,16 @@ export function showActivityWidget(): void {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'activity-widget.js'),
+      partition: 'activity-widget',
+      zoomFactor: getConfig().floating.widgetScale / 100,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
     },
   })
   widget = win
+  onWidgetOutfit(items => widget?.webContents.send('equip-update', items))
+  win.webContents.once('did-finish-load', () => void pushEquipUpdate())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.once('ready-to-show', () => win.showInactive())
@@ -145,9 +164,17 @@ export function refreshWidgetRoutine(view: ReturnType<typeof updateRoutine>): vo
   widget?.webContents.send('activity-widget:routine', view)
 }
 
+export function refreshWidgetPet(): void {
+  void petAppearanceView().then(view => widget?.webContents.send('activity-widget:pet', view))
+}
+
+export function sendWidgetPetInput(type: 'keyboard' | 'mouse'): void {
+  if (widget?.isVisible()) widget.webContents.send('activity-widget:pet-input', type)
+}
+
 export function showWidgetFeedback(event: CatFeedback): boolean {
   if (!widget?.isVisible() || widget.webContents.isLoadingMainFrame()) return false
-  widget.webContents.send('activity-widget:feedback', CAT_MESSAGES[event])
+  widget.webContents.send('activity-widget:feedback', { ...CAT_MESSAGES[event], event })
   return true
 }
 
@@ -161,8 +188,10 @@ export function showGoalSettings(): void {
   else open()
 }
 
-export function registerActivityWidget(): void {
+export function registerActivityWidget(showInputSettings: () => void): void {
   app.once('before-quit', () => { quitting = true })
+
+  ipcMain.handle('activity-widget:get-pet', event => isWidget(event) ? petAppearanceView() : null)
 
   ipcMain.handle('activity-widget:get-view', async event => {
     if (!isWidget(event)) return null
@@ -229,6 +258,9 @@ export function registerActivityWidget(): void {
   })
 
   ipcMain.handle('activity-widget:get-capture', event => isWidget(event) ? getCaptureState() : null)
+  ipcMain.handle('activity-widget:input-settings', event => {
+    if (isWidget(event)) showInputSettings()
+  })
   ipcMain.handle('activity-widget:privacy', event => {
     if (isWidget(event)) showPrivacyMenu()
   })
@@ -251,15 +283,16 @@ export function registerActivityWidget(): void {
     if (widget?.webContents === event.sender) widget.close()
   })
 
-  ipcMain.handle('activity-widget:open-dashboard', async event => {
-    if (!isWidget(event)) return false
-    try {
-      const url = new URL(getConfig().serverUrl)
-      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false
-      await shell.openExternal(url.href)
-      return true
-    } catch {
-      return false
-    }
-  })
+  ipcMain.handle('activity-widget:open-dashboard', event => isWidget(event) && openDashboard())
+}
+
+export async function openDashboard(): Promise<boolean> {
+  try {
+    const url = new URL(getConfig().serverUrl)
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false
+    await shell.openExternal(url.href)
+    return true
+  } catch {
+    return false
+  }
 }

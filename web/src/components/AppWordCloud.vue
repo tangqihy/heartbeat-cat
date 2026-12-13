@@ -22,6 +22,6 @@ const words = computed(() => {
 
 <style scoped>
 .word-cloud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; list-style: none; padding: 20px 4px; }
-li { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--app-color); border-radius: 10px; overflow-wrap: anywhere; }
+li { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--app-color); border-radius: var(--panel-radius); overflow-wrap: anywhere; }
 small { color: var(--muted); white-space: nowrap; }
 </style>

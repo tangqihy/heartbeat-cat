@@ -1,6 +1,9 @@
-import { Tray, Menu, nativeImage } from 'electron'
+import { app, Tray, Menu, nativeImage } from 'electron'
+import { getConfig, scaleOptions, type FloatingSettings } from './config-store'
+import path from 'path'
 
 export interface TrayCallbacks {
+  onLayout: (patch: Partial<FloatingSettings>) => void
   onSettings:       () => void
   onToggleBongoCat: () => void
   onToggleActivity: () => void
@@ -46,23 +49,73 @@ function createHeartIcon(): Electron.NativeImage {
 }
 
 export function createTray(cb: TrayCallbacks): Tray {
-  const icon = createHeartIcon()
+  const isMac = process.platform === 'darwin'
+  const filename = isMac ? 'menu-bar.png' : 'app-icon.png'
+  const branded = nativeImage.createFromPath(path.join(app.getAppPath(), 'src', 'renderer', 'branding', filename))
+  const icon = branded.isEmpty() ? createHeartIcon() : isMac ? branded : branded.resize({ width: 16, height: 16 })
+  if (isMac) icon.setTemplateImage(true)
   tray = new Tray(icon)
   tray.setToolTip('My Heartbeat')
 
-  const contextMenu = Menu.buildFromTemplate([
+  const actions: TrayCallbacks = {
+    ...cb,
+    onLayout: patch => {
+      cb.onLayout(patch)
+      // The popup and tray are separate native menus. Refresh both sources of state.
+      tray?.setContextMenu(buildTrayMenu(actions))
+    },
+  }
+  quickActions = actions
+  tray.setContextMenu(buildTrayMenu(actions))
+  tray.on('double-click', cb.onSettings)
+
+  return tray
+}
+
+let quickActions: TrayCallbacks | undefined
+
+function layoutItems(cb: TrayCallbacks): Electron.MenuItemConstructorOptions[] {
+  const layout = getConfig().floating
+  const sizes = (key: 'catScale' | 'widgetScale') => scaleOptions.map(value => ({
+    type: 'radio' as const, label: value + '%', checked: layout[key] === value,
+    click: () => cb.onLayout({ [key]: value }),
+  }))
+  return [
+    { label: '只显示猫咪', type: 'checkbox', checked: layout.catOnly,
+      click: item => cb.onLayout({ catOnly: item.checked }) },
+    { label: '猫咪大小', submenu: sizes('catScale') },
+    { label: process.platform === 'darwin' ? '鼠标穿透（从菜单栏关闭）' : '鼠标穿透（从托盘关闭）', type: 'checkbox', checked: layout.clickThrough,
+      click: item => cb.onLayout({ clickThrough: item.checked }) },
+    { type: 'separator' },
     { label: '显示／隐藏活动挂件', click: cb.onToggleActivity },
+    { label: '活动挂件大小', submenu: sizes('widgetScale') },
+  ]
+}
+
+export function showCatMenu(window: Electron.BrowserWindow) {
+  const cb = quickActions
+  if (!cb || window.isDestroyed()) return
+  Menu.buildFromTemplate([
+    ...layoutItems(cb),
+    { type: 'separator' },
+    { label: '背包 / 衣柜', click: cb.onWardrobe },
+    { label: '每日专注目标…', click: cb.onGoal },
+    { label: '设置…', click: cb.onSettings },
+    { label: '隐藏桌宠', click: cb.onToggleBongoCat },
+  ]).popup({ window })
+}
+
+function buildTrayMenu(cb: TrayCallbacks) {
+  return Menu.buildFromTemplate([
+    ...layoutItems(cb),
+    { label: '显示／隐藏桌宠', click: cb.onToggleBongoCat },
+    { type: 'separator' },
     { label: '每日专注目标…', click: cb.onGoal },
     { label: '采集与隐私…', click: cb.onPrivacy },
     { label: '设置',                click: cb.onSettings },
     { label: '背包 / 衣柜',        click: cb.onWardrobe },
     { label: '好友',                click: cb.onFriends },
-    { label: '显示/隐藏 Bongo Cat', click: cb.onToggleBongoCat },
     { type: 'separator' },
     { label: '退出',                click: cb.onQuit },
   ])
-  tray.setContextMenu(contextMenu)
-  tray.on('double-click', cb.onSettings)
-
-  return tray
 }

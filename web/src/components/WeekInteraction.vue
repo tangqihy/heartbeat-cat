@@ -56,7 +56,7 @@ p { color: var(--muted); font-size: 12px; }
 header p { margin-top: 5px; }
 .interaction-totals { display: flex; flex-wrap: wrap; gap: 12px 30px; }
 .interaction-totals span { display: block; color: var(--muted); margin-bottom: 4px; }
-.interaction-totals strong { color: #c3ebdc; font-size: clamp(17px, 3vw, 23px); }
+.interaction-totals strong { color: var(--sage); font-size: clamp(17px, 3vw, 23px); }
 table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed; font-variant-numeric: tabular-nums; }
 th, td { border-top: 1px solid var(--border); padding: 7px 8px 7px 0; }
 thead th { color: var(--muted); font-size: 12px; }

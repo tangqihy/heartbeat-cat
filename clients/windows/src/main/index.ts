@@ -1,14 +1,16 @@
-import { app, BrowserWindow, ipcMain, Notification, screen, systemPreferences } from 'electron'
+import { createCustomPet, imageKeyStatus, petAppearanceView, saveImageKey } from './custom-pet'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, screen, type IpcMainInvokeEvent } from 'electron'
 import path from 'path'
-import { loadConfig, saveConfig, getConfig } from './config-store'
+import { loadConfig, saveConfig, getConfig, isCatAppearance } from './config-store'
 import { localDateKey } from './activity-snapshot'
-import { createTray } from './tray'
-import { registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu, refreshWidgetRoutine, showWidgetFeedback, showGoalSettings } from './activity-widget'
-import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture } from './heartbeat-loop'
-import { startInputHook, stopInputHook, setInputCallback, resetInputCounts } from './input'
+import { createTray, showCatMenu } from './tray'
+import { resizeActivityWidget, registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu, refreshWidgetRoutine, refreshWidgetPet, sendWidgetPetInput, showWidgetFeedback, showGoalSettings, openDashboard } from './activity-widget'
+import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture, getCaptureState, getHeartbeatSyncStatus } from './heartbeat-loop'
+import { stopInputHook, setInputCallback } from './input'
 import { checkSetup } from './setup-check'
+import { openInputPermission, readMacPermissions, refreshInputHook } from './input-permissions'
 import * as bongoApi from './bongo-api'
-import { setBongoCatWindowRef, pushEnergyUpdate, pushEquipUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
+import { setBongoCatWindowRef, pushEnergyUpdate, publishOutfit, pushEquipUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
 import { connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
 import { CAT_MESSAGES, type CatFeedback } from './cat-routine'
 import { startRoutineTimer } from './routine-timer'
@@ -18,6 +20,35 @@ let configWindow:   BrowserWindow | null = null
 let bongoCatWindow: BrowserWindow | null = null
 let wardrobeWindow: BrowserWindow | null = null
 let friendsWindow:  BrowserWindow | null = null
+let lastInputAt = 0
+
+function isSettingsSender(event: IpcMainInvokeEvent): boolean {
+  return configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame
+}
+
+function isWardrobeSender(event: IpcMainInvokeEvent): boolean {
+  return wardrobeWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame
+}
+
+function isCatSender(event: IpcMainInvokeEvent): boolean {
+  return bongoCatWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame
+}
+
+function updateDeveloperMenu(items: MenuItem[], enabled: boolean): void {
+  for (const item of items) {
+    if (item.role?.toLowerCase() === 'toggledevtools') {
+      item.visible = enabled
+      item.enabled = enabled
+    }
+    if (item.submenu) updateDeveloperMenu(item.submenu.items, enabled)
+  }
+}
+
+function setupDiagnostics() {
+  const { status, inputReady } = getCaptureState()
+  const macPermissions = process.platform === 'darwin' ? readMacPermissions() : undefined
+  return { capture: status, inputReady, macPermissions, lastInputAt, ...getHeartbeatSyncStatus() }
+}
 
 const preloadPath = path.join(__dirname, '..', 'preload', 'preload.js')
 
@@ -44,22 +75,74 @@ function showConfigWindow(): void {
 
 // ── Bongo Cat overlay ────────────────────────────────────────────────────
 
+function catBounds(win: BrowserWindow | null) {
+  const { catOnly, catScale } = getConfig().floating
+  const old = win?.getBounds()
+  const area = (old ? screen.getDisplayMatching(old) : screen.getPrimaryDisplay()).workArea
+  const width = Math.round((catOnly ? 228 : 300) * catScale / 100)
+  const height = Math.round((catOnly ? 220 : 300) * catScale / 100)
+  const cx = old ? old.x + old.width / 2 : area.x + area.width - width / 2 - 20
+  const bottom = old ? old.y + old.height : area.y + area.height - 20
+  return {
+    width, height,
+    x: Math.max(area.x, Math.min(Math.round(cx - width / 2), area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(bottom - height, area.y + area.height - height)),
+  }
+}
+
+function applyCatLayout() {
+  const win = bongoCatWindow
+  if (!win) return
+  const { catOnly, catScale, clickThrough } = getConfig().floating
+  win.setIgnoreMouseEvents(clickThrough)
+  win.webContents.setZoomFactor(catScale / 100)
+  win.setBounds(catBounds(win))
+  win.webContents.send('cat:only', catOnly)
+}
+
+function bindCatPointer(win: BrowserWindow): void {
+  let offset: Electron.Point | undefined
+  win.webContents.on('context-menu', (event, params) => {
+    if (params.isEditable || getConfig().floating.clickThrough) return
+    event.preventDefault()
+    offset = undefined
+    showCatMenu(win)
+  })
+  win.webContents.ipc.on('cat:drag', (event, phase) => {
+    if (event.senderFrame !== win.webContents.mainFrame || getConfig().floating.clickThrough) return
+    if (phase === 'end') { offset = undefined; return }
+    // Use screen coordinates in DIP so dragging is independent of the pet's zoom.
+    const cursor = screen.getCursorScreenPoint()
+    if (phase === 'start') {
+      const [x, y] = win.getPosition()
+      offset = { x: cursor.x - x, y: cursor.y - y }
+    } else if (phase === 'move' && offset) {
+      win.setPosition(cursor.x - offset.x, cursor.y - offset.y)
+    }
+  })
+}
+
 function showBongoCat(): void {
   if (bongoCatWindow) return
 
-  const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize
   bongoCatWindow = new BrowserWindow({
-    width: 300, height: 300,
-    x: sw - 320, y: sh - 320,
+    ...catBounds(null),
+    show: false,
     frame: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true,
     resizable: false,
     hasShadow: false,
-    webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false,
+      partition: 'floating-cat', zoomFactor: getConfig().floating.catScale / 100 },
   })
 
-  bongoCatWindow.webContents.once('did-finish-load', () => {
+  bindCatPointer(bongoCatWindow)
+  bongoCatWindow.webContents.on('did-finish-load', () => {
+    applyCatLayout()
+    bongoCatWindow?.showInactive()
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(getConfig().routine.rest))
+    bongoCatWindow?.webContents.send('cat:focus-state', getConfig().focus.active)
+    void pushEquipUpdate()
   })
   bongoCatWindow.loadFile(rendererPath('bongo-cat/index.html'))
   setBongoCatWindowRef(bongoCatWindow)
@@ -77,9 +160,10 @@ function toggleBongoCat(): void {
 
 function showCatFeedback(event: CatFeedback): void {
   const message = CAT_MESSAGES[event]
+  const widgetVisible = showWidgetFeedback(event)
   if (bongoCatWindow?.isVisible() && !bongoCatWindow.webContents.isLoadingMainFrame()) {
     bongoCatWindow.webContents.send('cat:feedback', { ...message, event })
-  } else if (!showWidgetFeedback(event) && Notification.isSupported()) {
+  } else if (!widgetVisible && Notification.isSupported()) {
     new Notification({ title: message.title, body: message.body, silent: true }).show()
   }
 }
@@ -153,19 +237,81 @@ async function ensureUserRegistered(): Promise<void> {
 
 // ── App lifecycle ────────────────────────────────────────────────────────
 
-app.whenReady().then(async () => {
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.whenReady().then(async () => {
   const cfg = loadConfig()
-  registerActivityWidget()
+  registerActivityWidget(showConfigWindow)
   initializeCapture(refreshWidgetControls)
+  app.on('second-instance', showConfigWindow)
 
   // IPC: config
   ipcMain.handle('get-config', () => getConfig())
+  ipcMain.handle('developer-mode', (event, enabled: unknown) => {
+    if (enabled === undefined && (isSettingsSender(event) || isCatSender(event))) return getConfig().developerMode
+    if (!isSettingsSender(event) || typeof enabled !== 'boolean') return
+    const mode = saveConfig({ developerMode: enabled }).developerMode
+    updateDeveloperMenu(Menu.getApplicationMenu()?.items ?? [], mode)
+    if (!mode) for (const win of BrowserWindow.getAllWindows()) win.webContents.closeDevTools()
+    bongoCatWindow?.webContents.send('developer-mode-updated', mode)
+    return mode
+  })
+  ipcMain.handle('open-developer-tools', event => {
+    if (!isSettingsSender(event) || !getConfig().developerMode) return false
+    event.sender.openDevTools({ mode: 'detach' })
+    return true
+  })
   ipcMain.handle('check-setup', (event, values) => {
-    if (configWindow?.webContents !== event.sender || !values) return null
+    if (!isSettingsSender(event) || !values) return null
     return checkSetup(String(values.serverUrl ?? ''), String(values.apiKey ?? ''), String(values.deviceId ?? ''))
   })
-  ipcMain.handle('save-config', async (_e, partial) => {
+  ipcMain.handle('setup-diagnostics', event => isSettingsSender(event) ? setupDiagnostics() : null)
+  ipcMain.handle('setup-copy-diagnostics', event => {
+    if (!isSettingsSender(event) || !getConfig().developerMode) return false
+    const { capture, inputReady, macPermissions, lastInputAt, lastSync, pending, syncProblem, discarded, rejected, storageError } = setupDiagnostics()
+    const permission = macPermissions?.inputMonitoring
+    clipboard.writeText([
+      `My Heartbeat ${app.getVersion()} (${process.platform} ${process.arch})`,
+      `Capture: ${capture}`,
+      `Input hook: ${inputReady ? 'ready' : 'not ready'}`,
+      `Input Monitoring: ${permission === true ? 'granted' : permission === false ? 'not granted' : permission === null ? 'unknown' : 'not applicable'}`,
+      `Last input this run: ${lastInputAt ? new Date(lastInputAt).toISOString() : 'none'}`,
+      `Last sync: ${lastSync ? new Date(lastSync).toISOString() : 'unknown'}`,
+      `Pending: ${pending}`,
+      `Kept locally after rejection: ${rejected}`,
+      `Sync error: ${syncProblem ?? 'none'}`,
+      `Discarded: ${discarded}`,
+      `Local queue storage error: ${storageError ? 'yes' : 'no'}`,
+    ].join('\n'))
+    return true
+  })
+  ipcMain.handle('setup-open-dashboard', event => isSettingsSender(event) && openDashboard())
+  ipcMain.handle('pet-image-key', (event, value: unknown) => {
+    if (configWindow?.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return
+    if (value === undefined) return imageKeyStatus()
+    if (typeof value === 'string') return saveImageKey(value.trim())
+  })
+  ipcMain.handle('check-input-permissions', event => {
+    if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) {
+      return refreshInputHook().then(result => { refreshWidgetControls(); return result })
+    }
+  })
+  ipcMain.handle('open-input-permission', event => {
+    if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) {
+      return openInputPermission().then(result => { refreshWidgetControls(); return result })
+    }
+  })
+  ipcMain.handle('save-config', async (event, partial) => {
+    if (!isSettingsSender(event) || !partial || typeof partial !== 'object') return
     const previous = getConfig()
+    // The developer switch has its own IPC and is not changed by the general settings form.
+    delete partial.floating
+    delete partial.developerMode
+    if (!previous.developerMode) {
+      partial.deviceId = previous.deviceId
+      partial.heartbeatInterval = previous.heartbeatInterval
+      partial.aiModel = previous.aiModel
+      partial.aiScreenshotEvery = previous.aiScreenshotEvery
+    }
     const url = new URL(String(partial.serverUrl).trim())
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
       throw new Error('服务器地址必须是 HTTP 或 HTTPS 地址')
@@ -185,13 +331,58 @@ app.whenReady().then(async () => {
       partial.friendCode = ''
     }
     const updated = saveConfig(partial)
-    if (registrationKey(updated) !== registrationKey(previous)) refreshActivityWidget()
+    if (registrationKey(updated) !== registrationKey(previous)) {
+      refreshActivityWidget()
+      publishOutfit([])
+      wardrobeWindow?.reload()
+    }
     disconnectWs()
     restartHeartbeatLoop()
     if (updated.showBongoCat && !bongoCatWindow) showBongoCat()
     if (!updated.showBongoCat && bongoCatWindow) hideBongoCat()
     await ensureUserRegistered()
     return getConfig()
+  })
+
+  ipcMain.handle('cat-appearance', (event, appearance: unknown) => {
+    if (!isSettingsSender(event) && !isWardrobeSender(event)) return
+    if (appearance === undefined) return getConfig().catAppearance
+    if (!isCatAppearance(appearance)) throw new Error('无效的桌宠外观')
+    const saved = saveConfig({ catAppearance: appearance }).catAppearance
+    bongoCatWindow?.webContents.send('cat-appearance-updated', saved)
+    configWindow?.webContents.send('cat-appearance-updated', saved)
+    wardrobeWindow?.webContents.send('cat-appearance-updated', saved)
+    refreshWidgetPet()
+    return saved
+  })
+
+  ipcMain.handle('pixel-scarf', (event, worn: unknown) => {
+    if (!isWardrobeSender(event)) return
+    if (worn === undefined) return getConfig().pixelScarf
+    if (typeof worn !== 'boolean') throw new Error('无效的围巾状态')
+    const saved = saveConfig({ pixelScarf: worn }).pixelScarf
+    bongoCatWindow?.webContents.send('cat-appearance-updated', getConfig().catAppearance)
+    configWindow?.webContents.send('cat-appearance-updated', getConfig().catAppearance)
+    refreshWidgetPet()
+    return saved
+  })
+
+  ipcMain.handle('cat-art', event =>
+    isSettingsSender(event) || isCatSender(event)
+      ? petAppearanceView() : null)
+  ipcMain.handle('create-custom-pet', async event => {
+    const win = wardrobeWindow
+    if (!win || win.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return null
+    const created = await createCustomPet(win, status => {
+      if (!win.isDestroyed()) win.webContents.send('custom-pet-progress', status)
+    })
+    if (created) {
+      saveConfig({ catAppearance: 'custom' })
+      bongoCatWindow?.webContents.send('cat-appearance-updated', 'custom')
+      configWindow?.webContents.send('cat-appearance-updated', 'custom')
+      refreshWidgetPet()
+    }
+    return petAppearanceView()
   })
 
   // IPC: Bongo Cat gamification
@@ -230,6 +421,23 @@ app.whenReady().then(async () => {
     const cfg = getConfig()
     if (!cfg.userId) return []
     return bongoApi.getInventory(cfg.userId)
+  })
+
+  ipcMain.handle('wardrobe-pet', event => {
+    if (event.sender !== wardrobeWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null
+    return petAppearanceView()
+  })
+  ipcMain.handle('wardrobe-save', async (event, userId: string, changes: bongoApi.OutfitChange[]) => {
+    if (event.sender !== wardrobeWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null
+    const cfg = getConfig()
+    if (!cfg.userId || cfg.userId !== userId) return null
+    const result = await bongoApi.saveOutfit(userId, changes)
+    if (registrationKey(cfg) !== registrationKey(getConfig())) return null
+    publishOutfit(result.equipped)
+    for (const item of result.equipped) {
+      if (changes.some(change => change.slot === item.slot)) sendWsEquipChange(item.slot, item.item_id, item.svg_ref)
+    }
+    return result
   })
 
   ipcMain.handle('bongo-equip-item', async (_e, slot: string, itemId?: string) => {
@@ -419,26 +627,43 @@ app.whenReady().then(async () => {
     return bongoApi.getFriendProfile(friendId)
   })
 
-  // macOS: check accessibility permission for input hook
+  // Input hook — forward events to bongo cat renderer AND WebSocket
+  setInputCallback((type, counted) => {
+    if (bongoCatWindow && !bongoCatWindow.isDestroyed()) {
+      bongoCatWindow.webContents.send('input-event', { type, counted })
+    }
+    sendWidgetPetInput(type)
+    if (counted) {
+      lastInputAt = Date.now()
+      sendWsInputEvent(type)
+    }
+  })
+  const refreshNativeInput = () => { void refreshInputHook().then(() => refreshWidgetControls()) }
+  refreshNativeInput()
   if (process.platform === 'darwin') {
-    const isTrusted = systemPreferences.isTrustedAccessibilityClient(false)
-    if (!isTrusted) {
-      console.warn('[input] macOS accessibility not granted — requesting...')
-      systemPreferences.isTrustedAccessibilityClient(true)
+    app.on('browser-window-focus', refreshNativeInput)
+    const permissionTimer = setInterval(refreshNativeInput, 15_000)
+    app.once('before-quit', () => clearInterval(permissionTimer))
+  }
+  updateDeveloperMenu(Menu.getApplicationMenu()?.items ?? [], cfg.developerMode)
+  app.once('will-quit', stopInputHook)
+
+  if (process.platform === 'darwin') {
+    const menu = Menu.getApplicationMenu()
+    const appMenu = menu?.items[0]?.submenu
+    if (menu && appMenu) {
+      appMenu.insert(1, new MenuItem({ label: '设置…', accelerator: 'Command+,', click: showConfigWindow }))
+      Menu.setApplicationMenu(menu)
     }
   }
 
-  // Input hook — forward events to bongo cat renderer AND WebSocket
-  setInputCallback((type) => {
-    if (bongoCatWindow && !bongoCatWindow.isDestroyed()) {
-      bongoCatWindow.webContents.send('input-event', { type })
-    }
-    sendWsInputEvent(type)
-  })
-  startInputHook().catch(err => console.error('[input] hook init failed:', err))
-
   // System tray
   createTray({
+    onLayout: patch => {
+      saveConfig({ floating: { ...getConfig().floating, ...patch } })
+      if (patch.widgetScale !== undefined) resizeActivityWidget()
+      else applyCatLayout()
+    },
     onSettings:       showConfigWindow,
     onToggleBongoCat: toggleBongoCat,
     onToggleActivity: toggleActivityWidget,
@@ -463,6 +688,7 @@ app.whenReady().then(async () => {
   const stopRoutine = startRoutineTimer(view => {
     refreshWidgetRoutine(view)
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(view.rest))
+    bongoCatWindow?.webContents.send('cat:focus-state', view.active)
   }, showCatFeedback)
   app.once('before-quit', stopRoutine)
 
@@ -486,19 +712,16 @@ app.whenReady().then(async () => {
     pushLevelUpdate().catch(() => {})
   }, 2000)
 
-  // Midnight reset: clear local counters so today starts fresh
-  function scheduleMidnightReset(): void {
+  function scheduleDailyInputRefresh(): void {
     const now = new Date()
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1)
     const msUntilMidnight = tomorrow.getTime() - now.getTime()
     setTimeout(() => {
-      resetInputCounts()
       fetchAndPushDailyInput().catch(() => {})
-      console.log('[heartbeat] midnight reset — new day started')
-      scheduleMidnightReset()
+      scheduleDailyInputRefresh()
     }, msUntilMidnight)
   }
-  scheduleMidnightReset()
+  scheduleDailyInputRefresh()
 
   console.log(`[heartbeat] ${cfg.deviceName} (${cfg.deviceId}) → ${cfg.serverUrl}`)
 })

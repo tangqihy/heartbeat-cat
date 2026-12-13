@@ -75,20 +75,24 @@ export function saveAccessKey(key: string): void {
   else sessionStorage.removeItem(KEY_STORAGE)
 }
 
-async function request<T>(path: string, options: RequestInit, override?: string): Promise<T> {
+async function response(path: string, options: RequestInit, override?: string, timeout = 10_000): Promise<Response> {
   const key = override ?? sessionStorage.getItem(KEY_STORAGE)
   const headers = new Headers(options.headers)
   if (key) headers.set('Authorization', `Bearer ${key}`)
   const res = await fetch(`${BASE}${path}`, {
     ...options,
     headers,
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeout),
   })
   if (!res.ok) {
     if (res.status === 401 && override === undefined) window.dispatchEvent(new Event('heartbeat-unauthorized'))
     throw new ApiError(res.status)
   }
-  return res.json() as Promise<T>
+  return res
+}
+
+async function request<T>(path: string, options: RequestInit, override?: string): Promise<T> {
+  return (await response(path, options, override)).json() as Promise<T>
 }
 
 function get<T>(path: string, params: Record<string, string> = {}, override?: string): Promise<T> {
@@ -100,8 +104,28 @@ const range = (start: number, end: number, deviceId?: string) => ({
   start: String(start), end: String(end), ...(deviceId ? { device_id: deviceId } : {}),
 })
 
+export type ActivityDeletion =
+  | { device_id: string }
+  | { start: number; end: number; first_date: string; last_date: string }
+
+export interface ActivityDeletionResult {
+  sessions: number
+  snapshots: number
+  minutes: number
+}
+
 export const api = {
   getDevices: (key?: string) => get<Device[]>('/devices', {}, key),
+  downloadBackup: async () => (await response('/data/backup', {}, undefined, 60_000)).blob(),
+  restoreBackup: async (file: File) => {
+    await response('/data/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Heartbeat-Confirm': 'restore' }, body: file,
+    }, undefined, 60_000)
+  },
+  deleteActivity: async (scope: ActivityDeletion): Promise<ActivityDeletionResult> => (await response('/data/activity', {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Heartbeat-Confirm': 'delete' },
+    body: JSON.stringify(scope),
+  }, undefined, 60_000)).json(),
   getUsageSummary: (start: number, end: number, deviceId?: string) =>
     get<UsageSummary[]>('/usage/summary', range(start, end, deviceId)),
   getProfileUsageSummary: (start: number, end: number, userId: string) =>
@@ -134,6 +158,7 @@ export interface CatalogAchievement {
   name: string
   description: string
   icon: string
+  pixel_icon?: string
   category: string
   condition: string
   reward_energy?: number

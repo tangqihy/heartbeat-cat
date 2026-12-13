@@ -13,11 +13,19 @@ interface ObservedMinute {
   had_input: number
 }
 
-export function recordInputMinutes(deviceId: string, timestamp: number, minutes: number[]): void {
+export function recordInputMinutes(deviceId: string, timestamp: number, minutes: number[], intervalStart?: number): void {
   const device = { device_id: deviceId }
-  stmts.recordInteractionMinute.run({ ...device, minute_start: minuteFloor(timestamp), had_input: 0 })
+  const firstMinute = minuteFloor(intervalStart ?? timestamp)
+  const end = intervalStart === undefined ? firstMinute + MINUTE_SECONDS : timestamp
+  for (let minute = firstMinute; minute < end; minute += MINUTE_SECONDS) {
+    if (!stmts.findDeletedActivity.get({ ...device, timestamp: minute })) {
+      stmts.recordInteractionMinute.run({ ...device, minute_start: minute, had_input: 0 })
+    }
+  }
   for (const minute of minutes) {
-    stmts.recordInteractionMinute.run({ ...device, minute_start: minute, had_input: 1 })
+    if (!stmts.findDeletedActivity.get({ ...device, timestamp: minute })) {
+      stmts.recordInteractionMinute.run({ ...device, minute_start: minute, had_input: 1 })
+    }
   }
 }
 

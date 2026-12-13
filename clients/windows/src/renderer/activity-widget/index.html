@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'">
+  <link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
   <link rel="stylesheet" href="widget.css">
+  <script src="../bongo-cat/pixel-outfit.js" defer></script>
+  <script src="../bongo-cat/pixel-stage.js" defer></script>
+  <script src="pet-card.js" defer></script>
   <script src="widget.js" defer></script>
   <script src="focus.js" defer></script>
   <title>Heartbeat Cat · 活动挂件</title>
@@ -12,7 +16,9 @@
 <body>
   <main class="widget" aria-label="Heartbeat Cat 桌面活动挂件">
     <header class="masthead">
-      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <div class="cat-wrapper widget-pet" id="catWrapper" data-appearance="golden" aria-hidden="true">
+        <template id="pixelStageMount"></template>
+      </div>
       <div class="identity">
         <h1>Heartbeat Cat</h1>
         <p id="device">本机活动</p>
@@ -36,14 +42,15 @@
         <button id="focus-entry" class="focus-entry" type="button">开始专注</button>
       </div>
       <div class="inputs">
-        <span>键盘 <b id="keyboard">—</b></span>
-        <span>鼠标 <b id="mouse">—</b></span>
+        <span><img alt="" src="../branding/items/keyboard.png"> 键盘 <b id="keyboard">—</b></span>
+        <span><img alt="" src="../branding/items/mouse.png"> 鼠标 <b id="mouse">—</b></span>
+        <button id="input-settings" type="button" hidden>键鼠监听未就绪</button>
       </div>
     </section>
 
     <section class="rhythm" aria-labelledby="rhythm-heading">
-      <h2 id="rhythm-heading">分时活动</h2>
-      <div id="hours" class="hours" role="img" aria-label="等待活动数据"></div>
+      <h2 id="rhythm-heading">分时活动 <span id="hour-detail"></span></h2>
+      <div id="hours" class="hours" role="slider" tabindex="0" aria-label="查看分时活动" aria-valuemin="0" aria-valuemax="23" aria-valuenow="0"></div>
       <div class="hours-labels" aria-hidden="true">
         <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
       </div>
@@ -93,6 +100,7 @@
           <h3>剩余时间</h3>
           <p id="focus-clock" class="focus-clock" role="timer">00:00</p>
           <progress id="focus-progress" aria-label="专注进度" max="100" value="0"></progress>
+          <p id="focus-companion" class="focus-companion" role="status"></p>
           <p id="focus-capture" class="focus-note"></p>
         </div>
         <button id="focus-stop" class="focus-secondary" type="button">结束并查看回顾</button>

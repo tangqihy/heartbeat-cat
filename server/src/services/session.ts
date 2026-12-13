@@ -30,6 +30,7 @@ interface Sample {
   appName: string
   appTitle: string | null
   timestamp: number
+  intervalStart?: number
   deviceType: string
   event?: 'open' | 'close'
   segmentId?: string
@@ -37,7 +38,7 @@ interface Sample {
 }
 
 export function recordSession(sample: Sample): void {
-  const { deviceId, appName, appTitle, timestamp, deviceType, event, input } = sample
+  const { deviceId, appName, appTitle, timestamp, intervalStart, deviceType, event, input } = sample
   const device = { device_id: deviceId }
   const active = stmts.getActiveSession.get(device) as ActiveSession | undefined
   const gap = active ? timestamp - active.end_time : 0
@@ -45,7 +46,8 @@ export function recordSession(sample: Sample): void {
 
   // A desktop sample observes the currently focused app. An iOS open starts
   // a fresh interval, even if a previous close notification was missed.
-  const recent = active && gap <= active.timeout_sec && active.segment_id === (sample.segmentId ?? null)
+  const recent = active && active.segment_id === (sample.segmentId ?? null) &&
+    (intervalStart === undefined ? gap <= active.timeout_sec : active.end_time === intervalStart)
   const continuing = recent && active.app_name === appName && event === undefined
   const counts = { keyboard: input?.keyboard ?? 0, mouse: input?.mouse ?? 0 }
   if (continuing) {
@@ -54,7 +56,7 @@ export function recordSession(sample: Sample): void {
   }
 
   if (active) {
-    if (recent && (event === 'close' || active.app_name !== appName)) {
+    if (intervalStart === undefined && recent && (event === 'close' || active.app_name !== appName)) {
       stmts.updateSession.run({
         id: active.id, end_time: timestamp, app_title: active.app_title, keyboard: 0, mouse: 0,
       })
@@ -68,9 +70,9 @@ export function recordSession(sample: Sample): void {
     ...device,
     app_name: appName,
     app_title: appTitle,
-    start_time: timestamp,
+    start_time: intervalStart ?? timestamp,
     end_time: timestamp,
-    duration: 0,
+    duration: timestamp - (intervalStart ?? timestamp),
     keyboard_events: counts.keyboard,
     mouse_events: counts.mouse,
   })

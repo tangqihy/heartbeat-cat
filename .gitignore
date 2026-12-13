@@ -34,3 +34,6 @@ npm-debug.log*
 # Optional native module builds
 build/
 prebuilds/
+
+# Site reuses the desktop pixel stage at build time
+web/public/hello/bongo-cat/

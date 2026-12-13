@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
 <title>好友</title>
+<link rel="stylesheet" href="../branding/game-icons.css">
 <style>
 :root {
   --bg: #141414; --card: #1e1e1e; --border: #333;
@@ -216,12 +217,10 @@ body {
   <div class="leaderboard-list" id="leaderboardList"></div>
 </div>
 
+<script src="../branding/game-icons.js"></script>
 <script>
 const api = window.heartbeatAPI
 
-const categoryIcons = {
-  hat: '🎩', glasses: '👓', scarf: '🧣', accessory: '✨', color: '🎨', keyboard: '⌨️'
-}
 
 let friends = []
 
@@ -288,8 +287,8 @@ async function loadLeaderboard(type) {
           <span class="leaderboard-rank ${rankClass}">${rank}</span>
           <span class="leaderboard-dot" style="background:${color}"></span>
           <span class="leaderboard-name">${esc(name)}</span>
-          <span class="leaderboard-stat">⌨️ ${kb}</span>
-          <span class="leaderboard-stat">🖱️ ${mouse}</span>
+          <span class="leaderboard-stat">${gameIcon('keyboard')} ${kb}</span>
+          <span class="leaderboard-stat">${gameIcon('mouse')} ${mouse}</span>
           <span class="leaderboard-stat total">${total}</span>
         </div>
       `
@@ -319,7 +318,7 @@ function renderFriends() {
 
   el.innerHTML = friends.map(f => {
     const equipBadges = (f.equipped || []).map(e => {
-      const icon = categoryIcons[e.category] || '❓'
+      const icon = gameIcon(e.category)
       return `<span class="equip-badge" title="${esc(e.name)}">${icon}</span>`
     }).join('')
 
@@ -329,7 +328,7 @@ function renderFriends() {
     return `
       <div class="friend-card" data-friend-id="${f.id}">
         <div class="friend-avatar" style="background: ${f.cat_color || '#f5f5f5'}; border-radius: 50%;">
-          🐱
+          ${gameIcon('cat')}
           <span class="online-dot ${statusClass}"></span>
         </div>
         <div class="friend-info">
@@ -337,9 +336,9 @@ function renderFriends() {
           <div class="friend-code">${f.friend_code}</div>
           <div class="friend-status ${statusClass}">${statusText}</div>
           <div class="interact-btns">
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="fish" title="扔鱼">🐟</button>
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="pet" title="摸摸">🤚</button>
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="gift" title="送礼">🎁</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="fish" title="扔鱼">${gameIcon('fish')}</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="pet" title="摸摸">${gameIcon('paw')}</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="gift" title="送礼">${gameIcon('gift')}</button>
           </div>
         </div>
         <div class="friend-equip">${equipBadges}</div>
@@ -443,7 +442,7 @@ async function showFriendProfile(friendId) {
     overlay.className = 'profile-overlay'
 
     const equipItems = (profile.equipped || []).map(e => {
-      const icon = categoryIcons[e.category] || '❓'
+      const icon = gameIcon(e.category)
       return `<span class="profile-equip-item">${icon} ${esc(e.name)}</span>`
     }).join('')
 
@@ -452,7 +451,7 @@ async function showFriendProfile(friendId) {
 
     overlay.innerHTML = `
       <div class="profile-card">
-        <div class="profile-cat">🐱</div>
+        <div class="profile-cat">${gameIcon('cat')}</div>
         <div class="profile-name">${esc(profile.user.display_name)}</div>
         <div class="profile-code">${profile.user.friend_code}</div>
         <div class="friend-status ${statusClass}" style="margin-bottom: 12px">${statusText}</div>

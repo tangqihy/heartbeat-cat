@@ -6,8 +6,8 @@ interface InputEvents {
   mouse: number
 }
 
-function todayStr(): string {
-  const d = new Date()
+function localDate(timestamp: number): string {
+  const d = new Date(timestamp * 1000)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
@@ -17,6 +17,8 @@ export function accumulateResources(
   inputEvents?: InputEvents,
   aiActivityType?: string | null,
   qualityBonus?: number,
+  inputDate?: string,
+  timestamp = Math.floor(Date.now() / 1000),
 ): void {
   if (!inputEvents) return
   const kb = Number(inputEvents.keyboard) || 0
@@ -36,7 +38,7 @@ export function accumulateResources(
   const resourceAmount = Math.floor(total * (1 + bonus / 100))
   if (resourceAmount <= 0) return
 
-  const date = todayStr()
+  const date = inputDate ?? localDate(timestamp)
   const tx = db.transaction(() => {
     stmts.upsertResource.run({
       user_id: userId,

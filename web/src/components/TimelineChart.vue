@@ -7,10 +7,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { chartTheme } from '../utils/chart-theme'
 import type { Session, Device } from '../api/client'
 import { getAppColor, formatDuration, formatTime } from '../utils/colors'
 
 const props = defineProps<{
+  highlight?: string
   sessions: Session[]
   devices: Device[]
   dayStart: number
@@ -36,37 +38,39 @@ const option = computed(() => {
       s.app_name,
       s.duration,
     ],
-    itemStyle: { color: getAppColor(s.app_name) },
+    itemStyle: { opacity: !props.highlight || props.highlight === s.app_name ? 1 : 0.16, color: getAppColor(s.app_name) },
   }))
 
   return {
     backgroundColor: 'transparent',
     tooltip: {
+      backgroundColor: chartTheme().panel, borderColor: chartTheme().grid, textStyle: { color: chartTheme().text },
       renderMode: 'richText',
       formatter: (params: any) => {
         const [, start, end, appName, duration] = params.value as [number, number, number, string, number]
         return `${appName}\n${formatTime(start / 1000)} – ${formatTime(end / 1000)}\n${formatDuration(duration)}`
       },
     },
-    grid: { left: 8, right: 16, top: 8, bottom: 32, containLabel: true },
+    grid: { left: 8, right: 16, top: 8, bottom: 6, containLabel: true },
     xAxis: {
       type: 'time',
       min: dayStartMs,
       max: dayEndMs,
       axisLabel: {
-        color: '#a69eac',
+        color: chartTheme().axis,
         hideOverlap: true,
         formatter: (val: number) => {
           const d = new Date(val)
+          if (val === dayEndMs) return '24:00'
           return `${String(d.getHours()).padStart(2, '0')}:00`
         },
       },
-      splitLine: { lineStyle: { color: '#2a2a2a' } },
+      splitLine: { lineStyle: { color: chartTheme().grid } },
     },
     yAxis: {
       type: 'category',
       data: ids.map(deviceLabel),
-      axisLabel: { color: '#ccc', width: 104, overflow: 'truncate' },
+      axisLabel: { color: chartTheme().text, width: 82, overflow: 'truncate' },
     },
     series: [
       {
@@ -102,7 +106,7 @@ const option = computed(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #555;
+  color: var(--muted);
   font-size: 14px;
 }
 </style>

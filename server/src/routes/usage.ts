@@ -46,6 +46,11 @@ function getSessions(start: number, end: number, device?: string): Session[] {
   return rows as Session[]
 }
 
+function foregroundSessions(start: number, end: number, device?: string): Session[] {
+  if (end <= start) return []
+  return getSessions(start, end, device).filter(session => !isLockScreenApp(session.app_name))
+}
+
 function validWeekBounds(bounds: number[]): boolean {
   return bounds.length === 8 && bounds.every((bound, index) => {
     if (!validTimestamp(bound)) return false
@@ -108,13 +113,13 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: 'Invalid day report range' })
     }
     const { device_id, usage_mode = 'device_sum' } = req.query
-    const rows = getSessions(start, end, device_id)
-    const summary = summarizeRange(rows.filter(row => !isLockScreenApp(row.app_name)), start, end, usage_mode)
-    const interactionEnd = Math.min(end, Math.floor(Date.now() / 1000))
+    const cutoff = Math.min(end, Math.floor(Date.now() / 1000))
+    const rows = foregroundSessions(start, cutoff, device_id)
+    const summary = summarizeRange(rows, start, cutoff, usage_mode)
     const interactionMinutes = interactionTotal(
-      readInteractionMinutes(start, interactionEnd, device_id), start, interactionEnd, usage_mode,
+      readInteractionMinutes(start, cutoff, device_id), start, cutoff, usage_mode,
     )
-    return { summary, timeline: clip(rows, start, end), interaction_minutes: interactionMinutes }
+    return { summary, timeline: clip(rows, start, cutoff), interaction_minutes: interactionMinutes }
   })
 
   const weekSchema = {
@@ -132,7 +137,7 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
     if (!validWeekBounds(bounds) || bounds[0] !== weekStart) {
       return reply.code(400).send({ error: 'Invalid week_start or day_bounds' })
     }
-    return aggregateWeek(getSessions(bounds[0], bounds[7], device_id), bounds, bounds[7])
+    return aggregateWeek(foregroundSessions(bounds[0], bounds[7], device_id), bounds, bounds[7])
   })
 
   app.get<{ Querystring: WeekComparisonQuery }>('/api/usage/weekly-comparison', {
@@ -159,18 +164,20 @@ export async function usageRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { device_id, usage_mode = 'device_sum' } = req.query
-    const rows = getSessions(previousBounds[0], until, device_id)
-      .filter(session => !isLockScreenApp(session.app_name))
-    const current = aggregateWeek(rows, bounds, until, usage_mode)
-    const previous = aggregateWeek(rows, previousBounds, previousUntil, usage_mode)
-    const input = readInteractionMinutes(previousBounds[0], until, device_id)
+    const now = Math.floor(Date.now() / 1000)
+    const currentCutoff = Math.min(until, now)
+    const previousCutoff = Math.min(previousUntil, now)
+    const rows = foregroundSessions(previousBounds[0], Math.max(currentCutoff, previousCutoff), device_id)
+    const current = aggregateWeek(rows, bounds, currentCutoff, usage_mode)
+    const previous = aggregateWeek(rows, previousBounds, previousCutoff, usage_mode)
+    const input = readInteractionMinutes(previousBounds[0], Math.max(currentCutoff, previousCutoff), device_id)
     const names = new Set([...current, ...previous].map(row => row.app_name))
     return {
       current,
       previous,
       interaction: {
-        current: interactionWeek(input, bounds, until, usage_mode),
-        previous: interactionWeek(input, previousBounds, previousUntil, usage_mode),
+        current: interactionWeek(input, bounds, currentCutoff, usage_mode),
+        previous: interactionWeek(input, previousBounds, previousCutoff, usage_mode),
       },
       applications: [...names].map(describeAppCategory),
       categories: getAllCategories(),

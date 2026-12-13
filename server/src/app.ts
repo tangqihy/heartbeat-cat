@@ -10,6 +10,7 @@ import { usageRoutes }     from './routes/usage'
 import { bongoRoutes }     from './routes/bongo'
 import { rpgRoutes }       from './routes/rpg'
 import { resourceRoutes }  from './routes/resources'
+import { dataManagementRoutes } from './routes/data-management'
 import { addUser, removeUser, handleMessage } from './ws/hub'
 import { stmts } from './db/index'
 
@@ -21,11 +22,12 @@ interface AppOptions {
 
 export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppOptions = {}) {
   const app = Fastify({ logger, ajv: { customOptions: { coerceTypes: false } } })
-  app.addHook('onSend', async (_req, reply) => {
+  app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff')
     if (String(reply.getHeader('content-type')).startsWith('text/html')) {
+      const ancestors = req.routeOptions.url === '/hello/stage/index.html' ? "'self'" : "'none'"
       reply.header('Content-Security-Policy',
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors ${ancestors}`)
     }
   })
   const authorization = apiKey ? Buffer.from(`Bearer ${apiKey}`) : undefined
@@ -47,6 +49,7 @@ export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppO
     await privateApp.register(bongoRoutes)
     await privateApp.register(rpgRoutes)
     await privateApp.register(resourceRoutes)
+    await privateApp.register(dataManagementRoutes)
 
     // WebSocket endpoint for real-time Bongo Cat multiplayer
     privateApp.get('/ws', { websocket: true }, (socket, req) => {
@@ -82,13 +85,14 @@ export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppO
 
   })
 
-  app.get('/health', async () => ({ ok: true, ts: Date.now() }))
+  app.get('/health', async () => ({ ok: true, ts: Date.now(), heartbeat_receipts: true }))
 
   // Serve the built web frontend when web/dist exists.
   // Build it first:  cd ../web && npm run build
   const webDist = path.resolve(__dirname, '../../web/dist')
   if (serveWeb && existsSync(path.join(webDist, 'index.html'))) {
     await app.register(staticPlugin, { root: webDist, wildcard: false })
+    app.get('/hello', (_req, reply) => reply.redirect('/hello/'))
     // SPA fallback: non-API routes → index.html
     app.setNotFoundHandler(async (req, reply) => {
       if (req.url === '/api' || req.url.startsWith('/api/') || req.url.startsWith('/assets/')) {

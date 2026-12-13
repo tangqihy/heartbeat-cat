@@ -54,7 +54,14 @@ function showFocusTime() {
     const left = Math.max(0, Math.min(duration, run.endsAt - Date.now()))
     const clock = focusClockText(Math.ceil(left / 1000))
     byId('focus-clock').textContent = clock
-    byId('focus-progress').value = 100 * (1 - left / duration)
+    const progress = 1 - left / duration
+    byId('focus-progress').value = 100 * progress
+    const stage = Math.min(3, Math.floor(progress * 4))
+    const messages = byId('catWrapper').dataset.appearance === 'bobtail'
+      ? ['我守着键盘，你来开个头。', '长出新叶啦，继续按你的节奏来。', '过半了，松松肩膀再继续。', '花开啦，给收尾留点时间。']
+      : ['我在旁边趴一会儿，陪你开始。', '小苗长高了，慢慢来。', '已经过半，眼睛也歇一歇。', '花开了，我们一起收个尾吧。']
+    const companion = byId('focus-companion')
+    if (companion.textContent !== messages[stage]) companion.textContent = messages[stage]
     label = '专注 ' + clock
     if (!left && !focusBusy) void changeFocus(() => api.getFocus())
   } else if (focusState.rest) {
@@ -75,6 +82,7 @@ function showFocusTime() {
 function showFocus(state) {
   if (!state) return
   focusState = state
+  showPixelFocus(state.active)
   clearInterval(focusTimer)
   if (state.active || state.rest) focusTimer = setInterval(showFocusTime, 1000)
   renderGoal()
@@ -208,7 +216,12 @@ function renderGoal() {
   bar.value = goal.minutes ? Math.min(100, goal.focused * 100 / goal.minutes) : 0
   byId('goal-hint').textContent = reached ? '今日目标达成。' : '本机专注计时按当地午夜换日。'
   byId('goal-clear').disabled = goal.minutes === null
-  byId('goal-entry').dataset.achieved = String(reached)
+  const entry = byId('goal-entry')
+  entry.dataset.achieved = String(reached)
+  entry.textContent = goal.minutes === null ? '每日目标' : reached ? '目标达成' : `${goal.focused}/${goal.minutes} 分`
+  entry.title = '每日目标 · ' + byId('goal-total').textContent
+  entry.setAttribute('aria-label', entry.title)
+  entry.style.setProperty('--progress', bar.value + '%')
 }
 
 byId('goal-entry').addEventListener('click', () => void toggleFocusPanel(true, true))
@@ -232,12 +245,14 @@ function showWidgetFeedback() {
   const next = widgetFeedback.shift()
   if (!next) return
   const toast = byId('widget-feedback')
+  byId('catWrapper').dataset.coaching = next.event
   const heading = document.createElement('strong')
   heading.textContent = next.title
   toast.replaceChildren(heading, next.body)
   toast.hidden = false
   widgetFeedbackTimer = setTimeout(() => {
     toast.hidden = true
+    delete byId('catWrapper').dataset.coaching
     widgetFeedbackTimer = undefined
     showWidgetFeedback()
   }, 3800)

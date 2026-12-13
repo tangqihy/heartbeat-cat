@@ -1,17 +1,21 @@
 <template>
   <header class="topbar">
     <div class="topbar-inner">
-      <button class="brand" @click="view = 'day'" aria-label="Heartbeat Cat 首页">
-        <span class="brand-icon" aria-hidden="true">♥</span>
+      <button class="brand" @click="openDay(today)" aria-label="Heartbeat Cat 首页">
+        <img class="brand-icon" :src="goldenPet" alt="" width="40" height="40" />
         Heartbeat Cat
       </button>
+      <nav v-if="state === 'ready'" class="nav" aria-label="看板视图">
+        <button v-for="tab in tabs" :key="tab.id" :aria-current="view === tab.id ? 'page' : undefined"
+          :aria-label="tab.name" @click="view = tab.id"><img class="game-icon" width="21" height="21" :src="gameIcon(tabIcons[tab.id])" alt=""><span class="full-label">{{ tab.name }}</span><span class="short-label">{{ shortLabels[tab.id] }}</span></button>
+      </nav>
       <button v-if="state === 'ready' && secured" class="secondary" @click="lock">锁定看板</button>
     </div>
   </header>
 
   <main class="main">
     <section v-if="state !== 'ready'" class="access panel" :aria-busy="busy">
-      <span class="brand-icon" aria-hidden="true">♥</span>
+      <img class="brand-icon" :src="goldenPet" alt="" width="40" height="40" />
       <h1>{{ state === 'locked' ? '解锁看板' : '连接 Heartbeat Cat' }}</h1>
       <form v-if="state === 'locked'" @submit.prevent="loadDevices(accessKey.trim())">
         <label for="access-key">服务器 API Key</label>
@@ -29,31 +33,10 @@
     <template v-else>
       <div class="page-header">
         <div>
-          <h1>活动看板</h1>
+          <h1>{{ titles[view] }}</h1>
           <p>{{ devices.length }} 台设备 · {{ timezone }}</p>
         </div>
-        <button class="secondary" :disabled="busy" @click="loadDevices()">{{ busy ? '正在刷新…' : '刷新' }}</button>
-      </div>
-      <p v-if="error" class="notice" role="alert">{{ error }}</p>
-      <nav class="nav" aria-label="看板视图">
-        <button v-for="tab in tabs" :key="tab.id" :aria-current="view === tab.id ? 'page' : undefined"
-          @click="view = tab.id">{{ tab.name }}</button>
-      </nav>
-      <section v-if="view === 'devices' || !devices.length" class="panel device-panel">
-        <h2>{{ devices.length ? '已接入设备' : '连接第一台设备' }}</h2>
-        <ul v-if="devices.length" class="device-list">
-          <li v-for="device in devices" :key="device.id">
-            <div><strong>{{ device.name }}</strong><small>{{ device.type }} · {{ device.id }}</small></div>
-            <small>{{ device.last_seen ? formatSeen(device.last_seen) : '等待心跳' }}</small>
-          </li>
-        </ul>
-        <p>在客户端中填写服务器地址 <code>{{ serverUrl }}</code>{{ secured ? ' 和相同的 API Key' : '' }}。收到心跳后，这里会显示设备。</p>
-        <div class="device-links">
-          <a v-for="platform in platforms" :key="platform.file" :href="`${guideBase}${platform.file}`">{{ platform.label }} 接入指南 ↗</a>
-        </div>
-      </section>
-      <template v-else-if="view === 'day' || view === 'week'">
-        <div class="filter-row">
+        <div v-if="devices.length && (view === 'day' || view === 'week')" class="filter-row">
           <div class="filter-control">
             <label for="device-filter">设备</label>
             <select id="device-filter" v-model="deviceId">
@@ -68,9 +51,27 @@
             </select>
           </div>
         </div>
-        <DayView v-if="view === 'day'" :device-id="deviceId" :device-name="deviceName" :devices="devices"
+        <button class="secondary refresh" :disabled="busy" @click="loadDevices()">{{ busy ? '刷新中…' : '刷新' }}</button>
+      </div>
+      <p v-if="error" class="notice" role="alert">{{ error }}</p>
+      <DataManagementView v-if="view === 'data'" :devices="devices" :timezone="timezone" @changed="loadDevices()" />
+      <section v-else-if="view === 'devices' || !devices.length" class="panel device-panel">
+        <h2>{{ devices.length ? '已接入设备' : '连接第一台设备' }}</h2>
+        <ul v-if="devices.length" class="device-list">
+          <li v-for="device in devices" :key="device.id">
+            <div><strong>{{ device.name }}</strong><small>{{ device.type }}</small></div>
+            <small>{{ device.last_seen ? formatSeen(device.last_seen) : '等待心跳' }}</small>
+          </li>
+        </ul>
+        <p>在客户端中填写服务器地址 <code>{{ serverUrl }}</code>{{ secured ? ' 和相同的 API Key' : '' }}。收到心跳后，这里会显示设备。</p>
+        <div class="device-links">
+          <a v-for="platform in platforms" :key="platform.file" :href="`${guideBase}${platform.file}`">{{ platform.label }} 接入指南 ↗</a>
+        </div>
+      </section>
+      <template v-else-if="view === 'day' || view === 'week'">
+        <DayView v-model:date="selectedDate" v-if="view === 'day'" :device-id="deviceId" :device-name="deviceName" :devices="devices"
           :usage-mode="effectiveUsageMode" :refresh="revision" />
-        <WeekView v-else :device-id="deviceId" :device-name="deviceName" :usage-mode="effectiveUsageMode" :refresh="revision" />
+        <WeekView v-else v-model:date="selectedDate" @open-day="openDay" :device-id="deviceId" :device-name="deviceName" :usage-mode="effectiveUsageMode" :refresh="revision" />
       </template>
       <template v-else-if="profiles.length">
         <div class="filter-row">
@@ -95,6 +96,9 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, saveAccessKey, type Device, type UsageMode } from './api/client'
+import goldenPet from '../../clients/windows/src/renderer/bongo-cat/sprites/golden.png'
+import { gameIcon } from './utils/game-icons'
+import { useLocalDay } from './utils/local-day'
 import { USAGE_MODES } from './utils/usage-export'
 
 const DayView = defineAsyncComponent(() => import('./views/DayView.vue'))
@@ -102,11 +106,26 @@ const WeekView = defineAsyncComponent(() => import('./views/WeekView.vue'))
 const StatsView = defineAsyncComponent(() => import('./views/StatsView.vue'))
 const LeaderboardView = defineAsyncComponent(() => import('./views/LeaderboardView.vue'))
 const AchievementView = defineAsyncComponent(() => import('./views/AchievementView.vue'))
+const DataManagementView = defineAsyncComponent(() => import('./views/DataManagementView.vue'))
 
 const tabs = [
   { id: 'day', name: '日视图' }, { id: 'week', name: '周视图' }, { id: 'stats', name: '统计' },
   { id: 'leaderboard', name: '排行榜' }, { id: 'achievement', name: '成就' }, { id: 'devices', name: '设备' },
+  { id: 'data', name: '数据管理' },
 ] as const
+const shortLabels = { day: '每日', week: '每周', stats: '统计', leaderboard: '排行', achievement: '成就', devices: '设备', data: '数据' }
+const titles = { day: '每日活动', week: '每周活动', stats: '猫咪统计', leaderboard: '排行榜', achievement: '成就', devices: '设备', data: '数据管理' }
+const tabIcons = { day: 'heart', week: 'task', stats: 'paw', leaderboard: 'trophy', achievement: 'box-golden', devices: 'keyboard', data: 'bag' }
+const today = useLocalDay()
+const selectedDate = ref(today.value)
+watch(today, (now, before) => {
+  if (selectedDate.value.getTime() === before.getTime()) selectedDate.value = now
+})
+function openDay(date: Date) {
+  selectedDate.value = date
+  view.value = 'day'
+  window.scrollTo(0, 0)
+}
 const platforms = [
   { file: 'client-windows.md', label: 'Windows / macOS' },
   { file: 'client-linux.md', label: 'Linux / Steam Deck' },
@@ -193,16 +212,16 @@ onUnmounted(() => window.removeEventListener('heartbeat-unauthorized', lock))
 </script>
 
 <style>
+@import '../../clients/windows/src/renderer/branding/theme.css';
 :root {
-  color-scheme: dark;
-  --bg: #151419;
-  --panel: #1e1c24;
-  --border: #37333f;
-  --text: #f4eff7;
-  --muted: #b4aaba;
-  --accent: #deb5fa;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --panel: var(--surface);
+  --raised: var(--surface-raised);
+  --border: var(--line);
+  --text: var(--ink);
+  --danger: #ffaaa2;
+  --panel-radius: 12px;
 }
+@media (prefers-color-scheme: light) { :root { --danger: #a13832; } }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text); min-width: 300px; font-size: 14px; }
 button, input, select { font: inherit; }
@@ -210,29 +229,53 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .6; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 a { color: var(--accent); }
-h1 { font-size: clamp(26px, 5vw, 38px); letter-spacing: -.045em; }
+h1 { font-size: clamp(23px, 3vw, 30px); letter-spacing: -.045em; }
 h2 { font-size: 17px; }
-.panel { border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+.panel { border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--panel); }
 .primary, .secondary, select, input {
-  min-height: 40px; border-radius: 9px; border: 1px solid var(--border); padding: 8px 14px;
+  min-height: 40px; border-radius: 5px; border: 1px solid var(--border); padding: 8px 14px;
   background: var(--panel); color: var(--text);
 }
-.primary { background: var(--accent); color: #21142e; border-color: var(--accent); font-weight: 700; }
-.topbar { border-bottom: 1px solid var(--border); }
-.topbar-inner, .main { max-width: 1216px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 44px); }
-.topbar-inner { height: 66px; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: inline-flex; gap: 10px; align-items: center; background: none; color: var(--text); border: 0; font-size: 17px; font-weight: 750; }
-.brand-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; color: #2f173d; background: var(--accent); }
-.main { padding-block: 36px 60px; }
-.page-header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 26px; }
+.primary { background: var(--action); color: var(--action-ink); border-color: var(--action); font-weight: 700; }
+.secondary:not(:disabled):hover { background: var(--raised); }
+.topbar { background: var(--panel); border-bottom: 1px solid var(--border); }
+.topbar-inner, .main { max-width: 1256px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 44px); }
+.topbar-inner { display: flex; align-items: center; min-height: 70px; gap: 12px; }
+.brand { display: inline-flex; gap: 8px; align-items: center; background: none; color: var(--text); border: 0; font-size: 18px; font-weight: 750; white-space: nowrap; }
+.brand-icon { display: block; object-fit: contain; image-rendering: pixelated; }
+.main { padding-block: 26px 60px; }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 20px; }
+.page-header > :first-child { margin-right: auto; }
 .page-header p, .device-panel p, .device-list small { color: var(--muted); }
-.page-header p { margin-top: 6px; }
-.nav { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-.nav button { padding: 10px 14px; border-radius: 9px; background: transparent; color: var(--muted); border: 0; }
-.nav button:hover, .nav button[aria-current] { color: var(--accent); background: #302538; }
-.filter-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 14px; margin-bottom: 16px; color: var(--muted); }
+.page-header p { margin-top: 4px; font-size: 12px; }
+.nav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; }
+.nav button { display: flex; align-items: center; gap: 6px; padding: 10px; border-radius: 7px; background: transparent; color: var(--muted); border: none; white-space: nowrap; }
+.short-label { display: none; }
+.nav button:hover { color: var(--text); background: var(--raised); }
+.nav button[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--muted); }
+.main > .filter-row { margin-bottom: 16px; }
 .filter-control { display: flex; align-items: center; gap: 7px; }
-.filter-row select { max-width: min(70vw, 320px); }
+.filter-row select { max-width: min(60vw, 240px); }
+.topbar .secondary { white-space: nowrap; }
+select { cursor: pointer; }
+body { font-variant-numeric: tabular-nums; }
+@media (max-width: 1060px) {
+  .topbar-inner { flex-wrap: wrap; padding-block: 10px; gap: 6px; justify-content: space-between; }
+  .nav { width: 100%; order: 3; }
+}
+@media (max-width: 800px) {
+  .page-header .filter-row { order: 3; width: 100%; }
+  .filter-control { flex: 1; min-width: 0; }
+  .filter-control label { position: absolute; clip-path: inset(50%); }
+  .filter-control select { width: 100%; padding-inline: 6px; }
+  .nav { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .full-label { display: none; }
+  .short-label { display: inline; }
+  .nav button { flex-direction: column; gap: 3px; justify-content: center; padding: 6px 0; font-size: 13px; }
+  .main { padding-top: 16px; }
+}
+
 .access { width: min(100%, 430px); margin: 8vh auto; padding: 28px; display: grid; gap: 16px; }
 .access form { display: grid; gap: 10px; }
 .access p { color: var(--muted); }
@@ -243,5 +286,5 @@ h2 { font-size: 17px; }
 .device-list { display: grid; gap: 8px; list-style: none; }
 .device-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .device-list li div { display: grid; gap: 4px; }
-.notice, .access [role='alert'] { color: #ffb8bb; margin-block: 8px; }
+.notice, .access [role='alert'] { color: var(--danger); margin-block: 8px; }
 </style>

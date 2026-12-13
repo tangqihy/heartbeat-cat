@@ -7,6 +7,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { chartTheme } from '../utils/chart-theme'
 import type { UsageSummary } from '../api/client'
 import { getAppColor, formatDuration } from '../utils/colors'
 
@@ -18,6 +19,7 @@ const option = computed(() => {
   return {
     backgroundColor: 'transparent',
     tooltip: {
+      backgroundColor: chartTheme().panel, borderColor: chartTheme().grid, textStyle: { color: chartTheme().text },
       trigger: 'axis',
       renderMode: 'richText',
       axisPointer: { type: 'shadow' },
@@ -30,15 +32,15 @@ const option = computed(() => {
     xAxis: {
       type: 'value',
       axisLabel: {
-        color: '#888',
+        color: chartTheme().axis,
         formatter: (v: number) => formatDuration(v),
       },
-      splitLine: { lineStyle: { color: '#2a2a2a' } },
+      splitLine: { lineStyle: { color: chartTheme().grid } },
     },
     yAxis: {
       type: 'category',
       data: sorted.map((r) => r.app_name),
-      axisLabel: { color: '#ccc', fontSize: 12, width: 100, overflow: 'truncate' },
+      axisLabel: { color: chartTheme().text, fontSize: 12, width: 100, overflow: 'truncate' },
     },
     series: [
       {
@@ -49,7 +51,7 @@ const option = computed(() => {
           label: {
             show: true,
             position: 'right',
-            color: '#aaa',
+            color: chartTheme().axis,
             fontSize: 11,
             formatter: () => formatDuration(r.total_duration),
           },
@@ -71,7 +73,7 @@ const option = computed(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #555;
+  color: var(--muted);
   font-size: 14px;
 }
 </style>

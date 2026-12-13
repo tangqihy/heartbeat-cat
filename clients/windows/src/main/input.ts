@@ -4,44 +4,74 @@
  * uiohook-napi is loaded lazily to speed up app startup.
  */
 
+import { getMacInput } from './mac-input'
+
 let enabled = false
+let showLocalFeedback = false
 let hookReady = false
-let keyboardCount = 0
-let mouseCount    = 0
-let onInputCb: ((type: 'keyboard' | 'mouse') => void) | null = null
+let onInputCb: ((type: 'keyboard' | 'mouse', counted: boolean) => void) | null = null
+let macHook: ReturnType<typeof getMacInput> | undefined
 let hookModule: typeof import('uiohook-napi') | null = null
 
 const pressedKeys = new Set<number>()
-const interactionMinutes = new Set<number>()
+const inputBySecond = new Map<number, { keyboard: number; mouse: number; active: boolean }>()
 const RECENT_MINUTES = 5
 
-function markInteraction(): void {
+function markInteraction(kind?: 'keyboard' | 'mouse'): void {
   if (!enabled) return
-  const minute = Math.floor(Date.now() / 60_000) * 60
-  if (interactionMinutes.has(minute)) return
-  interactionMinutes.add(minute)
-  for (const entry of interactionMinutes) {
-    if (entry < minute - RECENT_MINUTES * 60) interactionMinutes.delete(entry)
-  }
+  const second = Math.floor(Date.now() / 1000)
+  const entry = inputBySecond.get(second) ?? { keyboard: 0, mouse: 0, active: true }
+  entry.active = true
+  if (kind) entry[kind]++
+  inputBySecond.set(second, entry)
 }
 
 export function getInteractionMinutes(timestamp: number): number[] | undefined {
-  if (!hookReady) return undefined
+  if (!isInputHookReady()) return undefined
   const minute = Math.floor(timestamp / 60) * 60
-  return [...interactionMinutes].filter(entry => entry <= minute && entry >= minute - RECENT_MINUTES * 60)
+  const minutes = new Set<number>()
+  for (const [second, entry] of inputBySecond) {
+    const bucket = Math.floor(second / 60) * 60
+    if (entry.active && bucket <= minute && bucket >= minute - RECENT_MINUTES * 60) minutes.add(bucket)
+  }
+  return [...minutes]
 }
 
 export function clearInteractionMinutes(): void {
-  interactionMinutes.clear()
+  for (const [second, entry] of inputBySecond) {
+    entry.active = false
+    if (!entry.keyboard && !entry.mouse) inputBySecond.delete(second)
+  }
+}
+
+export function takeInputBefore(start: number, end: number) {
+  const counts = { keyboard: 0, mouse: 0 }
+  const minutes = new Set<number>()
+  for (const [second, entry] of inputBySecond) {
+    if (second >= end) continue
+    inputBySecond.delete(second)
+    if (second < start) continue
+    counts.keyboard += entry.keyboard
+    counts.mouse += entry.mouse
+    if (entry.active) minutes.add(Math.floor(second / 60) * 60)
+  }
+  return { counts, minutes: [...minutes] }
+}
+
+function registerKeypress(): void {
+  if (!enabled && !showLocalFeedback) return
+  markInteraction('keyboard')
+  onInputCb?.('keyboard', enabled)
 }
 
 function onKeydown(e: { keycode: number }): void {
-  if (!enabled) return
-  markInteraction()
-  if (pressedKeys.has(e.keycode)) return
+  if (!enabled && !showLocalFeedback) return
+  if (pressedKeys.has(e.keycode)) {
+    markInteraction()
+    return
+  }
   pressedKeys.add(e.keycode)
-  keyboardCount++
-  onInputCb?.('keyboard')
+  registerKeypress()
 }
 
 function onKeyup(e: { keycode: number }): void {
@@ -49,35 +79,47 @@ function onKeyup(e: { keycode: number }): void {
 }
 
 function onMousedown(): void {
-  if (!enabled) return
-  mouseCount++
-  markInteraction()
-  onInputCb?.('mouse')
+  if (!enabled && !showLocalFeedback) return
+  markInteraction('mouse')
+  onInputCb?.('mouse', enabled)
 }
 
-export function setInputCallback(cb: (type: 'keyboard' | 'mouse') => void): void {
+export function setInputCallback(cb: (type: 'keyboard' | 'mouse', counted: boolean) => void): void {
   onInputCb = cb
 }
 
 export async function startInputHook(): Promise<void> {
-  hookModule = await import('uiohook-napi')
-  const { uIOhook } = hookModule
+  if (process.platform === 'darwin') {
+    macHook ??= getMacInput()
+    macHook.stop()
+    hookReady = macHook.start(kind => {
+      if (kind === 1) registerKeypress()
+      else if (kind === 2) onMousedown()
+      else markInteraction()
+    })
+    return
+  }
+
+  const module = await import('uiohook-napi')
+  const { uIOhook } = module
+  uIOhook.start()
+  hookModule = module
   uIOhook.on('keydown', onKeydown as any)
   uIOhook.on('keyup', onKeyup as any)
   uIOhook.on('mousedown', onMousedown)
-  uIOhook.on('mousemove', markInteraction)
-  uIOhook.on('wheel', markInteraction)
-  uIOhook.start()
+  uIOhook.on('mousemove', onPointerActivity)
+  uIOhook.on('wheel', onPointerActivity)
   hookReady = true
 }
 
 export function isInputHookReady(): boolean {
-  return hookReady
+  return hookReady && (macHook?.active() ?? true)
 }
 
-export function setInputEnabled(next: boolean): void {
-  if (enabled === next) return
+export function setInputEnabled(next: boolean, localFeedback = false): void {
+  if (enabled === next && showLocalFeedback === localFeedback) return
   enabled = next
+  showLocalFeedback = localFeedback
   if (!enabled) {
     resetInputCounts()
     clearInteractionMinutes()
@@ -86,24 +128,36 @@ export function setInputEnabled(next: boolean): void {
 }
 
 export function getInputCounts(): { keyboard: number; mouse: number } {
-  return { keyboard: keyboardCount, mouse: mouseCount }
+  const counts = { keyboard: 0, mouse: 0 }
+  for (const entry of inputBySecond.values()) {
+    counts.keyboard += entry.keyboard
+    counts.mouse += entry.mouse
+  }
+  return counts
 }
 
 export function resetInputCounts(): void {
-  keyboardCount = 0
-  mouseCount    = 0
+  for (const [second, entry] of inputBySecond) {
+    entry.keyboard = 0
+    entry.mouse = 0
+    if (!entry.active) inputBySecond.delete(second)
+  }
 }
 
+function onPointerActivity(): void { markInteraction() }
+
 export function stopInputHook(): void {
+  macHook?.stop()
+  clearInteractionMinutes()
+  pressedKeys.clear()
+  hookReady = false
   if (!hookModule) return
   const { uIOhook } = hookModule
   uIOhook.off('keydown', onKeydown as any)
   uIOhook.off('keyup', onKeyup as any)
   uIOhook.off('mousedown', onMousedown)
-  uIOhook.off('mousemove', markInteraction)
-  uIOhook.off('wheel', markInteraction)
-  clearInteractionMinutes()
-  pressedKeys.clear()
+  uIOhook.off('mousemove', onPointerActivity)
+  uIOhook.off('wheel', onPointerActivity)
   uIOhook.stop()
-  hookReady = false
+  hookModule = null
 }

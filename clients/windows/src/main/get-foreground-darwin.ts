@@ -1,13 +1,15 @@
 /**
- * macOS foreground app detection using AppleScript (osascript).
- * Returns the name and window title of the frontmost application.
+ * NSWorkspace supplies the active app. Window titles are read only when enabled.
  */
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { isLockScreenApp } from './activity-snapshot'
+import { getMacInput } from './mac-input'
 
 export interface ForegroundApp {
   appName: string
   title: string
+  observedAt: number
 }
 
 const APPLESCRIPT = `
@@ -23,8 +25,33 @@ end tell
 `
 
 const run = promisify(execFile)
+let titleLookup: Promise<void> | undefined
+let cachedTitle: { appName: string; title: string; at: number } | undefined
+let titlesEnabled = false
+let titleGeneration = 0
 
-export async function getForegroundAppDarwin(): Promise<ForegroundApp | null> {
+export function clearMacForegroundTitle(): void {
+  titleGeneration++
+  cachedTitle = undefined
+}
+
+export function getForegroundAppDarwin(includeWindowTitle: boolean): ForegroundApp | null {
+  if (!includeWindowTitle && titlesEnabled) clearMacForegroundTitle()
+  titlesEnabled = includeWindowTitle
+  const appName = getMacInput().foregroundName()
+  const observedAt = Date.now()
+  if (!appName) return null
+  if (!includeWindowTitle || isLockScreenApp(appName)) return { appName, title: '', observedAt }
+
+  const title = cachedTitle?.appName === appName && observedAt - cachedTitle.at < 30_000 ? cachedTitle.title : ''
+  if (!titleLookup) {
+    const generation = titleGeneration
+    titleLookup = lookupTitle(appName, generation).finally(() => { titleLookup = undefined })
+  }
+  return { appName, title, observedAt }
+}
+
+async function lookupTitle(appName: string, generation: number): Promise<void> {
   try {
     const { stdout } = await run('osascript', ['-e', APPLESCRIPT], {
       timeout: 5000,
@@ -32,12 +59,10 @@ export async function getForegroundAppDarwin(): Promise<ForegroundApp | null> {
     })
 
     const parts = stdout.trim().split('|||')
-    const appName = (parts[0] || '').trim()
-    const title = (parts[1] || '').trim()
-
-    if (!appName) return null
-    return { appName, title }
+    if (generation === titleGeneration && parts[0]?.trim() === appName) {
+      cachedTitle = { appName, title: parts.slice(1).join('|||').trim(), at: Date.now() }
+    }
   } catch {
-    return null
+    if (generation === titleGeneration) cachedTitle = undefined
   }
 }
