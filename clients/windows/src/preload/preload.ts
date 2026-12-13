@@ -41,6 +41,10 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
   copyDiagnostics: () => ipcRenderer.invoke('setup-copy-diagnostics'),
   openSetupDashboard: () => ipcRenderer.invoke('setup-open-dashboard'),
   developerMode: (enabled?: boolean) => ipcRenderer.invoke('developer-mode', enabled),
+  openPetStudio: () => ipcRenderer.invoke('studio:open'),
+  onStudioPreview: (callback: (json: string | null) => void) => {
+    ipcRenderer.on('studio:preview', (_event, json) => callback(json))
+  },
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
   onDeveloperMode: (callback: (enabled: boolean) => void) => {
     ipcRenderer.on('developer-mode-updated', (_event, enabled) => callback(enabled))

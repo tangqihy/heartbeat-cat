@@ -210,6 +210,7 @@ html { scroll-padding-bottom: 80px; }
     <h2 id="developerHeading">高级设置</h2>
     <div class="setup-actions">
       <label><input type="checkbox" id="developerMode" disabled> 开发者模式</label>
+      <button class="check developer-only" id="openStudio" type="button">Pet Studio</button>
       <button class="check developer-only" id="openDevTools" type="button">打开开发者工具</button>
     </div>
     <p id="developerStatus" class="diagnostic-note" role="status" hidden></p>
@@ -222,6 +223,7 @@ html { scroll-padding-bottom: 80px; }
 const $ = (id) => document.getElementById(id)
 const api = window.heartbeatAPI
 
+$('openStudio').onclick = () => api.openPetStudio()
 function applyDeveloperMode(enabled) {
   $('developerMode').checked = enabled
   document.body.classList.toggle('developer-mode', enabled)

@@ -244,6 +244,52 @@ else app.whenReady().then(async () => {
   initializeCapture(refreshWidgetControls)
   app.on('second-instance', showConfigWindow)
 
+  // Isolated authoring surface. Trials never write appearance, inventory or capture settings.
+  let studio: BrowserWindow | null = null
+  let trial: string | null = null
+  let temporaryCat: BrowserWindow | null = null
+  function preview(json: string | null) {
+    trial = json
+    if (trial && !bongoCatWindow) {
+      showBongoCat()
+      temporaryCat = bongoCatWindow
+    }
+    if (!trial && temporaryCat) {
+      if (temporaryCat === bongoCatWindow) hideBongoCat()
+      temporaryCat = null
+      return
+    }
+    const win = bongoCatWindow
+    if (!win) return
+    const send = () => {
+      if (!win.isDestroyed()) win.webContents.send('studio:preview', trial)
+    }
+    if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', send)
+    else send()
+  }
+  ipcMain.handle('studio:open', event => {
+    if (!isSettingsSender(event) || !getConfig().developerMode) return false
+    if (studio) { studio.show(); return true }
+    const win = new BrowserWindow({
+      width: 1140, height: 830, minWidth: 740, minHeight: 600, autoHideMenuBar: true,
+      backgroundColor: '#f1ede3',
+      webPreferences: { preload: path.join(__dirname, '../preload/studio.js'), sandbox: true, contextIsolation: true, nodeIntegration: false },
+    })
+    studio = win
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    win.webContents.on('will-navigate', e => e.preventDefault())
+    win.webContents.ipc.on('studio:trial', (e, json) => {
+      if (e.senderFrame !== win.webContents.mainFrame || !getConfig().developerMode) return
+      if (json === null || (typeof json === 'string' && json.length <= 8192)) preview(json)
+    })
+    const stop = () => { if (trial) preview(null) }
+    win.webContents.on('did-start-loading', stop)
+    win.webContents.on('render-process-gone', stop)
+    win.once('closed', () => { studio = null; stop() })
+    void win.loadFile(rendererPath('pet-studio/index.html'))
+    return true
+  })
+
   // IPC: config
   ipcMain.handle('get-config', () => getConfig())
   ipcMain.handle('developer-mode', (event, enabled: unknown) => {
@@ -251,6 +297,7 @@ else app.whenReady().then(async () => {
     if (!isSettingsSender(event) || typeof enabled !== 'boolean') return
     const mode = saveConfig({ developerMode: enabled }).developerMode
     updateDeveloperMenu(Menu.getApplicationMenu()?.items ?? [], mode)
+    if (!mode) studio?.close()
     if (!mode) for (const win of BrowserWindow.getAllWindows()) win.webContents.closeDevTools()
     bongoCatWindow?.webContents.send('developer-mode-updated', mode)
     return mode

@@ -32,3 +32,5 @@
 .pet-hud .level-row:hover { background: #40354a; }
 .pet-hud .level-row:disabled { cursor: default; }
 .pet-hud .level-row:disabled::after { visibility: hidden; }
+#catWrapper[data-trial=true] > :not(canvas) { display: none !important; }
+#catWrapper[data-trial=true] > canvas { display: block; width: 192px; height: 192px; image-rendering: pixelated; }

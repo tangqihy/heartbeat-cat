@@ -1,0 +1,60 @@
+*{box-sizing:border-box}
+:root{--ink:#352e34;--muted:#746961;--edge:#dfd6c9;--paper:#fffdf7;--accent:#a54227;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:#f1ede3}
+body{margin:0}
+header,nav,.brand,.tools,.group,.profiles,.palette,.foot,footer,.palette label,.right,#rates{display:flex;align-items:center}
+header{padding:15px 4%;border-bottom:1px solid var(--edge);background:var(--paper);gap:16px}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.7px;gap:9px}
+.sub,footer,.foot{font-size:12px;color:var(--muted)}
+header .sub{border-left:1px solid var(--edge);padding-left:16px}
+nav,.right{gap:7px;margin-left:auto}
+button,select{font:inherit;font-size:13px;font-weight:500;cursor:pointer;border-radius:7px;padding:8px 12px;border:1px solid var(--edge);color:inherit;background:var(--paper)}
+button:hover,select:hover{border-color:#bca491;background:#f7f1e8}
+button:active{transform:translateY(1px)}
+button:focus-visible,canvas:focus-visible,select:focus-visible{outline:2px solid #d96b45;outline-offset:2px}
+button.primary,#live[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+main,footer{width:min(1140px,94%);margin:24px auto 0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+.panel{padding:18px;background:var(--paper);border:1px solid var(--edge);border-radius:15px;box-shadow:0 3px 0 #50362609}
+.player{display:flex;flex-direction:column;gap:14px}
+.tools{gap:12px;min-height:32px}
+.tools strong,h2{font-weight:650;font-size:15px}
+.tools button,select{padding:6px 10px}
+.stage{position:relative;display:grid;place-items:center;flex:1;min-height:345px;overflow:auto;background-color:#e5edde;background-image:radial-gradient(#b9c9b9 1px,transparent 1px);background-size:16px 16px;border:1px solid #cfdbca;border-radius:9px}
+.art{position:relative;line-height:0}
+canvas,img{image-rendering:pixelated}
+#cat{width:320px;cursor:pointer}
+#overlay{position:absolute;inset:0;pointer-events:none}
+.group{gap:3px;padding:3px;border-radius:8px;background:#f1ede5}
+.group button{background:transparent;border-color:transparent;color:var(--muted)}
+.group button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #46393024;color:var(--ink)}
+button[aria-pressed=true]{background:#fff0dd;border-color:#c56943;color:#8f3a21}
+#frames{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+#frames button{padding:2px;line-height:0;background:#f5f2e9}
+#frames canvas{width:100%}
+#frames .current{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#ffeadb}
+footer,.foot{display:flex;justify-content:space-between}
+footer{margin:14px auto 20px}
+.profiles{gap:8px;margin-top:16px}
+.profiles button{flex:1;display:flex;align-items:center;gap:7px;padding:5px 5px 8px}
+.profiles img{width:44px;height:44px}
+.palette{justify-content:space-between;margin:18px 0}
+.palette label{font-size:12px;gap:6px;cursor:pointer}
+input[type=color]{width:29px;height:28px;border:0;background:none;padding:0;cursor:pointer}
+input::-webkit-color-swatch{border-radius:5px;border:1px solid #382c3238}
+h2{margin:18px 0 12px;padding-top:16px;border-top:1px solid var(--edge)}
+.slider{display:grid;align-items:center;grid-template-columns:62px minmax(0,1fr) 57px;gap:8px;font-size:13px;margin:11px 0}
+input[type=range]{accent-color:#ae5130;cursor:pointer;width:100%;margin:0}
+output{text-align:right;font:12px ui-monospace,monospace;color:var(--muted)}
+#rates{font-size:12px;gap:1px;padding-left:8px;margin:16px 0 10px}
+#rates button{flex:1;padding:5px 4px}
+#try,#live{width:100%;padding:10px}
+#try{border:1px dashed #ad9986;background:#faf6ee}
+#try:focus{background:#e5edde;color:#305a42}
+#live{margin-top:9px}
+[hidden]{display:none!important}
+@media(min-width:720px) and (max-width:910px){
+ main{grid-template-columns:minmax(0,1fr) 285px;gap:12px}
+ .panel{padding:12px}.sub{display:none}.tools{gap:4px}.tools button{padding:6px}
+ #frames{grid-template-columns:repeat(6,minmax(0,1fr))}.player{min-width:0}
+ .stage{justify-items:safe center}
+}
+@media(max-width:719px){main{grid-template-columns:minmax(0,1fr)}header{flex-wrap:wrap}.sub{display:none}.panel{padding:12px}nav{flex-wrap:wrap}#frames{grid-template-columns:repeat(6,minmax(0,1fr))}.tools{gap:4px}.tools button{padding:6px}.player{min-width:0}.stage{justify-items:safe center}}

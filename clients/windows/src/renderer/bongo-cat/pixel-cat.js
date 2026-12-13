@@ -21,6 +21,7 @@ let strokes = 0
 let strokeEnd
 let nuzzle
 function strokeCat() {
+  if (petTrial.pet()) return
   const now = performance.now()
   if (now - lastStroke < 150) return
   strokes = now - lastStroke < 1500 ? Math.min(3, strokes + 1) : 1

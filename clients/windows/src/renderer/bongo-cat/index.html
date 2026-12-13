@@ -435,6 +435,8 @@ html.cat-only .zzz-bubble { display: none !important; }
 <script src="../branding/achievement-icon.js"></script>
 <script src="pixel-outfit.js"></script>
 <script src="pixel-stage.js"></script>
+<script src="../pet-studio/engine.js"></script>
+<script src="pet-trial.js"></script>
 <script src="pixel-cat.js"></script>
 <script>
 const api = window.heartbeatAPI
@@ -598,7 +600,7 @@ api.onEnergyUpdate((data) => {
 })
 
 function playTyping() {
-  tapPaw(nextPaw)
+  if (!petTrial.press()) tapPaw(nextPaw)
   nextPaw = nextPaw === 'left' ? 'right' : 'left'
   recordKeyInput()
 }
