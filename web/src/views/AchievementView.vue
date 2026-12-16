@@ -4,72 +4,57 @@
 
     <template v-else>
       <div class="loading" v-if="loading">加载中…</div>
-      <div class="error" v-else-if="error">{{ error }}</div>
+      <div class="error" v-else-if="error">{{ error }} <button class="secondary" @click="load">重试</button></div>
 
-      <div v-else class="achievement-grid">
-        <div
-          v-for="ach in achievementList"
-          :key="ach.id"
-          :class="['card', { unlocked: ach.unlocked, locked: !ach.unlocked }]"
-        >
-          <div class="icon">{{ ach.icon || '🏆' }}</div>
-          <h3 class="name">{{ ach.name }}</h3>
-          <p class="desc">{{ ach.description }}</p>
-          <span class="badge">{{ categoryLabel(ach.category) }}</span>
-          <p v-if="ach.unlocked && ach.unlocked_at" class="unlock-date">
-            解锁于 {{ formatDate(ach.unlocked_at) }}
-          </p>
-          <div v-else-if="ach.target != null && ach.target > 0" class="progress-wrap">
-            <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: progressPct(ach) + '%' }"></div>
-            </div>
-            <span class="progress-text">{{ ach.progress }} / {{ ach.target }}</span>
+      <template v-else>
+        <div class="collection panel">
+          <div>
+            <h2>已解锁 {{ unlockedCount }} / {{ achievementList.length }}</h2>
+            <progress aria-label="成就收集进度" :value="unlockedCount" :max="achievementList.length || 1"></progress>
+          </div>
+          <div role="group" aria-label="按解锁状态筛选">
+            <button v-for="item in filters" :key="item" class="secondary" :aria-pressed="filter === item" @click="filter = item">{{ item }}</button>
           </div>
         </div>
-      </div>
+        <p v-if="!visible.length" class="empty-msg" role="status">{{ !achievementList.length ? '暂无成就' : filter === '未解锁' ? '全部成就已解锁！' : '还没有解锁成就，去看看下一个目标吧。' }}</p>
+        <div v-else class="achievement-grid">
+          <div
+            v-for="ach in visible"
+            :key="ach.id"
+            :class="['card', { unlocked: ach.unlocked, locked: !ach.unlocked }]"
+          >
+            <div class="icon">
+              <img v-if="ach.pixelIcon" :src="ach.pixelIcon" width="48" height="48" alt="" />
+              <span v-else class="icon-fallback" aria-hidden="true"></span>
+            </div>
+            <h3 class="name">{{ ach.name }}</h3>
+            <p class="desc">{{ ach.description }}</p>
+            <span class="badge">{{ categoryLabel(ach.category) }}</span>
+            <p v-if="ach.unlocked && ach.unlocked_at" class="unlock-date">
+              解锁于 {{ formatDate(ach.unlocked_at) }}
+            </p>
+            <div v-else-if="ach.target != null && ach.target > 0" class="progress-wrap">
+              <div class="progress-bar">
+                <div class="progress-fill" :style="{ width: progressPct(ach) + '%' }"></div>
+              </div>
+              <span class="progress-text">{{ ach.progress }} / {{ ach.target }}</span>
+            </div>
+          </div>
+        </div>
+      </template>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { getAchievementCatalog, getUserAchievements, getAchievementProgress } from '../api/client'
-
-interface CatalogAchievement {
-  id: string
-  name: string
-  description: string
-  icon: string
-  category: string
-  condition: string
-  reward_energy?: number
-}
-
-interface UserAchievement {
-  achievement_id: string
-  unlocked_at: number
-  name: string
-  description: string
-  icon: string
-  category: string
-  reward_energy?: number
-}
-
-interface ProgressMap {
-  total_keyboard?: number
-  total_mouse?: number
-  boxes_opened?: number
-  distinct_items?: number
-  friend_count?: number
-  gifts_sent?: number
-  active_days?: number
-}
+import { getAchievementCatalog, getUserAchievements, getAchievementProgress, type CatalogAchievement, type UserAchievement } from '../api/client'
 
 interface AchievementWithMeta {
   id: string
   name: string
   description: string
-  icon: string
+  pixelIcon?: string
   category: string
   unlocked: boolean
   unlocked_at?: number
@@ -83,7 +68,7 @@ const loading = ref(false)
 const error = ref('')
 const catalog = ref<CatalogAchievement[]>([])
 const userAch = ref<UserAchievement[]>([])
-const progress = ref<ProgressMap>({})
+const progress = ref<Record<string, number>>({})
 
 const CATEGORY_LABELS: Record<string, string> = {
   milestone: '里程碑',
@@ -115,27 +100,12 @@ function parseCondition(condStr: string): { type: string; target?: number; categ
 function getProgressForCondition(
   cond: { type: string; target?: number; category?: string }
 ): { progress: number; target?: number } {
-  const p = progress.value
-  switch (cond.type) {
-    case 'total_keyboard':
-      return { progress: p.total_keyboard ?? 0, target: cond.target }
-    case 'total_mouse':
-      return { progress: p.total_mouse ?? 0, target: cond.target }
-    case 'boxes_opened':
-      return { progress: p.boxes_opened ?? 0, target: cond.target }
-    case 'distinct_items':
-      return { progress: p.distinct_items ?? 0, target: cond.target }
-    case 'consecutive_days':
-      return { progress: p.active_days ?? 0, target: cond.target }
-    case 'friend_count':
-      return { progress: p.friend_count ?? 0, target: cond.target }
-    case 'gifts_sent':
-      return { progress: p.gifts_sent ?? 0, target: cond.target }
-    case 'complete_category':
-      return { progress: 0, target: 1 }
-    default:
-      return { progress: 0 }
-  }
+  const values = progress.value
+  const collection = cond.type === 'complete_category'
+  const count = values[collection ? `owned_${cond.category}` : cond.type]
+  const target = collection ? values[`total_items_${cond.category}`] : cond.target
+  // Older servers omit some progress counters. Avoid displaying a false zero.
+  return typeof count === 'number' ? { progress: count, target } : { progress: 0 }
 }
 
 function progressPct(ach: AchievementWithMeta): number {
@@ -159,7 +129,7 @@ const achievementList = computed(() => {
       id: c.id,
       name: c.name,
       description: c.description,
-      icon: c.icon,
+      pixelIcon: /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(c.pixel_icon ?? '') ? c.pixel_icon : undefined,
       category: c.category,
       unlocked: !!unlockedAt,
       unlocked_at: unlockedAt,
@@ -167,6 +137,16 @@ const achievementList = computed(() => {
       target,
     } as AchievementWithMeta
   })
+})
+
+const filters = ['全部', '已解锁', '未解锁'] as const
+const filter = ref<typeof filters[number]>('全部')
+const unlockedCount = computed(() => achievementList.value.filter(item => item.unlocked).length)
+const visible = computed(() => {
+  if (filter.value === '全部') return achievementList.value
+  const unlocked = filter.value === '已解锁'
+  return achievementList.value.filter(item => item.unlocked === unlocked)
+    .sort((a, b) => unlocked ? (b.unlocked_at ?? 0) - (a.unlocked_at ?? 0) : progressPct(b) - progressPct(a))
 })
 
 async function load(): Promise<void> {
@@ -212,10 +192,15 @@ watch(
   min-height: 200px;
 }
 
-.empty-msg { color: #888; font-size: 14px; padding: 24px 0; }
-.loading { color: #666; text-align: center; padding: 40px; }
-.error { color: #ef5350; text-align: center; padding: 40px; }
+.empty-msg { color: var(--muted); font-size: 14px; padding: 24px 0; }
+.loading { color: var(--muted); text-align: center; padding: 40px; }
+.error { color: var(--danger); text-align: center; padding: 40px; }
 
+.collection { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 18px; margin-bottom: 16px; }
+.collection progress { width: min(240px, 60vw); margin-top: 8px; accent-color: var(--sage); }
+.collection [role=group] { display: flex; gap: 4px; }
+.collection button { padding-inline: 10px; }
+.collection button[aria-pressed=true] { color: var(--action-ink); background: var(--action); border-color: var(--action); }
 .achievement-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -223,43 +208,52 @@ watch(
 }
 
 .card {
-  background: #1e1e1e;
-  border: 1px solid #333;
-  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
   padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  color: #e0e0e0;
+  color: var(--text);
 }
 
 .card.unlocked {
-  border-color: #b8860b;
-  box-shadow: 0 0 0 1px rgba(184, 134, 11, 0.3);
+  border-color: var(--gold);
+  box-shadow: inset 0 2px var(--gold);
 }
 
+.card.locked .icon { filter: saturate(.6); }
 .card.locked {
-  opacity: 0.85;
-  border-color: #333;
+  border-color: var(--border);
 }
 
 .icon {
-  font-size: 40px;
-  margin-bottom: 8px;
-  line-height: 1;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+}
+.icon img { display: block; image-rendering: pixelated; }
+.icon-fallback {
+  width: 30px;
+  height: 30px;
+  background: var(--gold);
+  clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
 }
 
 .name {
   font-size: 14px;
   font-weight: 600;
-  color: #e0e0e0;
+  color: var(--text);
   margin: 0 0 4px 0;
 }
 
 .desc {
   font-size: 12px;
-  color: #999;
+  color: var(--muted);
   margin: 0 0 8px 0;
   line-height: 1.4;
 }
@@ -268,14 +262,14 @@ watch(
   font-size: 10px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #333;
-  color: #888;
+  background: var(--raised);
+  color: var(--text);
   margin-bottom: 6px;
 }
 
 .unlock-date {
   font-size: 11px;
-  color: #b8860b;
+  color: var(--gold);
   margin: 0;
 }
 
@@ -286,7 +280,7 @@ watch(
 
 .progress-bar {
   height: 6px;
-  background: #333;
+  background: var(--border);
   border-radius: 3px;
   overflow: hidden;
   margin-bottom: 4px;
@@ -294,13 +288,13 @@ watch(
 
 .progress-fill {
   height: 100%;
-  background: #4fc3f7;
+  background: var(--accent);
   border-radius: 3px;
   transition: width 0.3s ease;
 }
 
 .progress-text {
   font-size: 11px;
-  color: #888;
+  color: var(--muted);
 }
 </style>

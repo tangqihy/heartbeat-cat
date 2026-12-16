@@ -2,13 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
 <title>背包 / 衣柜</title>
+<link rel="stylesheet" href="../branding/achievement-icon.css">
+<link rel="stylesheet" href="../branding/game-icons.css">
+<link rel="stylesheet" href="../branding/theme.css">
+<link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
 <style>
 :root {
-  --bg: #141414; --card: #1e1e1e; --border: #333;
+  --card: var(--surface); --border: var(--line);
   --common: #9e9e9e; --uncommon: #4caf50; --rare: #2196f3; --epic: #9c27b0; --legendary: #ff9800; --mythic: #e91e63;
-  --text: #e0e0e0; --text2: #888;
+  --text: var(--ink); --text2: var(--muted);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -104,25 +108,6 @@ body {
 .result-rarity { font-size: 13px; margin-top: 4px; text-transform: uppercase; }
 .result-upgraded { font-size: 14px; color: var(--legendary); margin-top: 6px; }
 
-/* Equipped item quick actions */
-.equip-pop {
-  position: fixed;
-  z-index: 1200;
-  min-width: 180px;
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid #444;
-  background: rgba(20, 20, 20, 0.98);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.45);
-}
-.equip-pop-title { font-size: 12px; color: #ddd; margin-bottom: 8px; }
-.equip-pop-actions { display: flex; gap: 8px; }
-.equip-pop-btn {
-  border: 1px solid #555; background: #2a2a2a; color: #ddd;
-  border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
-}
-.equip-pop-btn.danger { border-color: #ef5350; color: #ef5350; }
-
 /* Empty state */
 .empty { text-align: center; color: var(--text2); padding: 40px; font-size: 14px; }
 
@@ -137,7 +122,7 @@ body {
   border-color: var(--legendary);
   box-shadow: 0 0 12px rgba(255, 213, 79, 0.4);
 }
-.achievement-card .ach-icon { font-size: 28px; margin: 4px 0; }
+.achievement-card .ach-icon { min-height: 40px; display: grid; place-items: center; margin: 4px 0; }
 .achievement-card .ach-name { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .achievement-card .ach-desc { font-size: 10px; color: var(--text2); margin-top: 2px; line-height: 1.2; }
 .achievement-card .ach-progress { font-size: 10px; color: var(--legendary); margin-top: 4px; }
@@ -290,6 +275,7 @@ body {
 .intensity-card .int-metric { font-size: 11px; color: var(--text2); margin-bottom: 2px; }
 .intensity-card .int-bonus { font-size: 12px; color: var(--uncommon); font-weight: 600; }
 </style>
+<link rel="stylesheet" href="fitting.css">
 </head>
 <body>
 
@@ -303,7 +289,38 @@ body {
 
 <div class="tabs" id="tabsContainer"></div>
 
-<div id="content"></div>
+<main id="closet">
+  <aside id="dressing" hidden aria-label="试衣间">
+    <header><strong id="lookLabel">当前搭配</strong>
+      <select id="model" aria-label="切换桌宠" disabled>
+        <option value="golden">金渐层</option><option value="bobtail">短尾狸花</option>
+        <option value="custom" hidden>我的猫</option><option value="create">制作我的猫…</option>
+        <option value="classic">经典猫咪</option>
+      </select>
+    </header>
+    <div id="catWrapper" class="cat-wrapper" data-appearance="golden"><template id="pixelStageMount"></template></div>
+    <div id="poses" role="group" aria-label="预览姿势">
+      <button data-pose="idle" aria-pressed="true">待机</button>
+      <button data-pose="type" aria-pressed="false">敲键</button>
+      <button data-pose="rest" aria-pressed="false">趴睡</button>
+    </div>
+    <button id="localScarf" aria-pressed="false" disabled>戴上短围巾</button>
+    <p id="modelStatus" role="status"></p>
+    <p>换猫和短围巾立即生效。背包物品试穿后，点保存搭配。</p>
+    <div class="fit-actions"><button id="compare" aria-pressed="false" disabled>看原装</button><button id="resetLook" disabled>撤销全部</button></div>
+    <button id="saveLook" disabled>保存搭配</button>
+    <p id="lookStatus" role="status"></p>
+  </aside>
+  <div>
+    <div id="findItems" hidden>
+      <input id="itemSearch" type="search" placeholder="搜索已有物品" aria-label="搜索已有物品">
+      <div id="filters" role="group" aria-label="物品类别"></div>
+      <p id="noMatches" hidden>没有匹配的物品</p>
+    </div>
+    <p id="craftMode" hidden>正在为合成工坊选材料 <button id="stopCraft">返回试穿</button></p>
+    <div id="content" aria-live="polite">正在打开衣柜…</div>
+  </div>
+</main>
 
 <div class="craft-section" id="craftSection">
   <h3>合成工坊</h3>
@@ -316,6 +333,10 @@ body {
   </div>
 </div>
 
+<script src="../bongo-cat/pixel-outfit.js"></script>
+<script src="../bongo-cat/pixel-stage.js"></script>
+<script src="../branding/game-icons.js"></script>
+<script src="../branding/achievement-icon.js"></script>
 <script>
 const api = window.heartbeatAPI
 
@@ -327,14 +348,11 @@ const rarityNames = {
   common: '普通', uncommon: '优秀', rare: '稀有',
   epic: '史诗', legendary: '传说', mythic: '神话',
 }
-const categoryIcons = {
-  hat: '🎩', glasses: '👓', scarf: '🧣', accessory: '✨', color: '🎨', keyboard: '⌨️'
-}
 
 function esc(s) {
   const d = document.createElement('span')
   d.textContent = s
-  return d.innerHTML
+  return d.innerHTML.replaceAll('"', '&quot;')
 }
 
 let inventory = []
@@ -349,7 +367,7 @@ let unlockConfig = null
 
 const TAB_DEFS = [
   { id: 'inventory',    label: '物品' },
-  { id: 'equipped',     label: '穿戴' },
+  { id: 'equipped',     label: '搭配' },
   { id: 'catalog',      label: '图鉴' },
   { id: 'achievements', label: '成就' },
   { id: 'resources',    label: '资源' },
@@ -378,34 +396,27 @@ const CRAFT_SLOT_COUNT = 10
 // Craft state: fixed slots, each slot stores item_id or null
 let craftSlots = Array(CRAFT_SLOT_COUNT).fill(null)
 let manualTargetSlot = null
-let equipPopupEl = null
-
-function closeEquipPopup() {
-  if (equipPopupEl) {
-    equipPopupEl.remove()
-    equipPopupEl = null
-  }
-}
-
 async function loadData() {
   try {
+    const previousLook = equipped
     const [inv, cat, prof, achCatalog, achUser, achProgress, lvl, tree, skills, quests, shop, res, intensity, catConf, uCfg] = await Promise.all([
       api.bongoGetInventory(),
-      api.bongoGetCatalog(),
+      api.bongoGetCatalog().catch(() => null),
       api.bongoGetProfile(),
-      api.bongoGetAchievementCatalog(),
-      api.bongoGetAchievements(),
-      api.bongoGetAchievementProgress(),
-      api.bongoGetLevel(),
-      api.bongoGetSkillTree(),
-      api.bongoGetSkills(),
-      api.bongoGetActiveQuests(),
-      api.bongoGetQuestShop(),
+      api.bongoGetAchievementCatalog().catch(() => null),
+      api.bongoGetAchievements().catch(() => null),
+      api.bongoGetAchievementProgress().catch(() => null),
+      api.bongoGetLevel().catch(() => null),
+      api.bongoGetSkillTree().catch(() => null),
+      api.bongoGetSkills().catch(() => null),
+      api.bongoGetActiveQuests().catch(() => null),
+      api.bongoGetQuestShop().catch(() => null),
       api.bongoGetResources().catch(() => null),
       api.bongoGetIntensity().catch(() => null),
       api.bongoGetCatalystConfig().catch(() => null),
       api.bongoGetUnlockConfig().catch(() => null),
     ])
+    loadFailed = !prof?.user?.id
     inventory = inv || []
     catalog = cat || []
     achievementCatalog = achCatalog || []
@@ -428,7 +439,7 @@ async function loadData() {
     if (uCfg) unlockConfig = uCfg
     if (prof) {
       profile = prof
-      equipped = prof.equipped || []
+      if (previousLook === equipped) equipped = prof.equipped || []
       document.getElementById('friendCode').textContent = '好友码: ' + (prof.user?.friend_code || '')
       const e = prof.energy || {}
       const lvlStr = levelInfo ? `Lv.${levelInfo.level}` : ''
@@ -436,6 +447,7 @@ async function loadData() {
         `${lvlStr} | 能量: ${e.energy || 0} | 已开: ${e.boxes_opened || 0} 箱`
     }
   } catch (err) {
+    loadFailed = true
     console.warn('load data failed:', err)
   }
   renderTabs()
@@ -448,9 +460,12 @@ function render() {
   // Hide craft section on non-inventory tabs
   craftSection.style.display = currentTab === 'inventory' ? '' : 'none'
 
-  if (currentTab === 'inventory') renderInventory(content)
+  if (loadFailed && ['inventory', 'equipped'].includes(currentTab)) {
+    content.innerHTML = '<p class="empty">暂时无法同步衣柜。<br><button id="retryItems">重新连接</button></p>'
+    fitting('retryItems').onclick = loadData
+  } else if (currentTab === 'inventory') renderInventory(content)
   else if (currentTab === 'catalog') renderCatalog(content)
-  else if (currentTab === 'equipped') renderEquipped(content)
+  else if (currentTab === 'equipped') content.replaceChildren()
   else if (currentTab === 'skills') renderSkillTree(content)
   else if (currentTab === 'quests') renderQuests(content)
   else if (currentTab === 'shop') renderShop(content)
@@ -458,37 +473,28 @@ function render() {
   else if (currentTab === 'achievements') renderAchievements(content)
   else renderInventory(content)
 
-  if (currentTab === 'inventory') renderCraftSlots()
+  renderFitting()
 }
 
 function renderInventory(el) {
   if (inventory.length === 0) {
-    el.innerHTML = '<div class="empty">还没有物品，去敲键盘积攒能量开宝箱吧！</div>'
+    el.innerHTML = '<div class="empty">有键鼠互动的分钟会累计，猫咪出游带回的物品会自动收在这里。</div>'
     return
   }
-  const equippedIds = new Set(equipped.map(e => e.item_id))
   el.innerHTML = '<div class="grid">' + inventory.map(item => {
-    const isEquipped = equippedIds.has(item.item_id)
-    const color = rarityColors[item.rarity] || '#aaa'
-    const icon = categoryIcons[item.category] || '❓'
     const inCraft = getSelectedCount(item.item_id)
-    const reserved = getReservedCount(item.item_id)
-    const availQty = isEquipped ? 0 : Math.max(0, item.quantity - reserved - inCraft)
     return `
-      <div class="item-card ${isEquipped ? 'equipped' : ''}"
-           data-item-id="${item.item_id}" data-category="${item.category}"
-           data-qty="${availQty}" data-rarity="${item.rarity}">
-        <div class="rarity-dot" style="background:${color}"></div>
-        <div class="item-icon">${icon}</div>
-        <div class="item-name" style="color:${color}">${esc(item.name)}</div>
-        <div class="item-qty">x${item.quantity}${inCraft > 0 ? ` (${inCraft}已选)` : ''}</div>
-        <div class="item-rarity" style="color:${color}">${item.rarity}</div>
-      </div>
+      <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}">
+        <div class="item-icon">${outfitIcon(item)}</div>
+        <div class="item-name">${esc(item.name)}</div>
+        <div class="item-qty">× ${item.quantity}${inCraft ? ' · 已选 ' + inCraft : ''}</div>
+        ${item.latest_outing ? '<span class="wear-state-gift">最近带回</span>' : ''}
+        <span class="wear-state"></span>
+      </button>
     `
   }).join('') + '</div>'
-
   el.querySelectorAll('.item-card').forEach(card => {
-    card.addEventListener('click', (e) => onItemClick(card, e))
+    card.addEventListener('click', () => onItemClick(card))
   })
 }
 
@@ -505,12 +511,12 @@ function renderCatalog(el) {
   el.innerHTML = '<div class="grid">' + visible.map(item => {
     const owned = ownedSet.has(item.id)
     const color = rarityColors[item.rarity] || '#aaa'
-    const icon = categoryIcons[item.category] || '❓'
+    const icon = outfitIcon(item)
     return `
       <div class="item-card" style="${owned ? '' : 'opacity:0.4'}">
         <div class="rarity-dot" style="background:${color}"></div>
         <div class="item-icon">${icon}</div>
-        <div class="item-name" style="color:${color}">${esc(item.name)}</div>
+        <div class="item-name">${esc(item.name)}</div>
         <div class="item-rarity" style="color:${color}">${item.rarity}</div>
         ${owned ? '<div class="item-qty" style="color:#4caf50">✓ 已拥有</div>' : '<div class="item-qty">未获得</div>'}
       </div>
@@ -529,67 +535,49 @@ function renderCatalog(el) {
 }
 
 function renderEquipped(el) {
-  const slots = ['hat', 'glasses', 'scarf', 'accessory', 'color', 'keyboard']
-  el.innerHTML = '<div class="grid">' + slots.map(slot => {
-    const item = equipped.find(e => e.slot === slot)
-    const icon = categoryIcons[slot] || '❓'
-    if (item) {
-      const color = rarityColors[item.rarity] || '#aaa'
-      return `
-        <div class="item-card equipped" data-slot="${slot}" data-unequip="true">
-          <div class="rarity-dot" style="background:${color}"></div>
-          <div class="item-icon">${icon}</div>
-          <div class="item-name" style="color:${color}">${esc(item.name)}</div>
-          <div class="item-rarity" style="color:${color}">${item.rarity}</div>
-          <div class="item-qty" style="color:#ef5350">点击卸下</div>
-        </div>
-      `
-    }
-    return `
-      <div class="item-card" style="opacity:0.4">
-        <div class="item-icon">${icon}</div>
-        <div class="item-name">${slot}</div>
-        <div class="item-qty">空</div>
-      </div>
-    `
+  const look = currentLook()
+  el.innerHTML = '<div class="grid">' + Object.entries(slotNames).map(([slot, name]) => {
+    const item = look.find(entry => entry.slot === slot)
+    return `<button class="item-card ${item ? 'equipped' : ''}" data-slot="${slot}">
+      <div class="item-icon">${item ? outfitIcon(item) : gameIcon(slot, 32)}</div>
+      <div class="item-name">${esc(item?.name || name)}</div>
+      <div class="item-qty">${item ? '试着卸下' : '挑选' + name}</div>
+    </button>`
   }).join('') + '</div>'
-
-  el.querySelectorAll('.item-card[data-unequip]').forEach(card => {
-    card.addEventListener('click', async () => {
+  el.querySelectorAll('[data-slot]').forEach(card => {
+    card.onclick = () => {
       const slot = card.dataset.slot
-      await api.bongoEquipItem(slot)
-      await loadData()
-    })
+      if (look.some(entry => entry.slot === slot)) {
+        stageItem(slot, null)
+        el.querySelector('[data-slot="' + slot + '"]')?.focus()
+      } else {
+        currentTab = 'inventory'
+        categoryFilter = slot
+        manualTargetSlot = null
+        fitting('itemSearch').value = ''
+        renderTabs()
+        render()
+      }
+    }
   })
-}
-
-const progressFieldMap = {
-  total_keyboard: 'total_keyboard',
-  total_mouse: 'total_mouse',
-  boxes_opened: 'boxes_opened',
-  distinct_items: 'distinct_items',
-  friend_count: 'friend_count',
-  gifts_sent: 'gifts_sent',
 }
 
 function getAchievementProgressText(ach) {
   let cond
   try { cond = JSON.parse(ach.condition || '{}') } catch { return '' }
-  const type = cond.type
-  if (progressFieldMap[type] !== undefined) {
-    const current = achievementProgress[progressFieldMap[type]] ?? 0
-    const target = cond.target ?? 0
-    return `${current} / ${target}`
-  }
-  return ''
+  if (!cond) return ''
+  const collection = cond.type === 'complete_category'
+  const current = achievementProgress[collection ? `owned_${cond.category}` : cond.type]
+  const target = collection ? achievementProgress[`total_items_${cond.category}`] : cond.target
+  return Number.isFinite(current) && Number.isFinite(target) && target > 0 ? `${current} / ${target}` : ''
 }
 
 const RESOURCE_DEFS = {
-  order_crystal: { name: '秩序晶体', icon: '💎', color: '#42a5f5', desc: '来自办公软件的专注' },
-  creation_shard: { name: '创造结晶', icon: '🔮', color: '#ab47bc', desc: '来自开发工具的创造' },
-  passion_spark: { name: '激情火花', icon: '🔥', color: '#ef5350', desc: '来自游戏的激情' },
-  info_fragment: { name: '信息碎片', icon: '🧩', color: '#66bb6a', desc: '来自浏览器的探索' },
-  social_spark: { name: '社交火花', icon: '⚡', color: '#ffa726', desc: '来自聊天工具的交流' },
+  order_crystal: { name: '秩序晶体', color: '#42a5f5', desc: '来自办公软件的专注' },
+  creation_shard: { name: '创造结晶', color: '#ab47bc', desc: '来自开发工具的创造' },
+  passion_spark: { name: '激情火花', color: '#ef5350', desc: '来自游戏的激情' },
+  info_fragment: { name: '信息碎片', color: '#66bb6a', desc: '来自浏览器的探索' },
+  social_spark: { name: '社交火花', color: '#ffa726', desc: '来自聊天工具的交流' },
 }
 
 function renderResourcePanel(el) {
@@ -600,7 +588,7 @@ function renderResourcePanel(el) {
     const amount = userResources[key] || 0
     html += `
       <div class="resource-card" style="border-color: ${def.color}30">
-        <div class="res-icon">${def.icon}</div>
+        <div class="res-icon">${gameIcon(key, 32)}</div>
         <div class="res-name" style="color:${def.color}">${def.name}</div>
         <div class="res-amount" style="color:${def.color}">${amount.toLocaleString()}</div>
         <div class="res-desc">${def.desc}</div>
@@ -636,17 +624,14 @@ function renderAchievements(el) {
   }
   el.innerHTML = '<div class="grid">' + achievementCatalog.map(ach => {
     const unlocked = unlockedMap.get(ach.id)
-    let cond = {}
-    try { cond = JSON.parse(ach.condition || '{}') } catch {}
-    const isMilestone = progressFieldMap[cond.type] !== undefined
-    const progressText = isMilestone ? getAchievementProgressText(ach) : ''
-    const statusText = !isMilestone && unlocked ? '已达成' : (!isMilestone && !unlocked ? '未达成' : '')
+    const progressText = unlocked ? '' : getAchievementProgressText(ach)
+    const statusText = unlocked ? '已达成' : progressText ? '' : '未达成'
     const dateStr = unlocked && unlocked.unlocked_at
       ? new Date(unlocked.unlocked_at * 1000).toLocaleDateString('zh-CN')
       : ''
     return `
       <div class="achievement-card ${unlocked ? 'unlocked' : 'locked'}">
-        <div class="ach-icon">${ach.icon || '🏆'}</div>
+        <div class="ach-icon">${achievementIconMarkup(ach.pixel_icon)}</div>
         <div class="ach-name">${esc(ach.name)}</div>
         <div class="ach-desc">${esc(ach.description)}</div>
         ${progressText ? `<div class="ach-progress">${progressText}</div>` : ''}
@@ -686,7 +671,7 @@ function renderSkillTree(el) {
 
   for (const branch of skillTree.branches) {
     html += `<div class="skill-branch">
-      <div class="skill-branch-title">${branch.icon} ${esc(branch.name)}</div>`
+      <div class="skill-branch-title">${gameIcon(({ efficiency: 'social_spark', luck: 'accessory', social: 'heart' })[branch.id])} ${esc(branch.name)}</div>`
     for (const skill of branch.skills) {
       const curLv = getSkillLevelFor(skill.id)
       const effect = curLv * skill.effect_per_level
@@ -738,7 +723,7 @@ function renderSkillTree(el) {
 // ── Quest rendering ──
 
 function renderQuests(el) {
-  let html = `<div class="quest-section-title">📋 每日任务 <span class="token-badge">🪙 ${userTokens}</span></div>`
+  let html = `<div class="quest-section-title">${gameIcon('task')} 每日任务 <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
   html += '<div class="quest-list">'
 
   const dailyQuests = activeQuests.filter(q => q.type === 'daily')
@@ -754,7 +739,7 @@ function renderQuests(el) {
   html += '</div>'
 
   if (weeklyQuests.length > 0) {
-    html += '<div class="quest-section-title">🏅 每周挑战</div><div class="quest-list">'
+    html += `<div class="quest-section-title">${gameIcon('trophy')} 每周挑战</div><div class="quest-list">`
     for (const q of weeklyQuests) {
       html += renderQuestCard(q)
     }
@@ -781,14 +766,21 @@ function renderQuests(el) {
   })
 }
 
+function questIcon(quest) {
+  const icons = { '⌨': 'keyboard', '🖱': 'mouse', '🔥': 'passion_spark', '⚡': 'social_spark', '📦': 'box-wooden',
+    '🤝': 'heart', '🔮': 'creation_shard', '🏅': 'trophy' }
+  const key = String(quest.icon ?? '').replaceAll('\uFE0F', '')
+  return icons[key] ?? 'task'
+}
+
 function renderQuestCard(q) {
   const pct = q.target > 0 ? Math.min(100, (q.progress / q.target) * 100) : 0
   const done = q.completed || q.progress >= q.target
   const claimed = !!q.reward_claimed
-  const rewardIcon = q.reward_type === 'token' ? '🪙' : '⚡'
+  const rewardIcon = gameIcon(q.reward_type === 'token' ? 'token' : 'social_spark')
   return `
     <div class="quest-card ${done ? 'completed' : ''} ${claimed ? 'claimed' : ''}">
-      <div class="quest-icon">${q.icon || '📋'}</div>
+      <div class="quest-icon">${gameIcon(questIcon(q), 24)}</div>
       <div class="quest-info">
         <div class="quest-name">${esc(q.name)} <span style="font-size:10px;color:var(--text2)">${q.type === 'weekly' ? '(周)' : ''}</span></div>
         <div class="quest-desc">${esc(q.description)}</div>
@@ -809,7 +801,7 @@ function renderQuestCard(q) {
 // ── Quest shop rendering ──
 
 function renderShop(el) {
-  let html = `<div class="quest-section-title">🏪 任务商店 <span class="token-badge">🪙 ${userTokens}</span></div>`
+  let html = `<div class="quest-section-title">${gameIcon('bag')} 任务商店 <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
   html += '<div style="font-size:12px;color:var(--text2);margin-bottom:12px">用任务代币兑换确定性物品</div>'
 
   if (shopItems.length === 0) {
@@ -818,15 +810,15 @@ function renderShop(el) {
     html += '<div class="shop-grid">'
     for (const item of shopItems) {
       const color = rarityColors[item.rarity] || '#aaa'
-      const icon = categoryIcons[item.category] || '❓'
+      const icon = outfitIcon(item)
       const canBuy = userTokens >= item.cost && item.stock !== 0
       html += `
         <div class="shop-card" data-shop-id="${item.id}" style="${canBuy ? '' : 'opacity:0.5'}">
           <div class="rarity-dot" style="background:${color}"></div>
           <div class="shop-icon">${icon}</div>
-          <div class="shop-name" style="color:${color}">${esc(item.name)}</div>
+          <div class="shop-name">${esc(item.name)}</div>
           <div class="shop-rarity" style="color:${color}">${item.rarity}</div>
-          <div class="shop-cost">🪙 ${item.cost}</div>
+          <div class="shop-cost">${gameIcon('token')} ${item.cost}</div>
           ${item.stock >= 0 ? `<div style="font-size:9px;color:var(--text2)">库存: ${item.stock}</div>` : ''}
         </div>
       `
@@ -841,7 +833,7 @@ function renderShop(el) {
       const shopId = card.dataset.shopId
       const item = shopItems.find(s => s.id === shopId)
       if (!item || userTokens < item.cost) return
-      if (!confirm(`确定用 ${item.cost} 🪙 购买 "${item.name}"？`)) return
+      if (!confirm(`确定用 ${item.cost} 代币 购买 "${item.name}"？`)) return
 
       try {
         const result = await api.bongoBuyShopItem(shopId)
@@ -856,55 +848,8 @@ function renderShop(el) {
   })
 }
 
-function showEquippedItemPopup(card, itemId, slot) {
-  closeEquipPopup()
-  const item = inventory.find(i => i.item_id === itemId)
-  const rect = card.getBoundingClientRect()
-  const pop = document.createElement('div')
-  pop.className = 'equip-pop'
-  pop.innerHTML = `
-    <div class="equip-pop-title">${esc(item?.name || itemId)} 已装备</div>
-    <div class="equip-pop-actions">
-      <button class="equip-pop-btn danger" data-act="unequip">卸下</button>
-      <button class="equip-pop-btn" data-act="cancel">取消</button>
-    </div>
-  `
-  pop.style.left = Math.min(window.innerWidth - 200, rect.left + rect.width + 8) + 'px'
-  pop.style.top = Math.max(8, rect.top) + 'px'
-  document.body.appendChild(pop)
-  equipPopupEl = pop
-
-  pop.querySelector('[data-act="cancel"]').addEventListener('click', closeEquipPopup)
-  pop.querySelector('[data-act="unequip"]').addEventListener('click', async () => {
-    await api.bongoEquipItem(slot)
-    closeEquipPopup()
-    await loadData()
-  })
-
-  setTimeout(() => {
-    const closeOnOutside = (ev) => {
-      if (equipPopupEl && !equipPopupEl.contains(ev.target)) {
-        closeEquipPopup()
-        document.removeEventListener('mousedown', closeOnOutside, true)
-      }
-    }
-    document.addEventListener('mousedown', closeOnOutside, true)
-  }, 0)
-}
-
-// Left click: equipped item => popup; if target slot selected => fill craft slot; else equip
-async function onItemClick(card, evt) {
-  closeEquipPopup()
+function onItemClick(card) {
   const itemId = card.dataset.itemId
-  const category = card.dataset.category
-  const slot = category === 'color' ? 'color' : category
-  const isEquipped = equipped.some(e => e.item_id === itemId)
-
-  if (isEquipped) {
-    showEquippedItemPopup(card, itemId, slot)
-    return
-  }
-
   if (manualTargetSlot !== null) {
     if (canAddItemToCraft(itemId)) {
       craftSlots[manualTargetSlot] = itemId
@@ -915,12 +860,10 @@ async function onItemClick(card, evt) {
     return
   }
 
-  try {
-    await api.bongoEquipItem(slot, itemId)
-    await loadData()
-  } catch (err) {
-    console.warn('equip failed:', err)
-  }
+  const item = inventory.find(entry => entry.item_id === itemId)
+  if (!item) return
+  const worn = currentLook().some(entry => entry.item_id === itemId)
+  stageItem(item.category, worn ? null : item)
 }
 
 function getSelectedCount(itemId) {
@@ -928,7 +871,7 @@ function getSelectedCount(itemId) {
 }
 
 function getEquippedIdSet() {
-  return new Set(equipped.map(e => e.item_id))
+  return new Set([...equipped, ...currentLook()].map(e => e.item_id))
 }
 
 function getReservedCount(itemId) {
@@ -1001,14 +944,14 @@ function renderCraftSlots() {
 
   const total = craftSlots.filter(Boolean).length
   countEl.textContent = `已选: ${total} / 10`
-  craftBtn.disabled = total < 10
+  craftBtn.disabled = total < 10 || loadFailed || savingLook
 
   let html = ''
   for (let i = 0; i < CRAFT_SLOT_COUNT; i++) {
     const itemId = craftSlots[i]
     if (itemId) {
       const item = inventory.find(v => v.item_id === itemId)
-      const icon = item ? (categoryIcons[item.category] || '❓') : '❓'
+      const icon = gameIcon(item?.category, 24)
       html += `<div class="craft-slot filled ${manualTargetSlot === i ? 'target' : ''}" data-slot-index="${i}" title="${esc(item?.name || itemId)}">${icon}</div>`
     } else {
       html += `<div class="craft-slot ${manualTargetSlot === i ? 'target' : ''}" data-slot-index="${i}">${i + 1}</div>`
@@ -1027,7 +970,7 @@ function renderCraftSlots() {
       catHtml += `<button class="catalyst-opt ${isSelected ? 'selected' : ''} ${canUse ? '' : 'insufficient'}"
         data-catalyst="${key}" ${canUse ? '' : 'disabled'}
         title="${def.description}\n拥有: ${owned} / 消耗: ${def.cost}">
-        <span class="cat-icon">${RESOURCE_DEFS[key]?.icon || '?'}</span>
+        <span class="cat-icon">${gameIcon(key)}</span>
         <span>${def.name}</span>
         <span class="cat-cost">(${def.cost})</span>
       </button>`
@@ -1070,7 +1013,7 @@ document.getElementById('craftBtn').addEventListener('click', async () => {
   }
   const items = Array.from(map.entries()).map(([item_id, count]) => ({ item_id, count }))
   const total = items.reduce((a, b) => a + b.count, 0)
-  if (total < 10) return
+  if (total < 10 || savingLook || loadFailed) return
 
   try {
     let catalyst = undefined
@@ -1093,7 +1036,7 @@ document.getElementById('craftBtn').addEventListener('click', async () => {
 function showCraftResult(result) {
   const item = result.item
   const color = rarityColors[item.rarity] || '#fff'
-  const icon = categoryIcons[item.category] || '❓'
+  const icon = outfitIcon(item)
   const overlay = document.createElement('div')
   overlay.className = 'result-overlay'
   overlay.innerHTML = `
@@ -1135,7 +1078,22 @@ function renderTabs() {
   })
 }
 
-loadData()
+</script>
+<script src="../bongo-cat/outfit-icon.js"></script>
+<script src="fitting.js"></script>
+<script>
+api.onGiftReceived(async gift => {
+  try {
+    inventory = await api.bongoGetInventory()
+    if (currentTab === 'inventory') {
+      renderInventory(document.getElementById('content'))
+      refreshFitting()
+      filterInventory()
+    }
+    document.getElementById('lookStatus').textContent = '猫咪带回了「' + gift.name + '」，已收入衣柜。'
+  } catch { /* The next inventory request includes the server-side grant. */ }
+})
+void loadData()
 </script>
 </body>
 </html>

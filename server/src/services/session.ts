@@ -1,110 +1,85 @@
 import { stmts } from '../db/index'
 
-interface ActiveSession {
-  deviceId:       string
-  appName:        string
-  appTitle:       string | null
-  startTime:      number
-  lastHeartbeat:  number
-  keyboardEvents: number
-  mouseEvents:    number
-  timeoutSec:     number   // per-session, varies by device type
+export interface Session {
+  device_id: string
+  app_name: string
+  app_title: string | null
+  start_time: number
+  end_time: number
+  duration: number
+  keyboard_events: number
+  mouse_events: number
+}
+
+interface ActiveSession extends Session {
+  id: number
+  timeout_sec: number
+  segment_id: string | null
 }
 
 interface InputEvents {
   keyboard: number
-  mouse:    number
+  mouse: number
 }
 
-const activeSessions = new Map<string, ActiveSession>()
-
-// Default: Windows/Linux clients send every 10s, allow 30s gap
 const DEFAULT_TIMEOUT_SEC = 30
-// iOS only sends on open/close, so keep session alive much longer
-export const IOS_TIMEOUT_SEC = 3 * 3600
+const IOS_TIMEOUT_SEC = 3 * 3600
 
-function flushSession(session: ActiveSession): void {
-  const duration = session.lastHeartbeat - session.startTime
-  if (duration <= 0) return
-  stmts.insertSession.run({
-    device_id:       session.deviceId,
-    app_name:        session.appName,
-    app_title:       session.appTitle,
-    start_time:      session.startTime,
-    end_time:        session.lastHeartbeat,
-    duration,
-    keyboard_events: session.keyboardEvents,
-    mouse_events:    session.mouseEvents,
-  })
-  activeSessions.delete(session.deviceId)
+interface Sample {
+  deviceId: string
+  appName: string
+  appTitle: string | null
+  timestamp: number
+  intervalStart?: number
+  deviceType: string
+  event?: 'open' | 'close'
+  segmentId?: string
+  input?: InputEvents
 }
 
-export function handleHeartbeat(
-  deviceId:    string,
-  appName:     string,
-  appTitle:    string | null,
-  timestamp:   number,
-  inputEvents?: InputEvents,
-  timeoutSec:  number = DEFAULT_TIMEOUT_SEC,
-): void {
-  const kb = inputEvents?.keyboard ?? 0
-  const ms = inputEvents?.mouse    ?? 0
+export function recordSession(sample: Sample): void {
+  const { deviceId, appName, appTitle, timestamp, intervalStart, deviceType, event, input } = sample
+  const device = { device_id: deviceId }
+  const active = stmts.getActiveSession.get(device) as ActiveSession | undefined
+  const gap = active ? timestamp - active.end_time : 0
+  if (event === 'close' && (!active || active.app_name !== appName)) return
 
-  const existing = activeSessions.get(deviceId)
-
-  if (
-    existing &&
-    existing.appName === appName &&
-    timestamp - existing.lastHeartbeat <= existing.timeoutSec
-  ) {
-    // Same app within the session window — extend
-    existing.lastHeartbeat   = timestamp
-    existing.appTitle        = appTitle
-    existing.keyboardEvents += kb
-    existing.mouseEvents    += ms
+  // A desktop sample observes the currently focused app. An iOS open starts
+  // a fresh interval, even if a previous close notification was missed.
+  const recent = active && active.segment_id === (sample.segmentId ?? null) &&
+    (intervalStart === undefined ? gap <= active.timeout_sec : active.end_time === intervalStart)
+  const continuing = recent && active.app_name === appName && event === undefined
+  const counts = { keyboard: input?.keyboard ?? 0, mouse: input?.mouse ?? 0 }
+  if (continuing) {
+    stmts.updateSession.run({ id: active.id, end_time: timestamp, app_title: appTitle, ...counts })
     return
   }
 
-  if (existing) {
-    // If the app changed AND the gap is within the session window, this
-    // timestamp is the precise moment the old app lost focus → use it as end_time.
-    // If the session already timed out, keep lastHeartbeat (last known activity)
-    // rather than claiming the session lasted until now.
-    const isRecentSwitch = existing.appName !== appName &&
-                           timestamp - existing.lastHeartbeat <= existing.timeoutSec
-    if (isRecentSwitch) existing.lastHeartbeat = timestamp
-    flushSession(existing)
+  if (active) {
+    if (intervalStart === undefined && recent && (event === 'close' || active.app_name !== appName)) {
+      stmts.updateSession.run({
+        id: active.id, end_time: timestamp, app_title: active.app_title, keyboard: 0, mouse: 0,
+      })
+    }
+    stmts.clearActiveSession.run(device)
+    stmts.deleteEmptySession.run({ id: active.id })
   }
 
-  activeSessions.set(deviceId, {
-    deviceId,
-    appName,
-    appTitle,
-    startTime:      timestamp,
-    lastHeartbeat:  timestamp,
-    keyboardEvents: kb,
-    mouseEvents:    ms,
-    timeoutSec,
+  if (event === 'close') return
+  const { lastInsertRowid } = stmts.insertSession.run({
+    ...device,
+    app_name: appName,
+    app_title: appTitle,
+    start_time: intervalStart ?? timestamp,
+    end_time: timestamp,
+    duration: timestamp - (intervalStart ?? timestamp),
+    keyboard_events: counts.keyboard,
+    mouse_events: counts.mouse,
+  })
+  stmts.setActiveSession.run({
+    ...device,
+    session_id: lastInsertRowid,
+    segment_id: sample.segmentId ?? null,
+    timeout_sec: deviceType === 'ios' ? IOS_TIMEOUT_SEC : DEFAULT_TIMEOUT_SEC,
   })
 }
-
-/**
- * Explicitly close a session for a device (called on iOS "close" events).
- * Uses the provided timestamp as the precise end time of the session.
- */
-export function closeSession(deviceId: string, timestamp: number): void {
-  const existing = activeSessions.get(deviceId)
-  if (!existing) return
-  existing.lastHeartbeat = timestamp
-  flushSession(existing)
-}
-
-// Periodic cleanup: flush sessions that have exceeded their timeout
-setInterval(() => {
-  const now = Math.floor(Date.now() / 1000)
-  for (const session of activeSessions.values()) {
-    if (now - session.lastHeartbeat > session.timeoutSec) {
-      flushSession(session)
-    }
-  }
-}, 60_000)

@@ -2,7 +2,8 @@
 export const LOCK_SCREEN_APP_NAME = 'Screen Locked'
 
 export function isLockScreen(appName: string): boolean {
-  return (appName || '').trim().toLowerCase() === LOCK_SCREEN_APP_NAME.toLowerCase()
+  const key = (appName || '').trim().toLowerCase()
+  return key === LOCK_SCREEN_APP_NAME.toLowerCase() || key === 'lock screen'
 }
 
 /** 从使用列表中排除锁屏，返回新数组 */
@@ -10,12 +11,10 @@ export function excludeLockScreen<T extends { app_name: string }>(items: T[]): T
   return items.filter((r) => !isLockScreen(r.app_name))
 }
 
-// Consistent color palette for app names (ECharts default palette extended)
+// Earth-tone accents shared by the web charts and the desktop activity widget.
 const PALETTE = [
-  '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de',
-  '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc', '#67e0e3',
-  '#37a2da', '#32c5e9', '#9fe6b8', '#ffdb5c', '#ff9f7f',
-  '#fb7293', '#e7bcf3', '#8378ea', '#96bfff', '#b6a2de',
+  '#cc7962', '#85a37e', '#c49763', '#829ab4', '#af8da9', '#5b948b',
+  '#b87778', '#9c9d61', '#b38b71', '#5a8f9e', '#a7738d', '#8b8eae',
 ]
 
 const colorCache = new Map<string, string>()

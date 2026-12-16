@@ -1,0 +1,87 @@
+import { BrowserWindow, screen } from 'electron'
+import type { OutingGift } from './bongo-api'
+import path from 'node:path'
+import { getConfig } from './config-store'
+
+let cancel: (() => void) | undefined
+export function outingBusy() { return !!cancel }
+export function stopOuting() { cancel?.() }
+
+// A one-shot, non-activating stage. It has no inventory, network or input bridge.
+export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGift; returned:()=>void}) {
+  if (!delivery && !getConfig().developerMode) return '请先开启开发者模式'
+  if (cancel) return '猫咪已在路上'
+  if (!cat || cat.isDestroyed() || !cat.isVisible()) return '请先显示桌宠'
+  const breed = getConfig().catAppearance
+  if (breed !== 'golden' && breed !== 'bobtail') return '请先切换到金渐层或短尾狸花'
+  const source = cat
+  const area = screen.getDisplayMatching(cat.getBounds()).workArea
+  const win = new BrowserWindow({
+    ...area, show: false, frame: false, transparent: true, hasShadow: false,
+    resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
+    fullscreenable: false, movable: false, enableLargerThanScreen: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false,
+      partition: 'pet-outing', backgroundThrottling: false, preload: path.join(__dirname,'../preload/outing.js') },
+  })
+  win.setIgnoreMouseEvents(true)
+  win.setAlwaysOnTop(true, 'floating')
+  const channel = cat.webContents.ipc
+  const restore = () => {
+    if (!cat.isDestroyed() && !cat.webContents.isDestroyed()) cat.webContents.send('outing:away', false)
+  }
+  const end = () => {
+    if (cancel !== end) return
+    cancel = undefined
+    clearTimeout(timeout)
+    channel.removeListener('outing:anchor', begin)
+    cat.off('closed', end)
+    cat.off('move', end)
+    cat.off('resize', end)
+    screen.off('display-metrics-changed', end)
+    screen.off('display-removed', end)
+    restore()
+    if (!win.isDestroyed()) win.destroy()
+  }
+  function begin(event: Electron.IpcMainEvent, data: {x:number;y:number;size:number;scarf:boolean;coat?:string} | null) {
+    if (event.senderFrame !== source.webContents.mainFrame || !data ||
+      ![data.x,data.y,data.size].every(Number.isFinite) || data.size < 1 || data.size > 512) return end()
+    const bounds = source.getContentBounds()
+    const stage = win.getContentBounds()
+    const zoom = source.webContents.getZoomFactor()
+    win.showInactive()
+    win.webContents.send('outing:start', {
+      x:bounds.x-stage.x+data.x*zoom, y:bounds.y-stage.y+data.y*zoom,
+      size:data.size*zoom, breed, scarf:!!data.scarf,
+      coat: typeof data.coat==='string' && /^(?:(?:saturate|brightness|contrast|grayscale|hue-rotate)\(-?[.0-9]+(?:deg)?\) *)+$/.test(data.coat) ? data.coat : 'none',
+      gift: delivery?.gift ?? {item_id:'hat-beret',name:'贝雷帽',category:'hat'},
+      preview: !delivery,
+    })
+  }
+  cancel = end
+  let returned = false
+  const timeout = setTimeout(end, 20000)
+  cat.once('closed',end)
+  cat.once('move',end)
+  cat.once('resize',end)
+  screen.on('display-metrics-changed',end)
+  screen.on('display-removed',end)
+  win.once('closed',end)
+  win.webContents.once('render-process-gone',end)
+  win.webContents.ipc.on('outing:phase', (event, phase) => {
+    if (event.senderFrame !== win.webContents.mainFrame) return
+    if (phase === 'leave' && !cat.isDestroyed()) cat.webContents.send('outing:away',true)
+    if (phase === 'return' && !returned) {
+      returned = true
+      restore()
+      delivery?.returned()
+    }
+    if (phase === 'end') end()
+  })
+  win.webContents.once('did-finish-load', () => {
+    if (cat.isDestroyed()) return end()
+    channel.once('outing:anchor',begin)
+    cat.webContents.send('outing:measure')
+  })
+  void win.loadFile(path.join(__dirname,'../../src/renderer/outing/index.html')).catch(end)
+  return '猫咪出游中 · 仅预览，不发放物品'
+}

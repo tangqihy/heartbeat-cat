@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
@@ -46,6 +46,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
+            type=ref,event=tag
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha
@@ -73,6 +74,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           API_KEY: ${{ secrets.API_KEY }}
           IMAGE_TAG: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
         run: |
@@ -81,16 +83,25 @@ jobs:
             exit 0
           fi
 
+          if [[ ! "$API_KEY" =~ ^[[:xdigit:]]{48,}$ ]]; then
+            echo "::error::Set the deployment API_KEY secret with openssl rand -hex 32"
+            exit 1
+          fi
+
           DEPLOY_USER="${DEPLOY_USER:-root}"
           DEPLOY_PORT="${DEPLOY_PORT:-22}"
 
-          mkdir -p ~/.ssh
-          echo "$DEPLOY_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
+          if [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::error::Set DEPLOY_KNOWN_HOSTS to the deployment server's verified SSH host key"
+            exit 1
+          fi
 
-          SSH_CMD="ssh -o StrictHostKeyChecking=no -i ~/.ssh/deploy_key -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST"
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-          $SSH_CMD << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" << ENDSSH
             set -e
 
             # Login to GHCR
@@ -108,11 +119,11 @@ jobs:
             heartbeat:
               image: ${IMAGE_TAG}
               ports:
-                - "3000:3000"
+                - "127.0.0.1:3000:3000"
               volumes:
                 - heartbeat-data:/data
               environment:
-                - API_KEY=${API_KEY}
+                - API_KEY
                 - DATABASE_PATH=/data/heartbeat.db
                 - NODE_ENV=production
               restart: unless-stopped
@@ -122,6 +133,7 @@ jobs:
           COMPOSE
 
             # Write .env
+            umask 077
             cat > ~/heartbeat-cat/.env << ENV
           IMAGE_TAG=$IMAGE_TAG
           API_KEY=$API_KEY
@@ -130,9 +142,6 @@ jobs:
             # Deploy
             cd ~/heartbeat-cat
             docker compose up -d
-
-            # Cleanup old images
-            docker image prune -f
 
             echo "Deployment complete: $IMAGE_TAG"
           ENDSSH

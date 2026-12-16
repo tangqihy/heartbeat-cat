@@ -21,11 +21,13 @@ export async function describeScreen(
   imageBuffer: Buffer,
   apiKey: string,
   model?: string,
+  signal?: AbortSignal,
 ): Promise<ScreenContext | null> {
   if (!apiKey) return null
   try {
     const Anthropic = (await import('@anthropic-ai/sdk')).default
-    const client = new Anthropic({ apiKey })
+    if (signal?.aborted) return null
+    const client = new Anthropic({ apiKey, timeout: 8_000, maxRetries: 0 })
     const response = await client.messages.create({
       model: model ?? 'claude-haiku-4-5-20251001',
       max_tokens: 300,
@@ -39,11 +41,11 @@ export async function describeScreen(
           { type: 'text', text: DESCRIBE_PROMPT },
         ],
       }],
-    })
+    }, { signal })
     const text = response.content[0].type === 'text' ? response.content[0].text : ''
     return JSON.parse(text) as ScreenContext
   } catch (err) {
-    console.warn('[ai] description failed:', (err as Error).message)
+    if (!signal?.aborted) console.warn('[ai] description failed:', (err as Error).message)
     return null
   }
 }

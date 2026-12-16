@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Heartbeat Cat 是一款像素猫桌宠，陪你敲键、专注、休息，在自己的服务器上回顾每一天。支持 macOS 和 Windows。">
+<title>Heartbeat Cat · 陪你敲键的像素猫</title>
+<link rel="icon" href="bongo-cat/sprites/golden.png">
+<link rel="stylesheet" href="site.css">
+<script defer src="meadow.js"></script><script defer src="site.js"></script>
+</head>
+<body>
+<main>
+<section class="hero" id="home">
+<canvas id="meadow" aria-hidden="true"></canvas>
+<header class="wrap">
+<a href="#home" class="brand"><img src="bongo-cat/sprites/golden.png" alt="">Heartbeat Cat</a>
+<nav><a href="#features">功能一览</a><a href="#privacy">隐私与数据</a><a href="#start">安装指南</a></nav>
+<a class="repo" href="https://github.com/tangqihy/heartbeat-cat"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.4.8-1.7-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.2-3.2c-.1-.3-.5-1.6.1-3.3 0 0 1-.3 3.4 1.3a11.5 11.5 0 0 1 6.1 0c2.3-1.6 3.3-1.3 3.3-1.3.7 1.7.3 3 .2 3.3a4.8 4.8 0 0 1 1.2 3.3c0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5"/></svg> GitHub ↗</a>
+</header>
+<div class="intro wrap">
+<div class="copy">
+<h1>你敲键，<br>猫咪也敲键<span class="heart" aria-hidden="true"></span></h1>
+<p>住在桌面上的像素猫，陪你打字、专注和休息。<br>一天结束时，看看时间都去哪儿了。</p>
+<div class="actions"><a class="btn" href="#start">领养一只猫 <span>↓</span></a>
+<button class="btn light" id="play"><i></i>观看短片</button></div>
+<small>支持 macOS 和 Windows</small>
+</div>
+<div class="cast">
+<div class="bubble" id="hint"><span>试试敲键盘！</span></div>
+<button class="pet" aria-label="让金渐层敲键"><iframe title="金渐层" tabindex="-1" src="stage/index.html"></iframe></button>
+<button class="pet" aria-label="让短尾狸花敲键"><iframe title="短尾狸花" tabindex="-1" src="stage/index.html?bobtail"></iframe></button>
+<svg class="cup" viewBox="0 0 28 36" shape-rendering="crispEdges" aria-hidden="true">
+<path d="M7 11V8h2V5H7V2m8 9V7h2V4" fill="none" stroke="white" stroke-width="2"/>
+<path fill="#513638" d="M1 14h20v3h5v2h2v8h-2v2h-5v3h-3v2H4v-2H1z"/>
+<path fill="#f8e6bd" d="M3 16h16v15H3zm18 3h4v8h-4z"/>
+<path fill="#875348" d="M4 16h14v2H4zm17 5h3v4h-3z"/><path fill="#d88963" d="M3 30h16v2H3zm13-11h3v11h-3z"/>
+<path fill="#e46045" d="M6 21h3v1h2v-1h3v4h-2v2h-3v-2H6z"/>
+</svg>
+<div class="table"></div>
+</div>
+</div>
+</section>
+<section class="wrap features" id="features">
+<span class="kicker">HEARTBEAT CAT</span>
+<h2>桌面上的一天</h2>
+<div id="switcher" role="group" aria-label="切换功能介绍">
+<button aria-pressed="true">猫咪衣柜</button><button aria-pressed="false">专注陪伴</button><button aria-pressed="false">活动看板</button>
+</div>
+<article><div><h3>今天穿哪一件？</h3><p>给金渐层戴上小皇冠，或给短尾狸花系条围巾。切换待机、敲键和趴睡姿势试穿，喜欢再保存整套搭配。</p></div><img src="closet.png" alt="衣柜中的像素装扮和试穿预览"></article>
+<article hidden><div><h3>一段专注，开一朵花。</h3><p>选 15、25 或 50 分钟，和猫咪一起专注。键盘旁的小苗慢慢开花，休息时猫咪也会趴下打个盹。</p></div><img src="focus.png" alt="专注倒计时和猫咪陪伴提示"></article>
+<article hidden><div><h3>看见时间的去向。</h3><p>分开看前台停留和有键鼠输入的分钟。点击应用就能找到使用时段，周报还能对比两周的变化。</p></div><img src="day.png" alt="每日活动看板，使用示例数据"></article>
+</section>
+<section id="privacy"><div class="wrap narrow">
+<h2>记录什么，由你决定。</h2>
+<details open><summary>会记录我打了哪些字吗？</summary><p>客户端统计按键和点击次数，不记录输入的文字。窗口标题和 AI 截图描述默认关闭。你也可以从挂件随时暂停采集。</p></details>
+<details><summary>数据存在哪里？</summary><p>活动记录发往你配置的 Heartbeat Cat 服务器。可以在自己的电脑上运行，离线时记录暂存在本机，恢复连接后再补传。看板支持备份、恢复和按日期或设备删除。</p></details>
+<details><summary>照片和截图会发给谁？</summary><p>主动选择照片生成桌宠时，照片会发给 OpenAI。直接导入 PNG 只在本机处理。开启 AI 截图描述后，原始截图会发给配置的 Anthropic 接口。</p></details>
+</div></section>
+<section id="start" class="wrap narrow">
+<img src="bongo-cat/sprites/bobtail-rest.png" width="112" alt="">
+<h2>给猫咪安个家</h2>
+<p>目前提供源码安装。先在本机启动服务和看板，再安装桌面客户端。<br>在设置中填入服务器地址，选好猫咪，就可以一起敲键了。</p>
+<div class="actions"><a class="btn" href="https://github.com/tangqihy/heartbeat-cat#快速开始">快速开始 ↗</a><a class="btn light" href="https://github.com/tangqihy/heartbeat-cat/blob/main/docs/client-windows.md">桌面安装指南 ↗</a></div>
+</section>
+</main>
+<footer class="wrap"><strong>Heartbeat Cat</strong><a href="#home">回到顶部 ↑</a></footer>
+<dialog aria-label="Heartbeat Cat 产品短片"><a href="heartbeat-cat.mp4" download>下载短片 · 32 秒 ↓</a><button id="close" aria-label="关闭短片">×</button><video controls playsinline preload="none" src="heartbeat-cat.mp4"></video></dialog>
+</body></html>

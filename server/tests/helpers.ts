@@ -1,32 +1,11 @@
-import Fastify from 'fastify'
-import type { FastifyInstance } from 'fastify'
 import db, { stmts } from '../src/db/index'
-import { heartbeatRoutes } from '../src/routes/heartbeat'
-import { deviceRoutes } from '../src/routes/devices'
-import { usageRoutes } from '../src/routes/usage'
-import { bongoRoutes } from '../src/routes/bongo'
-import { rpgRoutes } from '../src/routes/rpg'
-import { resourceRoutes } from '../src/routes/resources'
-
-// Disable API_KEY auth for tests
-delete process.env.API_KEY
-
-export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false })
-  await app.register(heartbeatRoutes)
-  await app.register(deviceRoutes)
-  await app.register(usageRoutes)
-  await app.register(bongoRoutes)
-  await app.register(rpgRoutes)
-  await app.register(resourceRoutes)
-  app.get('/health', async () => ({ ok: true, ts: Date.now() }))
-  await app.ready()
-  return app
-}
+export { buildApp } from '../src/app'
 
 export function cleanUserData(): void {
   db.pragma('foreign_keys = OFF')
   db.exec(`
+    DELETE FROM outing_gifts;
+    DELETE FROM outing_progress;
     DELETE FROM user_achievements;
     DELETE FROM user_equipped;
     DELETE FROM user_items;
@@ -43,6 +22,11 @@ export function cleanUserData(): void {
     DELETE FROM user_resources;
     DELETE FROM daily_resource_stats;
     DELETE FROM user_box_roadmap;
+    DELETE FROM app_category_overrides;
+    DELETE FROM interaction_minutes;
+    DELETE FROM heartbeat_receipts;
+    DELETE FROM deleted_activity_ranges;
+    DELETE FROM active_sessions;
     DELETE FROM sessions;
     DELETE FROM heartbeat_snapshots;
     DELETE FROM devices;

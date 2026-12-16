@@ -2,16 +2,23 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <title>Bongo Cat</title>
+<link rel="stylesheet" href="pixel-cat.css">
+<link rel="stylesheet" href="../branding/achievement-icon.css">
+<link rel="stylesheet" href="../branding/game-icons.css">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: transparent; overflow: hidden; user-select: none; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100vh; padding-bottom: 8px; }
 
+html.cat-only body > :not(#catsRow):not(#agentBadge),
+html.cat-only #catsRow > :not(#catWrapper),
+html.cat-only .zzz-bubble { display: none !important; }
+
 .cats-row {
   display: flex; align-items: flex-end; gap: 0;
-  -webkit-app-region: drag; cursor: grab;
+  -webkit-app-region: no-drag; cursor: grab; touch-action: none;
 }
 .cats-row:active { cursor: grabbing; }
 
@@ -209,26 +216,99 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 
 .achieve-banner {
   position:fixed; top:4px; left:50%; transform:translateX(-50%);
-  background:linear-gradient(135deg,#ffd54f,#ff8f00); color:#333;
-  padding:4px 14px; border-radius:10px; font:bold 12px 'Segoe UI',sans-serif;
+  display:flex; align-items:center; gap:7px;
+  background:#2c3544; border:1px solid #c88a47; color:#f6ead6;
+  padding:4px 10px; border-radius:4px; font:bold 12px 'Segoe UI',sans-serif;
   white-space:nowrap; z-index:1000; pointer-events:none;
   animation: achieveBanner 3s ease-in-out forwards;
-  box-shadow:0 2px 10px rgba(255,213,79,0.5);
+  box-shadow:0 2px 8px #11192355;
   -webkit-app-region:no-drag;
 }
 
+.achieve-banner .pixel-badge { width:24px; height:24px; }
+.achievement-spark {
+  width: 12px; height: 12px; background: #f1c48e;
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+}
 .interaction-anim { position:absolute; pointer-events:none; z-index:900; }
 .fish-anim { font-size:24px; animation: fishFly 1.2s ease-out forwards; top:40%; left:30%; }
 .heart-anim { font-size:18px; animation: heartFloat 1s ease-out forwards; }
 .gift-anim { font-size:24px; animation: starBurst 1s ease-out forwards; top:30%; left:45%; }
+
+/* Coaching uses a separate state so input and game animations can continue. */
+@keyframes coachHop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  23%, 65% { transform: translateY(-8px) rotate(-3deg); }
+  45% { transform: translateY(1px) rotate(3deg); }
+}
+@keyframes coachPawTap {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -8px; }
+  65% { translate: 0 2px; }
+}
+@keyframes coachCelebrate {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-15px) scale(1.08); }
+  68% { transform: translateY(-4px) scale(.96, 1.05); }
+}
+@keyframes coachBreathe {
+  0%, 100% { transform: translateY(4px) scaleY(.98); }
+  50% { transform: translateY(6px) scaleY(.95); }
+}
+.cat-wrapper[data-coaching="focus-finished"] > .cat-svg { animation: coachHop .85s ease-out 2; }
+.cat-wrapper[data-coaching="focus-finished"] #pawL,
+.cat-wrapper[data-coaching="focus-finished"] #pawR { animation: coachPawTap .65s ease-out 2; }
+.cat-wrapper[data-coaching="focus-finished"] #pawR { animation-delay: .22s; }
+.cat-wrapper[data-coaching="goal-reached"] > .cat-svg { animation: coachCelebrate .95s cubic-bezier(.25,.7,.55,1) 2; }
+.cat-wrapper[data-coaching="rest-finished"] > .cat-svg { animation: coachHop 1.1s ease-out; }
+.cat-wrapper[data-rest="true"] > .cat-svg { animation: coachBreathe 3.2s ease-in-out infinite; }
+.cat-wrapper[data-rest="true"] #eyeL, .cat-wrapper[data-rest="true"] #eyeR { ry: 1.5 !important; }
+.cat-wrapper[data-rest="true"] .zzz-bubble { display: block; }
+.coach-bubble {
+  position: fixed; z-index: 1100; inset: 8px 12px auto;
+  display: flex; align-items: center; gap: 9px; pointer-events: none;
+  padding: 8px 11px; border: 1px solid #a37cb3; border-radius: 12px;
+  background: #251c30f5; box-shadow: 0 3px 16px #160c2280; color: #fff5ff;
+  font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.coach-bubble[hidden] { display: none; }
+.coach-bubble strong { display: block; }
+.coach-bubble .coach-icon { color: #dfb6ff; font-size: 18px; }
+.coach-bubble[data-event="goal-reached"] { border-color: #f0b86c; }
+.coach-bubble[data-event="goal-reached"] .coach-icon { color: #ffcf83; }
+.coach-bubble[data-event^="rest"] { border-color: #83a6c2; }
+.coach-bubble[data-event^="rest"] .coach-icon { color: #b4d8f5; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-wrapper[data-coaching] > .cat-svg, .cat-wrapper[data-rest] > .cat-svg,
+  .cat-wrapper[data-coaching] #pawL, .cat-wrapper[data-coaching] #pawR,
+  .cat-wrapper[data-rest="true"] .zzz-char { animation: none; }
+}
 </style>
+<link rel="stylesheet" href="pet-hud.css">
 </head>
 <body>
+<button id="agentBadge" title="查看 AI 任务" aria-live="polite" hidden></button>
+<div id="coachBubble" class="coach-bubble" role="status" hidden>
+  <span class="coach-icon" aria-hidden="true"></span>
+  <div><strong id="coachTitle"></strong><span id="coachText"></span></div>
+</div>
 
-<div class="cats-row" id="catsRow">
+
+<div class="pet-controls">
+  <input id="typingPreview" type="text" aria-label="在这里试打字" placeholder="在这里试打字" autocomplete="off" spellcheck="false" hidden>
+</div>
+<div class="cats-row" id="catsRow" title="轻点抚摸 · 拖动移动 · 右键设置">
   <!-- Friend cats will be inserted here dynamically -->
-  <div class="cat-wrapper" id="catWrapper">
+  <div class="cat-wrapper" id="catWrapper" data-appearance="golden" tabindex="0" role="button" aria-label="抚摸猫咪">
+    <span id="petHeart" aria-hidden="true" hidden>
+      <svg viewBox="0 0 13 12" shape-rendering="crispEdges">
+        <path fill="#46263b" d="M1 1h1V0h3v1h1v1h1V1h1V0h3v1h1v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V7H1V6H0V2h1z"/>
+        <path fill="#ff778a" d="M1 2h1V1h3v1h1v1h1V2h1V1h3v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1z"/>
+        <path fill="#fff3c5" d="M2 3h1V2h2v1H3v2H2z"/>
+      </svg>
+    </span>
     <div class="zzz-bubble"><span class="zzz-char">Z</span><span class="zzz-char">z</span><span class="zzz-char">z</span></div>
+    <template id="pixelStageMount"></template>
     <svg class="cat-svg" id="catSvg" width="220" height="200" viewBox="-20 -10 220 175">
       <g class="ear-left" id="earL">
         <polygon points="42,52 26,6 62,36" fill="#f5f5f5" stroke="#ddd" stroke-width="1.2"/>
@@ -326,40 +406,58 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   </div>
 </div>
 
+<section class="pet-hud" aria-label="猫咪状态">
 <div class="bottom-bar">
   <div class="counters">
-    <div class="counter"><span class="counter-icon">⌨</span><span class="counter-num" id="kbCount">0</span></div>
-    <div class="counter"><span class="counter-icon">🖱</span><span class="counter-num" id="msCount">0</span></div>
+    <div class="counter"><img class="game-icon" src="../branding/items/keyboard.png" width="16" height="16" alt="键盘"><span class="counter-num" id="kbCount">0</span></div>
+    <div class="counter"><img class="game-icon" src="../branding/items/mouse.png" width="16" height="16" alt="鼠标"><span class="counter-num" id="msCount">0</span></div>
   </div>
   <div class="energy-wrap">
     <div class="energy-bar-bg"><div class="energy-bar-fill" id="energyFill"></div></div>
     <div class="energy-label" id="energyLabel">0 / 1000</div>
   </div>
   <div class="box-area">
-    <button class="box-btn" id="boxBtn" title="开宝箱">🎁</button>
+    <button class="box-btn" id="boxBtn" title="开宝箱" aria-label="开宝箱"><img class="game-icon" src="../branding/items/box-wooden.png" width="24" height="24" alt=""></button>
     <span class="box-badge" id="boxBadge" style="display:none">0</span>
     <span class="box-cooldown-label" id="boxCooldown"></span>
   </div>
 </div>
-<div class="level-row">
+<button class="level-row" id="progressToggle" aria-expanded="false" aria-controls="petDetails" title="查看宝箱预告和资源" disabled>
   <span class="level-badge" id="levelBadge">Lv.1</span>
-  <div class="xp-bar-bg"><div class="xp-bar-fill" id="xpFill"></div></div>
+  <span class="xp-bar-bg"><span class="xp-bar-fill" id="xpFill" style="display:block"></span></span>
   <span class="xp-label" id="xpLabel">0/100</span>
-</div>
+</button>
+<div id="petDetails" hidden>
 <div class="roadmap-row" id="roadmapRow"></div>
 <div class="resource-row" id="resourceRow"></div>
+</div></section>
 
+<script src="../branding/game-icons.js"></script>
+<script src="../branding/achievement-icon.js"></script>
+<script src="pixel-outfit.js"></script>
+<script src="pixel-stage.js"></script>
+<script src="../pet-studio/turnaround.js"></script>
+<script src="../pet-studio/engine.js"></script>
+<script src="pet-trial.js"></script>
+<script src="pixel-cat.js"></script>
 <script>
 const api = window.heartbeatAPI
 let kbTotal = 0, msTotal = 0, nextPaw = 'left'
 let dailyKb = 0, dailyMs = 0
 let overlayUnlockConfig = null
 
+const progressToggle = document.getElementById('progressToggle')
+const petDetails = document.getElementById('petDetails')
+progressToggle.onclick = () => {
+  petDetails.hidden = !petDetails.hidden
+  progressToggle.setAttribute('aria-expanded', String(!petDetails.hidden))
+}
 function updateOverlayVisibility() {
   const tabs = overlayUnlockConfig?.tabs ?? {}
   const lvl = currentLevel ?? 1
   const roadmapMin = tabs.catalog ?? 3
   const resourceMin = tabs.resources ?? 5
+  progressToggle.disabled = lvl < Math.min(roadmapMin, resourceMin)
   roadmapRow.style.display = lvl >= roadmapMin ? '' : 'none'
   resourceRow.style.display = lvl >= resourceMin ? '' : 'none'
 }
@@ -386,9 +484,10 @@ const energyFill  = document.getElementById('energyFill')
 const energyLabel = document.getElementById('energyLabel')
 const boxBtn      = document.getElementById('boxBtn')
 
-/* Window is always interactive — drag via -webkit-app-region: drag on .cats-row */
+
 
 function tapPaw(side) {
+  if (isPixelCat()) { animatePixelTap(side); return }
   const paw = side === 'left' ? pawL : pawR
   paw.classList.add('tap')
   catSvg.classList.add('bounce')
@@ -396,6 +495,8 @@ function tapPaw(side) {
 }
 
 function mouseReact() {
+  if (petTrial.click()) return
+  if (isPixelCat()) { animatePixelClick(); return }
   earL.classList.add('wiggle'); earR.classList.add('wiggle')
   eyeL.classList.add('squint'); eyeR.classList.add('squint')
   setTimeout(() => {
@@ -501,17 +602,40 @@ api.onEnergyUpdate((data) => {
   if (nextOpenIn > 0 && openAllowance <= 0) startCooldownTick()
 })
 
+function playTyping() {
+  recordKeyInput()
+  if (!petTrial.press()) tapPaw(nextPaw)
+  nextPaw = nextPaw === 'left' ? 'right' : 'left'
+}
+
+function updateTypingPreview(enabled) {
+  typingPreview.hidden = !enabled
+  if (!enabled) typingPreview.value = ''
+}
+api.onDeveloperMode(updateTypingPreview)
+void api.developerMode().then(updateTypingPreview)
+typingPreview.addEventListener('keydown', event => {
+  if (event.key.length !== 1 && event.key !== 'Backspace' && event.key !== 'Enter' && !event.isComposing) return
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  event.preventDefault()
+  if (!event.repeat) playTyping()
+})
+typingPreview.addEventListener('input', () => { typingPreview.value = '' })
+
 api.onInputEvent((data) => {
-  pendingEnergy++
-  updateEnergyUI()
+  if (data.counted) {
+    pendingEnergy++
+    updateEnergyUI()
+  }
 
   if (data.type === 'keyboard') {
-    kbTotal++; kbEl.textContent = fmt(dailyKb + kbTotal)
-    tapPaw(nextPaw); nextPaw = nextPaw === 'left' ? 'right' : 'left'
-    recordKeyInput()
+    if (data.counted) { kbTotal++; kbEl.textContent = fmt(dailyKb + kbTotal) }
+    if (document.hasFocus() && document.activeElement === typingPreview) return
+    if (!scheduledRest) playTyping()
+    else recordKeyInput()
   } else {
-    msTotal++; msEl.textContent = fmt(dailyMs + msTotal)
-    mouseReact()
+    if (data.counted) { msTotal++; msEl.textContent = fmt(dailyMs + msTotal) }
+    if (!scheduledRest) mouseReact()
     recordMouseInput()
   }
 })
@@ -540,13 +664,6 @@ const equipLayer = document.getElementById('equipLayer')
 const keyboardEl = document.getElementById('keyboard')
 const headEl = document.querySelector('ellipse[cx="90"][cy="74"]')
 
-async function loadEquipment() {
-  try {
-    const profile = await api.bongoGetProfile()
-    if (profile && profile.equipped) renderEquipment(profile.equipped)
-  } catch {}
-}
-
 const DEFAULT_CAT_COLOR = '#f5f5f5'
 const earLBase = document.querySelector('#earL > polygon')
 const earRBase = document.querySelector('#earR > polygon')
@@ -568,6 +685,8 @@ function resetCatColor() {
 }
 
 async function renderEquipment(equipped) {
+  drawPixelOutfit(equipped)
+  petTrial.dress()
   equipLayer.innerHTML = ''
   let hasKeyboard = false
   resetCatColor()
@@ -645,7 +764,6 @@ function resetDefaultKeyboard() {
 }
 
 api.onEquipUpdate((equipped) => renderEquipment(equipped))
-loadEquipment()
 loadRoadmap()
 loadResources()
 
@@ -668,7 +786,7 @@ const RARITY_NAMES = {
 
 function showBoxResult(result) {
   const items = result.items || [result.item]
-  const boxInfo = result.box_info || { name: '宝箱', icon: '🎁' }
+  const boxInfo = result.box_info || { name: '宝箱' }
   const overlay = document.createElement('div')
   overlay.className = 'box-result-overlay'
 
@@ -676,14 +794,14 @@ function showBoxResult(result) {
   for (const item of items) {
     const color = RARITY_COLORS[item.rarity] || '#fff'
     itemsHtml += `<div>
-      <div style="font-size:28px;animation:boxReveal 0.5s ease-out">${boxInfo.icon}</div>
+      <div style="font-size:28px;animation:boxReveal 0.5s ease-out">${gameIcon(item.category || item.slot, 32)}</div>
       <div class="box-result-item-name" style="color:${color}">${esc(item.name)}</div>
       <span class="box-result-rarity" style="background:${color};color:#000">${RARITY_NAMES[item.rarity] || item.rarity}</span>
     </div>`
   }
 
   overlay.innerHTML = `<div class="box-result-card">
-    <div class="box-result-type">${esc(boxInfo.name)}</div>
+    <div class="box-result-type">${boxIcon(result.box_type, 20)} ${esc(boxInfo.name)}</div>
     <div class="box-result-items">${itemsHtml}</div>
   </div>`
   overlay.addEventListener('click', () => overlay.remove())
@@ -699,9 +817,6 @@ const BOX_COLORS = {
   wooden: '#8d6e63', iron: '#78909c', golden: '#ffd54f',
   magic: '#ab47bc', legend: '#ff9800',
 }
-const BOX_ICONS = {
-  wooden: '📦', iron: '🗄️', golden: '✨', magic: '🔮', legend: '👑',
-}
 
 async function loadRoadmap() {
   try {
@@ -712,17 +827,13 @@ async function loadRoadmap() {
       const el = document.createElement('div')
       el.className = 'roadmap-box' + (i === 0 ? ' current' : i < 3 ? ' next' : '')
       el.style.background = BOX_COLORS[entry.box_type] || '#555'
-      el.textContent = BOX_ICONS[entry.box_type] || '📦'
+      el.innerHTML = boxIcon(entry.box_type, 16)
       el.title = entry.box_info?.name || entry.box_type
       roadmapRow.appendChild(el)
     })
   } catch {}
 }
 
-const RESOURCE_ICONS = {
-  order_crystal: '💎', creation_shard: '🔮', passion_spark: '🔥',
-  info_fragment: '🧩', social_spark: '⚡',
-}
 const RESOURCE_SHORT = {
   order_crystal: '秩序', creation_shard: '创造', passion_spark: '激情',
   info_fragment: '信息', social_spark: '社交',
@@ -739,7 +850,7 @@ async function loadResources() {
       if (val <= 0) continue
       const pip = document.createElement('span')
       pip.className = 'resource-pip'
-      pip.innerHTML = `<span class="r-icon">${RESOURCE_ICONS[t]}</span><span class="r-val">${formatNum(val)}</span>`
+      pip.innerHTML = `<span class="r-icon">${gameIcon(t)}</span><span class="r-val">${formatNum(val)}</span>`
       pip.title = RESOURCE_SHORT[t] + ': ' + val
       resourceRow.appendChild(pip)
     }
@@ -855,6 +966,7 @@ function setCatState(state) {
   if (catState === state) return
   catState = state
   wrapper.className = 'cat-wrapper cat-state-' + state
+  syncPose()
 }
 
 function recordKeyInput() {
@@ -881,7 +993,7 @@ setInterval(() => {
       recentKeys = recentKeys.filter(t => now - t < 2000)
       if (recentKeys.length / 2 < 3) setCatState('typing')
     }
-  } else if (catState === 'idle') {
+  } else if (catState === 'idle' && !activeFocus) {
     if (elapsed > SLEEPING_MS) setCatState('sleeping')
     else if (elapsed > SLEEPY_MS) setCatState('sleepy')
   } else if (catState === 'sleepy' && elapsed > SLEEPING_MS) {
@@ -906,6 +1018,56 @@ function scheduleBlink() {
 }
 scheduleBlink()
 
+/* ══ Focus, daily goals, and breaks ══ */
+const coachingEvents = []
+let coachingTimer
+const coachingBubble = document.getElementById('coachBubble')
+const coachIcons = { 'focus-finished': '✦', 'goal-reached': '★', 'rest-started': '☾', 'rest-finished': '☀' }
+
+function showNextCoachingEvent() {
+  const next = coachingEvents.shift()
+  if (!next) return
+  coachingBubble.dataset.event = next.event
+  coachingBubble.querySelector('.coach-icon').textContent = coachIcons[next.event]
+  document.getElementById('coachTitle').textContent = next.title
+  document.getElementById('coachText').textContent = next.body
+  coachingBubble.hidden = false
+  wrapper.dataset.coaching = next.event
+  coachingTimer = setTimeout(() => {
+    coachingBubble.hidden = true
+    delete wrapper.dataset.coaching
+    coachingTimer = undefined
+    showNextCoachingEvent()
+  }, 3800)
+}
+
+let scheduledRest = false
+let activeFocus
+function syncPose() {
+  updatePetRest(scheduledRest || (isPixelCat() && !activeFocus && catState === 'sleeping'))
+}
+api.onCatRest(value => {
+  if (scheduledRest && !value) {
+    lastInputTime = Date.now()
+    setCatState('idle')
+  }
+  scheduledRest = value
+  syncPose()
+})
+api.onCatFocus(run => {
+  if (activeFocus || run) {
+    lastInputTime = Date.now()
+    if (catState === 'sleeping' || catState === 'sleepy') setCatState('idle')
+  }
+  activeFocus = run
+  showPixelFocus(run)
+  syncPose()
+})
+api.onCatFeedback(event => {
+  coachingEvents.push(event)
+  if (!coachingTimer) showNextCoachingEvent()
+})
+
 /* ══ Achievement Popup ══ */
 api.onAchievementUnlocked((data) => {
   const ach = data.achievement
@@ -916,8 +1078,7 @@ api.onAchievementUnlocked((data) => {
   // Star particles
   for (let i = 0; i < 6; i++) {
     const star = document.createElement('div')
-    star.className = 'interaction-anim'
-    star.textContent = '⭐'
+    star.className = 'interaction-anim achievement-spark'
     star.style.cssText = `position:absolute;top:${20+Math.random()*40}%;left:${20+Math.random()*60}%;font-size:${12+Math.random()*10}px;animation:starBurst ${0.6+Math.random()*0.6}s ease-out forwards;pointer-events:none;z-index:900;`
     wrapper.appendChild(star)
     setTimeout(() => star.remove(), 1500)
@@ -926,7 +1087,8 @@ api.onAchievementUnlocked((data) => {
   // Banner
   const banner = document.createElement('div')
   banner.className = 'achieve-banner'
-  banner.textContent = `${ach.icon} ${ach.name}`
+  banner.innerHTML = achievementIconMarkup(ach.pixel_icon)
+  banner.append(document.createTextNode(ach.name))
   document.body.appendChild(banner)
   setTimeout(() => banner.remove(), 3200)
 })
@@ -936,14 +1098,14 @@ api.onInteraction((data) => {
   if (data.interaction_type === 'fish') {
     const el = document.createElement('div')
     el.className = 'interaction-anim fish-anim'
-    el.textContent = '🐟'
+    el.innerHTML = gameIcon('fish', 24)
     wrapper.appendChild(el)
     setTimeout(() => el.remove(), 1300)
   } else if (data.interaction_type === 'pet') {
     for (let i = 0; i < 3; i++) {
       const el = document.createElement('div')
       el.className = 'interaction-anim heart-anim'
-      el.textContent = '❤️'
+      el.innerHTML = gameIcon('heart', 20)
       el.style.cssText = `position:absolute;top:${10+i*12}%;left:${30+i*15}%;animation-delay:${i*0.15}s;`
       wrapper.appendChild(el)
       setTimeout(() => el.remove(), 1200)
@@ -951,7 +1113,7 @@ api.onInteraction((data) => {
   } else if (data.interaction_type === 'gift') {
     const el = document.createElement('div')
     el.className = 'interaction-anim gift-anim'
-    el.textContent = '🎁'
+    el.innerHTML = gameIcon('gift', 24)
     wrapper.appendChild(el)
     setTimeout(() => el.remove(), 1100)
   }
@@ -1051,5 +1213,6 @@ api.onWsMessage((msg) => {
   }
 })
 </script>
+<script src="agent-badge.js"></script>
 </body>
 </html>

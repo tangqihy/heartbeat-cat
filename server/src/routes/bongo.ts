@@ -1,9 +1,10 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
+import { outingUpdate } from '../services/outing'
 import { randomUUID } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
 import path from 'path'
 import db, { stmts } from '../db/index'
-import { checkAchievements } from '../services/achievements'
+import { achievementPixelIcon, getConsecutiveStreak, notifyAchievements } from '../services/achievements'
 import { broadcastToUser } from '../ws/hub'
 import { getUserSkillEffect, ensureLevel } from '../services/level'
 import { trackDailyActivity } from '../services/quests'
@@ -206,56 +207,59 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
 
   function triggerAchievementCheck(userId: string): void {
     try {
-      const unlocked = checkAchievements(userId)
-      for (const ach of unlocked) {
-        broadcastToUser(userId, {
-          type: 'achievement_unlocked',
-          achievement: ach,
-        })
-      }
+      notifyAchievements(userId)
     } catch (err) {
       app.log.error('[achievements] check failed: %s', (err as Error).message)
     }
   }
 
   // ── User registration ──
-  app.post<{ Body: { device_id: string; display_name: string; cat_color?: string } }>(
-    '/api/user/register',
-    async (req, reply) => {
-      const { device_id, display_name, cat_color } = req.body
-      if (!device_id || !display_name) {
-        return reply.code(400).send({ error: 'device_id and display_name required' })
-      }
+  const register = db.transaction((deviceId: string, name: string, color: string, savedUserId?: string) => {
+    stmts.insertPendingDevice.run({ id: deviceId, name })
+    const bound = stmts.getUserIdByDevice.get({ device_id: deviceId }) as { user_id: string | null }
+    if (bound.user_id) {
+      return { ok: true, user: stmts.getUserById.get({ id: bound.user_id }), existing: true }
+    }
 
-      const existing = stmts.getUserIdByDevice.get({ device_id }) as { user_id: string | null } | undefined
-      if (existing?.user_id) {
-        const user = stmts.getUserById.get({ id: existing.user_id })
+    if (savedUserId) {
+      const user = stmts.getUserById.get({ id: savedUserId })
+      if (user && !stmts.getDeviceByUser.get({ user_id: savedUserId })) {
+        stmts.bindDeviceToUser.run({ user_id: savedUserId, device_id: deviceId })
         return { ok: true, user, existing: true }
       }
+    }
 
-      let friendCode: string
-      for (let attempts = 0; ; attempts++) {
-        friendCode = generateFriendCode()
-        try {
-          const id = randomUUID()
-          const now = Math.floor(Date.now() / 1000)
-          stmts.insertUser.run({
-            id,
-            friend_code: friendCode,
-            display_name,
-            cat_color: cat_color ?? '#f5f5f5',
-            created_at: now,
-          })
-          stmts.bindDeviceToUser.run({ user_id: id, device_id })
-          stmts.upsertEnergy.run({ user_id: id, energy: 0 })
-          ensureLevel(id)
+    let friendCode = generateFriendCode()
+    for (let attempt = 0; stmts.getUserByFriendCode.get({ friend_code: friendCode }); attempt++) {
+      if (attempt >= 10) throw new Error('Failed to generate unique friend code')
+      friendCode = generateFriendCode()
+    }
+    const id = randomUUID()
+    stmts.insertUser.run({
+      id, friend_code: friendCode, display_name: name, cat_color: color,
+      created_at: Math.floor(Date.now() / 1000),
+    })
+    stmts.bindDeviceToUser.run({ user_id: id, device_id: deviceId })
+    stmts.upsertEnergy.run({ user_id: id, energy: 0 })
+    ensureLevel(id)
+    return { ok: true, user: stmts.getUserById.get({ id }), existing: false }
+  })
 
-          const user = stmts.getUserById.get({ id })
-          return { ok: true, user, existing: false }
-        } catch (e) {
-          if (attempts > 10) return reply.code(500).send({ error: 'Failed to generate unique friend code' })
-        }
-      }
+  app.post<{ Body: { device_id: string; display_name: string; cat_color?: string; saved_user_id?: string } }>(
+    '/api/user/register',
+    { schema: { body: {
+      type: 'object',
+      required: ['device_id', 'display_name'],
+      properties: {
+        device_id: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+        display_name: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+        cat_color: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$' },
+        saved_user_id: { type: 'string', maxLength: 100 },
+      },
+    } } },
+    async (req) => {
+      const { device_id, display_name, cat_color = '#f5f5f5', saved_user_id } = req.body
+      return register.immediate(device_id, display_name, cat_color, saved_user_id)
     },
   )
 
@@ -529,6 +533,16 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
     },
   )
 
+  app.post<{Body:{device_id:string;user_id:string;shown?:string}}>('/api/outing/pending', {
+    schema: {body:{type:'object',required:['device_id','user_id'],properties:{
+      device_id:{type:'string',minLength:1,maxLength:200},user_id:{type:'string',minLength:1,maxLength:200},
+      shown:{type:'string',minLength:1,maxLength:64},
+    }}},
+  }, async (req,reply) => {
+    const {device_id,user_id,shown}=req.body
+    return outingUpdate(device_id,user_id,shown) ?? reply.code(403).send({error:'Device not bound to user'})
+  })
+
   // ── Item catalog ──
   app.get('/api/items/catalog', async () => {
     return stmts.getCatalog.all()
@@ -543,6 +557,36 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
 
   // ── Equip / unequip ──
   const VALID_SLOTS = new Set(['hat', 'glasses', 'scarf', 'accessory', 'color', 'keyboard'])
+
+  type OutfitChange = { slot: string; item_id: string | null }
+  const applyOutfit = db.transaction((user_id: string, changes: OutfitChange[]) => {
+    for (const change of changes) {
+      const { slot, item_id } = change
+      if (item_id === null) continue
+      const item = stmts.getCatalogItem.get({ id: item_id }) as { category: string } | undefined
+      const owned = stmts.getUserItem.get({ user_id, item_id }) as { quantity: number } | undefined
+      if (item?.category !== slot || !owned || owned.quantity < 1) return null
+    }
+    for (const { slot, item_id } of changes) {
+      if (item_id === null) stmts.unequipSlot.run({ user_id, slot })
+      else stmts.equipItem.run({ user_id, slot, item_id })
+    }
+    return stmts.getEquipped.all({ user_id })
+  })
+
+  app.post<{ Body: { user_id: string; changes: OutfitChange[] } }>('/api/items/outfit', async (req, reply) => {
+    const { user_id, changes } = req.body ?? {}
+    if (typeof user_id !== 'string' || !user_id || !Array.isArray(changes) ||
+        !changes.length || changes.length > VALID_SLOTS.size ||
+        changes.some(c => !c || !VALID_SLOTS.has(c.slot) ||
+          !(c.item_id === null || (typeof c.item_id === 'string' && c.item_id.length > 0))) ||
+        new Set(changes.map(c => c.slot)).size !== changes.length) {
+      return reply.code(400).send({ error: 'Invalid outfit' })
+    }
+    const equipped = applyOutfit(user_id, changes)
+    if (!equipped) return reply.code(409).send({ error: 'Item not owned or mismatched slot' })
+    return { ok: true, equipped }
+  })
 
   app.post<{ Body: { user_id: string; slot: string; item_id?: string } }>(
     '/api/items/equip',
@@ -725,14 +769,22 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
   // ── Achievements API ──
 
   app.get('/api/achievements/catalog', async () => {
-    return stmts.getAchievementCatalog.all()
+    const rows = stmts.getAchievementCatalog.all() as Array<{ id: string }>
+    return rows.map(row => ({ ...row, pixel_icon: achievementPixelIcon(row.id) }))
   })
 
   app.get('/api/achievements/user', async (req, reply) => {
     const userId = resolveUserId(req)
     if (!userId) return reply.code(400).send({ error: 'user_id required' })
-    return stmts.getUserAchievements.all({ user_id: userId })
+    const rows = stmts.getUserAchievements.all({ user_id: userId }) as Array<{ achievement_id: string }>
+    return rows.map(row => ({ ...row, pixel_icon: achievementPixelIcon(row.achievement_id) }))
   })
+
+  const collectionCounts = db.prepare(`
+    SELECT ic.category, COUNT(DISTINCT ic.id) AS total, COUNT(DISTINCT ui.item_id) AS owned
+    FROM item_catalog ic LEFT JOIN user_items ui ON ui.item_id = ic.id AND ui.user_id = @user_id
+    GROUP BY ic.category
+  `)
 
   app.get('/api/achievements/progress', async (req, reply) => {
     const userId = resolveUserId(req)
@@ -745,6 +797,13 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
     const gifts = stmts.countInteractionsSent.get({ user_id: userId, type: 'gift' }) as { total: number }
     const days = stmts.countActiveDays.get({ user_id: userId }) as { total: number }
 
+    const level = stmts.getUserLevel.get({ user_id: userId }) as { level: number } | undefined
+    const collections: Record<string, number> = {}
+    for (const row of collectionCounts.all({ user_id: userId }) as Array<{ category: string; owned: number; total: number }>) {
+      collections[`owned_${row.category}`] = row.owned
+      collections[`total_items_${row.category}`] = row.total
+    }
+
     return {
       total_keyboard: totals.total_keyboard,
       total_mouse: totals.total_mouse,
@@ -753,6 +812,9 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
       friend_count: friends.total,
       gifts_sent: gifts.total,
       active_days: days.total,
+      consecutive_days: getConsecutiveStreak(userId),
+      level_reached: level?.level ?? 1,
+      ...collections,
     }
   })
 

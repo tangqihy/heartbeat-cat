@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import db, { stmts } from '../db/index'
 import { getUserLevel } from './level'
+import { broadcastToUser } from '../ws/hub'
 
 interface AchievementCondition {
   type: string
@@ -11,7 +14,24 @@ interface UnlockedAchievement {
   id: string
   name: string
   icon: string
+  pixel_icon: string
   reward_energy: number
+}
+
+const pixelIcons = new Map<string, string>()
+const iconFolder = path.resolve(__dirname, '../../data/achievement-icons')
+
+export function achievementPixelIcon(id: string): string {
+  const safeId = /^[a-z0-9-]+$/.test(id) ? id : 'default'
+  const cached = pixelIcons.get(safeId)
+  if (cached !== undefined) return cached
+  try {
+    const icon = 'data:image/png;base64,' + readFileSync(path.join(iconFolder, safeId + '.png')).toString('base64')
+    pixelIcons.set(safeId, icon)
+    return icon
+  } catch {
+    return safeId === 'default' ? '' : achievementPixelIcon('default')
+  }
 }
 
 export function checkAchievements(userId: string): UnlockedAchievement[] {
@@ -34,11 +54,17 @@ export function checkAchievements(userId: string): UnlockedAchievement[] {
       if (ach.reward_energy > 0) {
         stmts.upsertEnergy.run({ user_id: userId, energy: ach.reward_energy })
       }
-      newlyUnlocked.push({ id: ach.id, name: ach.name, icon: ach.icon, reward_energy: ach.reward_energy })
+      newlyUnlocked.push({ id: ach.id, name: ach.name, icon: ach.icon, pixel_icon: achievementPixelIcon(ach.id), reward_energy: ach.reward_energy })
     }
   }
 
   return newlyUnlocked
+}
+
+export function notifyAchievements(userId: string): void {
+  for (const achievement of checkAchievements(userId)) {
+    broadcastToUser(userId, { type: 'achievement_unlocked', achievement })
+  }
 }
 
 function evaluateCondition(userId: string, cond: AchievementCondition): boolean {
@@ -86,7 +112,7 @@ function evaluateCondition(userId: string, cond: AchievementCondition): boolean 
   }
 }
 
-function getConsecutiveStreak(userId: string): number {
+export function getConsecutiveStreak(userId: string): number {
   const rows = stmts.getConsecutiveDays.all({ user_id: userId }) as Array<{ date: string }>
   if (rows.length === 0) return 0
 

@@ -8,7 +8,7 @@
 
 | 项目 | 要求 |
 |------|------|
-| Node.js | 18.x 或以上 |
+| Node.js | 22.12 或以上 |
 | 操作系统 | Linux（推荐 Ubuntu 22.04）、macOS、Windows |
 | 磁盘空间 | 数据库约 1 MB / 10 万条 session（可忽略不计） |
 | 内存 | 最低 256 MB（单进程） |
@@ -33,16 +33,16 @@ npm run dev                # 开发模式（自动重载）
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|:----:|--------|------|
-| `API_KEY` | ✅ | — | 客户端鉴权密钥。推荐生成：`openssl rand -hex 32` |
+| `API_KEY` | 生产或非回环地址 | — | 所有数据 API 和 WebSocket 共用实例密钥。用 `openssl rand -hex 32` 生成 |
 | `PORT` | | `3000` | HTTP 监听端口 |
-| `HOST` | | `0.0.0.0` | 监听地址。`0.0.0.0` 表示接受所有来源 |
+| `HOST` | | `127.0.0.1` | 监听地址。可在同机使用 HTTPS 代理对外提供服务 |
 | `DATABASE_PATH` | | `./heartbeat.db` | SQLite 文件路径，相对于 server/ 目录 |
 
 **.env 示例：**
 ```dotenv
-API_KEY=a1b2c3d4e5f6...    # 用 openssl rand -hex 32 生成
+API_KEY=                         # 填入 openssl rand -hex 32 生成的密钥
 PORT=3000
-HOST=0.0.0.0
+HOST=127.0.0.1
 DATABASE_PATH=./heartbeat.db
 ```
 
@@ -177,9 +177,11 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ---
 
+仓库的 `v*` 标签会触发 GitHub 镜像和客户端构建。若配置了自动部署，`DEPLOY_KNOWN_HOSTS` 需保存经确认的服务器 SSH 主机密钥，`API_KEY` 使用 `openssl rand -hex 32` 生成的值。自动部署的容器同样通过服务器回环地址接入反向代理。
+
 ## API 参考
 
-所有时间戳均为 **Unix 秒级时间戳**。
+所有时间戳均为 **Unix 秒级时间戳**。除 `/health` 和页面资源外，启用密钥的实例需要对 API 和 WebSocket 握手发送 `Authorization: Bearer <API_KEY>`。
 
 ### POST /api/heartbeat
 
@@ -199,8 +201,11 @@ Content-Type: application/json
   "device_type": "windows",          // 可选：windows | linux | ios | unknown
   "app_name":    "Google Chrome",    // 必填，当前前台应用名称
   "app_title":   "GitHub - Chrome",  // 可选，窗口标题
-  "timestamp":   1700000000,         // 可选，缺省取服务器时间
-  "event":       "open",             // 可选：open | close（iOS 专用）
+  "timestamp":   1796817605,         // 可选，缺省取服务器时间
+  "interval_start": 1796817590,      // 可选，桌面端显式前台区间起点，timestamp 为区间终点
+  "segment_id":  "observation-id",    // 桌面端观察区间，空闲、暂停或重启后换新
+  "input_date":  "2026-12-09",        // 桌面端采集所在地的自然日，补传时使用采集日
+  "interaction_minutes": [1796817600], // 可选：发生过键鼠输入的分钟起始 Unix 秒，值须为 60 的倍数
   "input_events": {                  // 可选，本次间隔内的输入计数
     "keyboard": 42,
     "mouse": 8
@@ -215,9 +220,17 @@ Content-Type: application/json
 }
 ```
 
-**响应：** `{"ok": true}`
+同时发送 `timestamp` 和 `segment_id` 的桌面心跳会收到 `{"ok":true,"result":"accepted"}`。`duplicate` 表示该心跳已接收，`erased` 表示记录属于已删除的范围，`stale` 表示时间戳落后于已登记的心跳，或同一秒已有另一条记录。后三种结果均不会重复增加活动、键鼠或奖励。离线补传的每日资源统计使用 `input_date`，旧客户端未提供该字段时按采样时间的服务器本地日期统计。
+
+iOS 快捷指令可发送 `event: "open"` 或 `event: "close"`。iOS 和未提供区间标识的客户端继续收到 `{"ok":true}`。
+
+新版桌面端会先检查 `/health` 的 `heartbeat_receipts` 能力，再发送带稳定 `sample_id` 的心跳。服务端在同一个事务里入账并保存回执，成功响应会回传 `sample_id`。即使后续心跳已经入账，重试已处理的记录仍会返回 `duplicate`。被删除的区间优先返回 `erased`。
+
+提供 `interval_start` 时，`app_name` 对应整个 `[interval_start, timestamp)` 前台区间。端点使用 Unix 秒，区间最多 30 秒，并且不能跨入已删除的历史范围。新客户端和服务端应一起升级。日视图及周报都按浏览器提供的本地日界线切分前台区间，并分别统计结束了的交互分钟。
 
 ---
+
+`interaction_minutes` 只传去重后的 UTC 分钟起点，最多 6 项，每项须在采样所属分钟及此前 5 分钟之内。具备分钟采集能力的客户端可用空数组上报无输入，旧客户端省略此字段。SQLite 每台设备每分钟只保留是否发生过输入。日视图响应的 `interaction_minutes` 为整数或 `null`，周报响应的 `interaction.current` 和 `interaction.previous` 为星期一到星期日各 7 项。两种响应都只统计已结束的分钟；`null` 表示这个时段未收到分钟级记录。
 
 ### GET /api/devices
 
@@ -243,6 +256,7 @@ Content-Type: application/json
 |------|:----:|------|
 | `start` | ✅ | 起始 Unix 时间戳（秒） |
 | `end` | ✅ | 结束 Unix 时间戳（秒） |
+| `user_id` | | 仅查询指定猫咪档案关联的设备 |
 | `device_id` | | 指定设备；省略或填 `all` 表示全部设备 |
 
 **响应示例：**
@@ -257,7 +271,7 @@ Content-Type: application/json
 
 ### GET /api/usage/timeline
 
-获取时间范围内的原始 session 列表，用于甘特图展示。
+返回与范围相交的会话，并裁剪到查询起止时刻。跨边界会话的键鼠次数按时长分摊。
 
 **查询参数：** 同 `/api/usage/summary`
 
@@ -279,15 +293,22 @@ Content-Type: application/json
 
 ---
 
+### GET /api/usage/day-report
+
+需要 `start` 和 `end`（Unix 秒，最长 26 小时），可传入 `device_id` 筛选设备和 `usage_mode` 切换统计口径。响应的 `summary` 排除锁屏，`timeline` 保留裁剪到查询范围的原始设备会话。
+
+`usage_mode` 默认为 `device_sum`（逐设备累计）。`deduplicated` 表示将重叠秒数计到最近开始的前台会话，同一秒开始时按设备 ID 排序。输入次数在两种模式下均按设备相加。周报对比接口也支持这两个值，对两段统计区间采用同一口径。
+
 ### GET /api/usage/weekly
 
-获取一周内按天分组的使用统计，用于周视图堆叠柱状图。
+获取一周内按天分组的应用使用统计。
 
 **查询参数：**
 
 | 参数 | 必填 | 说明 |
 |------|:----:|------|
 | `week_start` | ✅ | 周一 00:00:00 的 Unix 时间戳（秒，由前端按本地时区计算） |
+| `day_bounds` | | 逗号分隔的 8 个本地日界线，从周一到次周周一，首个值等于 `week_start`。省略时按 24 小时切分 |
 | `device_id` | | 指定设备；省略或填 `all` 表示全部设备 |
 
 **响应示例：**
@@ -301,19 +322,35 @@ Content-Type: application/json
 
 `day_index` 从 0 开始，0 = 周一，6 = 周日。
 
+### GET /api/usage/weekly-comparison
+
+同时查询所选周及前一周。传入 `day_bounds` 和 `previous_day_bounds`，每个值为逗号分隔的 8 个本地日界线，同一实例的浏览器可按自己的时区生成。前一周的最后一个日界线必须等于所选周的首个日界线。
+
+`until` 和 `previous_until` 是各自统计的右开截止时间，均使用 Unix 秒。未结束的本周与前一周的相同星期和本地时刻对比。可用 `device_id` 同时筛选两段。响应包含 `current`、`previous`、`applications` 和 `categories`。
+
+### PUT /api/app-categories/override
+
+发送 `{"app_name":"Figma","category":"office"}` 保存手动分类。分类值为 `GET /api/app-categories` 中的分类键、表示手动未分类的 `null`，或恢复自动分类的 `"auto"`。同名应用的所有设备共用设置。周报对历史记录重新归组，之后采集的事件会按新分类计算资源，已发放的资源不回算。
+
 ---
 
 ## 数据库管理
 
 数据库是一个 SQLite 文件，默认位于 `server/heartbeat.db`。
 
+### 网页数据管理
+
+在看板打开「数据管理」，可以下载服务器 JSON 备份，再选择备份文件恢复。备份包括设备、活动记录、截图描述、猫咪档案、装扮、成就和应用分类。桌面本机的设置、专注记录、待补传队列、像素母版，以及服务器环境配置中的密钥需要另行保管。
+
+恢复会用备份替换服务器数据，支持当前备份格式的 64 MiB 以内文件。建议恢复前暂停采集并下载当前备份。较大的数据库可使用下文的 SQLite 备份方式。
+
+删除可以按单台设备的现有历史，或按浏览器时区的完整日期范围清除所有设备的活动。设备登记、装扮、成就和已获得的奖励保留。跨界的活动保留范围外的停留秒数，当时的标题及键鼠次数汇总无法准确拆分，因此从拆分后的记录中清除。按日期同时清理相同日历日期的每日输入和资源统计。按设备时，多台设备共用档案的旧每日汇总缺少设备归属，因此保留这类汇总。正在采集的设备仍可继续产生新记录，已删除范围内的迟到心跳会被忽略。
+
 ### 备份
 
-```bash
-# 方式一：直接复制文件（简单）
-cp server/heartbeat.db server/heartbeat.db.bak
+数据库使用 WAL。通过 SQLite 在线备份命令获取一致快照：
 
-# 方式二：SQLite 在线备份（安全，不影响正在运行的服务）
+```sh
 sqlite3 server/heartbeat.db ".backup server/heartbeat_$(date +%Y%m%d).db"
 ```
 
@@ -363,7 +400,7 @@ rm server/heartbeat.db
 A: 运行 `npm install`，或在 Linux 上执行 `npm install --build-from-source`
 
 **Q: 收到心跳但数据库没有数据**
-A: session 在会话结束后才写入数据库。连续使用同一应用时，session 保持在内存中；切换应用或超过 30 秒无心跳后才会落盘。可通过 `/api/usage/timeline` 验证（需要已完成的 session）。
+A: 服务端每次收到心跳都更新 SQLite。首个心跳时长为零，已有第二次有效心跳或收到 iOS 关闭事件后，时长会显示在看板。桌面端间隔超过 30 秒会另开会话，离线时间不会计入。
 
 **Q: 端口 3000 已被占用**
 A: 修改 `.env` 中的 `PORT`，同时更新所有客户端的 `SERVER_URL`。

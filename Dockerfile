@@ -1,22 +1,24 @@
 # --- Stage 1: Build web frontend ---
-FROM node:20-alpine AS web-build
+FROM node:22-alpine AS web-build
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY clients/windows/src/renderer/bongo-cat /app/clients/windows/src/renderer/bongo-cat
+COPY clients/windows/src/renderer/branding /app/clients/windows/src/renderer/branding
 RUN npm run build
 
 # --- Stage 2: Build server ---
-FROM node:20-alpine AS server-build
+FROM node:22-alpine AS server-build
 WORKDIR /app/server
-COPY server/package.json server/package-lock.json* ./
-RUN npm ci
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --ignore-scripts
 COPY server/ ./
 RUN npm run build
 
 # --- Stage 3: Production image ---
 # better-sqlite3 has native bindings; rebuild for the runtime platform.
-FROM node:20-alpine
+FROM node:22-alpine
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 

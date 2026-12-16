@@ -1,6 +1,7 @@
 name: Build & Release Client
 
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 
@@ -15,7 +16,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: clients/windows/package-lock.json
 
@@ -23,20 +24,26 @@ jobs:
         run: npm ci
         working-directory: clients/windows
 
-      - name: Build TypeScript
-        run: npx tsc
+      - name: Build desktop client
+        run: npm run build
         working-directory: clients/windows
 
       - name: Build Electron (Windows)
-        run: npx electron-builder --win
+        run: npx electron-builder --win --publish never
         working-directory: clients/windows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install and verify the Windows artifact
+        run: ./scripts/verify-windows-release.ps1 -ReleaseDir release
+        working-directory: clients/windows
+        shell: pwsh
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-build
+          if-no-files-found: error
           path: clients/windows/release/*.exe
 
   build-mac:
@@ -46,7 +53,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: clients/windows/package-lock.json
 
@@ -54,25 +61,31 @@ jobs:
         run: npm ci
         working-directory: clients/windows
 
-      - name: Build TypeScript
-        run: npx tsc
+      - name: Build desktop client
+        run: npm run build
         working-directory: clients/windows
 
       - name: Build Electron (macOS)
-        run: npx electron-builder --mac
+        run: npx electron-builder --mac --publish never
         working-directory: clients/windows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify macOS install artifacts
+        run: node scripts/verify-mac-release.cjs release arm64 x64
+        working-directory: clients/windows
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
           name: mac-build
+          if-no-files-found: error
           path: |
             clients/windows/release/*.dmg
             clients/windows/release/*.zip
 
   create-release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [build-windows, build-mac]
     runs-on: ubuntu-latest
     steps:

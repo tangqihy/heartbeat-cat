@@ -5,7 +5,9 @@ directories:
 
 asar: true
 asarUnpack:
+  - "dist/native/**"
   - "node_modules/uiohook-napi/**"
+  - "node_modules/koffi/build/koffi/darwin_*/**"
   - "node_modules/screenshot-desktop/**"
 
 files:
@@ -19,7 +21,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  icon: null
+  icon: src/renderer/branding/app-icon.png
   artifactName: "${productName}-${version}-win-${arch}.${ext}"
   extraResources:
     - from: src/main/get-foreground.ps1
@@ -36,7 +38,7 @@ mac:
       arch: [x64, arm64]
     - target: zip
       arch: [x64, arm64]
-  icon: null
+  icon: src/renderer/branding/app-icon.png
   artifactName: "${productName}-${version}-mac-${arch}.${ext}"
   category: public.app-category.productivity
   hardenedRuntime: true

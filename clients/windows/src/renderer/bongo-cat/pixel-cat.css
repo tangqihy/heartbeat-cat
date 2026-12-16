@@ -1,0 +1,231 @@
+.pet-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 220px;
+  font: 11px system-ui, sans-serif;
+  -webkit-app-region: no-drag;
+}
+
+.pet-controls select, .pet-controls input {
+  height: 24px;
+  min-width: 0;
+  padding: 0 6px;
+  font: inherit;
+  color: #f6ead6;
+  background: #2c3544;
+  border: 1px solid #59667a;
+  border-radius: 3px;
+}
+
+.pet-controls input { flex: 1; width: 100%; }
+.pet-controls input::placeholder { color: #d3c9b8; }
+.pet-controls select:focus-visible, .pet-controls input:focus-visible {
+  outline: 2px solid #e5aa6a;
+  outline-offset: 1px;
+}
+
+#catWrapper[data-appearance="classic"] #pixelCat,
+#catWrapper:not([data-appearance="classic"]) #catSvg,
+#catWrapper:not([data-appearance="golden"]) .golden-body,
+#catWrapper:not([data-appearance="bobtail"]) .bobtail-body,
+#catWrapper:not([data-appearance="custom"]) .custom-body { display: none; }
+
+#pixelCat {
+  display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  --paw-fur: #f0c28d;
+  --paw-shade: #c88a47;
+}
+
+[data-appearance="bobtail"] #pixelCat {
+  --paw-fur: #f6ead6;
+  --paw-shade: #c8ab91;
+}
+
+.pixel-paw-shape { fill: var(--paw-fur); stroke: #2d241f; stroke-width: 1; }
+.pixel-paw-toes { fill: var(--paw-shade); }
+.pixel-key-light { opacity: 0; }
+
+.pet-controls button {
+  height: 24px;
+  flex: none;
+  padding: 0 5px;
+  font: inherit;
+  color: #f6ead6;
+  background: #2c3544;
+  border: 1px solid #59667a;
+  border-radius: 3px;
+}
+
+.pet-controls button[aria-pressed="true"] { background: #874631; border-color: #d99577; }
+.pet-controls button:focus-visible { outline: 2px solid #e5aa6a; outline-offset: 1px; }
+
+.cat-wrapper:not([data-scarf="true"]) .pixel-scarf { display: none; }
+.pixel-asleep, .pixel-goal-stars { visibility: hidden; }
+[data-rest="true"] .pixel-awake { visibility: hidden; }
+[data-rest="true"] .pixel-asleep { visibility: visible; }
+
+/* The keyboard stays still through every pose. */
+#catWrapper.cat-wrapper > #pixelCat { animation: none; transform: none; }
+/* Idle shifts the chest and one paw by whole pixels without moving the keyboard. */
+#catWrapper:not([data-rest="true"], [data-waking], [data-coaching], [data-pixel-active], .cat-state-sleepy, .cat-state-sleeping, .cat-state-celebrate) {
+  & #pixelPosture { animation: pixelIdleBreath 3.6s steps(1) infinite; }
+  & #pixelPawRight { animation: pixelIdlePaw 8s steps(1) infinite; }
+}
+#catWrapper[data-rest="true"] #pixelPosture { animation: pixelBreathe 2.8s steps(1) infinite; }
+#catWrapper[data-rest="true"] #pixelPawLeft,
+#catWrapper[data-rest="true"] #pixelPawRight { transform: translateY(2px); }
+#catWrapper[data-waking="true"] #pixelPosture { animation: pixelWake .9s steps(1); }
+#catWrapper[data-waking="true"] .pixel-awake { animation: pixelOpenEyes .9s steps(1); }
+#catWrapper[data-waking="true"] .pixel-asleep { animation: pixelClosedPose .9s steps(1); }
+
+#catWrapper[data-coaching="focus-finished"]:not([data-rest="true"]):not([data-waking]) #pixelPosture {
+  animation: pixelNod 1.2s steps(1);
+}
+#catWrapper[data-coaching="focus-finished"]:not([data-rest="true"]) #pixelPawLeft,
+#catWrapper[data-coaching="focus-finished"]:not([data-rest="true"]) #pixelPawRight {
+  animation: pixelClap .55s steps(1) 2;
+}
+#catWrapper[data-coaching="focus-finished"]:not([data-rest="true"]) #pixelPawRight { animation-delay: .15s; }
+#catWrapper[data-coaching="goal-reached"]:not([data-rest="true"]):not([data-waking]) #pixelPosture {
+  animation: pixelJump .68s steps(1) 2;
+}
+#catWrapper[data-coaching="goal-reached"]:not([data-rest="true"]) #pixelPawLeft,
+#catWrapper[data-coaching="goal-reached"]:not([data-rest="true"]) #pixelPawRight {
+  animation: pixelCheer .68s steps(1) 2;
+}
+#catWrapper[data-coaching="goal-reached"] .pixel-goal-stars {
+  visibility: visible;
+  animation: pixelStars 1.8s steps(1) forwards;
+}
+
+@keyframes pixelIdleBreath {
+  0%, 70%, 100% { transform: none; }
+  26% { transform: translateY(-1px); }
+  50% { transform: translateY(-2px); }
+}
+@keyframes pixelIdlePaw {
+  0%, 72%, 85%, 100% { transform: none; }
+  75%, 81% { transform: translateY(-1px); }
+  78% { transform: translate(-1px, -2px); }
+}
+@keyframes pixelBreathe {
+  0%, 100% { transform: translateY(2px); }
+  50% { transform: translateY(3px); }
+}
+@keyframes pixelWake {
+  0% { transform: translateY(3px); }
+  28% { transform: translateY(1px); }
+  48% { transform: translateY(-3px); }
+  75% { transform: translateY(-1px); }
+  100% { transform: none; }
+}
+@keyframes pixelOpenEyes {
+  0% { visibility: hidden; }
+  28%, 100% { visibility: visible; }
+}
+@keyframes pixelClosedPose {
+  0% { visibility: visible; }
+  28%, 100% { visibility: hidden; }
+}
+@keyframes pixelNod {
+  0%, 60%, 100% { transform: none; }
+  25%, 80% { transform: translateY(2px); }
+}
+@keyframes pixelClap {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-3px); }
+  50% { transform: translateY(2px); }
+}
+@keyframes pixelJump {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(2px); }
+  40% { transform: translateY(-3px); }
+  65% { transform: translateY(-1px); }
+}
+@keyframes pixelCheer {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-9px); }
+  65% { transform: translateY(-5px); }
+}
+@keyframes pixelStars {
+  0%, 55% { transform: none; opacity: 1; }
+  25%, 75% { transform: translateY(-2px); opacity: .65; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #catWrapper #pixelCat * { animation: none !important; }
+}
+
+.custom-pet-status {
+  position: fixed;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  z-index: 1;
+  padding: 4px 6px;
+  border-radius: 3px;
+  color: #f6ead6;
+  background: #2c3544;
+  font: 10px/1.3 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#pixelPosture image:not(.pixel-scarf), #pixelPawLeft, #pixelPawRight { filter: var(--coat, none); }
+#pixelCat:not([data-calico=true]) #pixelPatch, [data-appearance=custom] #pixelPatch { display: none; }
+#pixelKeyCase { fill: var(--keyboard-case, #3b485d); }
+#pixelKeyCaps { fill: var(--keyboard-key, #617187); }
+.cat-wrapper #pixelCat[data-collar^="scarf-"] g.pixel-scarf { display: inline; }
+.cat-wrapper #pixelCat:is([data-collar="scarf-tie"], [data-collar="scarf-bowtie"]) g.pixel-scarf { display: none; }
+[data-collar="scarf-aurora"] #pixelShortScarfFront path:nth-child(2) { fill: #457993; }
+[data-collar="scarf-aurora"] #pixelShortScarfFront path:nth-child(3) { fill: #8de0c5; }
+[data-collar="scarf-rainbow"] #pixelShortScarfFront path:nth-child(2) { fill: url(#scarfStripes); }
+[data-collar="scarf-rainbow"] #pixelShortScarfFront path:nth-child(3) { fill: #ffeabd; }
+#pixelBlink, #pixelDoze, #pixelPlant { opacity: 0; }
+#catWrapper:not([data-rest=true], [data-waking], [data-coaching], [data-appearance=custom]) #pixelBlink {
+  animation: catBlink 6.8s steps(1) infinite;
+}
+#catWrapper[data-appearance=bobtail]:not([data-rest=true], [data-waking], [data-coaching]) #pixelBlink { animation-duration: 5.1s; }
+#catWrapper[data-appearance=bobtail]:not([data-rest=true],[data-pixel-active],[data-waking],[data-coaching]) #pixelPawLeft {
+  animation: pawShuffle 5.1s steps(1) infinite;
+}
+#catWrapper[data-appearance=golden]:not([data-rest=true],[data-pixel-active],[data-waking],[data-coaching]) #pixelPosture {
+  animation-duration: 4.6s;
+}
+#catWrapper[data-rest=true] #pixelDoze { opacity: 1; animation: pixelDream 2.8s steps(1) infinite; }
+#catWrapper:not([data-appearance=classic]) .zzz-bubble { display: none; }
+#catWrapper[data-rest=true] #pixelGlasses { transform: translateY(1px); }
+#catWrapper[data-waking] :is(#pixelPawLeft,#pixelPawRight) { animation: pawStretch .9s steps(1); }
+#catWrapper[data-growth]:not([data-rest=true]) #pixelPlant { opacity: 1; }
+[data-growth="0"] .leaf, [data-growth="0"] .bud, [data-growth="1"] .bud,
+#catWrapper:not([data-growth="3"]) .bloom { display: none; }
+[data-growth="3"] .bloom { animation: pixelBloom 4s steps(1) infinite; }
+@keyframes catBlink { 0%, 38%, 92% { opacity: 0; } 35%, 90% { opacity: 1; } }
+@keyframes pawShuffle { 0%, 55%, 70%, 100% { transform: none; } 58%, 65% { transform: translate(1px,-2px); } 62% { transform: translate(2px,-3px); } }
+@keyframes pawStretch { 0%, 100% { transform: none; } 20% { transform: translateY(2px); } 48% { transform: translateY(-5px); } 76% { transform: translateY(-2px); } }
+@keyframes pixelDream { 0% { transform: translateY(3px); opacity: .45; } 32% { transform: none; opacity: 1; } 70% { transform: translateY(-3px); opacity: .7; } 90%, 100% { opacity: 0; } }
+@keyframes pixelBloom { 0%, 80%,100% { transform: none; } 85%,95% { transform: translateY(-1px); } }
+
+/* Keep the chin and both paws in front of collars in all poses. */
+#catWrapper[data-appearance=bobtail] #pixelCollar { transform: translateY(-1px); }
+#catWrapper[data-rest=true] #pixelCollar { transform: translate(1px,1px); }
+#catWrapper[data-appearance=bobtail][data-rest=true] #pixelCollar { transform: translate(1px,-1px); }
+#catWrapper[data-appearance=custom] #pixelCat[data-collar^="scarf-"] image.custom-body.pixel-scarf { display: inline; }
+#catWrapper[data-appearance=custom] #pixelCollar { display: none; }
+#catWrapper:not([data-appearance=classic]) .sweat-drop { display: none; }
+#catWrapper.cat-state-fast:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture { animation: keyboardRush .42s steps(1) infinite; }
+@keyframes keyboardRush { 0%,100% { transform: none; } 25% { transform: translate(-1px,1px); } 75% { transform: translate(1px,1px); } }
+
+#catWrapper[data-appearance=golden].cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture,
+#catWrapper[data-appearance=bobtail].cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture {
+  animation: sleepyNod 3.8s steps(1) infinite;
+}
+#catWrapper.cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching],[data-appearance=custom]) #pixelBlink {
+  animation: sleepyEyes 3.8s steps(1) infinite;
+}
+@keyframes sleepyNod { 0%, 90%, 100% { transform: none; } 40% { transform: translateY(1px); } 58% { transform: translateY(2px); } }
+@keyframes sleepyEyes { 0%, 78%, 100% { opacity: 0; } 45% { opacity: 1; } }

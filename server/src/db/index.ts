@@ -18,6 +18,37 @@ db.exec(`
     last_seen INTEGER NOT NULL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS app_category_overrides (
+    app_key TEXT PRIMARY KEY,
+    category TEXT CHECK (category IN ('office', 'devtool', 'game', 'browser', 'chat'))
+  );
+
+  CREATE TABLE IF NOT EXISTS interaction_minutes (
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    minute_start INTEGER NOT NULL,
+    had_input INTEGER NOT NULL CHECK (had_input IN (0, 1)),
+    PRIMARY KEY (device_id, minute_start)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_interaction_minute ON interaction_minutes(minute_start);
+
+  CREATE TABLE IF NOT EXISTS heartbeat_receipts (
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    sample_id TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    interval_start INTEGER,
+    PRIMARY KEY (device_id, sample_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_heartbeat_receipts_time ON heartbeat_receipts(timestamp);
+
+  CREATE TABLE IF NOT EXISTS deleted_activity_ranges (
+    device_scope TEXT NOT NULL,
+    start_time INTEGER NOT NULL,
+    end_time INTEGER NOT NULL CHECK (end_time > start_time),
+    PRIMARY KEY (device_scope, start_time)
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id        TEXT    NOT NULL,
@@ -30,6 +61,15 @@ db.exec(`
     mouse_events     INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS active_sessions (
+    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    timeout_sec INTEGER NOT NULL,
+    segment_id TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sessions_end_time ON sessions(end_time);
 
   CREATE TABLE IF NOT EXISTS heartbeat_snapshots (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,6 +130,18 @@ db.exec(`
     added_at  INTEGER NOT NULL,
     PRIMARY KEY (user_id, friend_id)
   );
+
+  CREATE TABLE IF NOT EXISTS outing_progress (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    remaining INTEGER NOT NULL CHECK (remaining BETWEEN 1 AND 90)
+  );
+  CREATE TABLE IF NOT EXISTS outing_gifts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL REFERENCES item_catalog(id),
+    shown INTEGER NOT NULL DEFAULT 0 CHECK (shown IN (0,1))
+  );
+  CREATE INDEX IF NOT EXISTS idx_outing_pending ON outing_gifts(user_id,shown);
 
   CREATE TABLE IF NOT EXISTS user_energy (
     user_id      TEXT PRIMARY KEY,
@@ -259,6 +311,10 @@ try {
   // column already exists
 }
 
+if (!(db.pragma('table_info(active_sessions)') as Array<{ name: string }>).some(col => col.name === 'segment_id')) {
+  db.exec('ALTER TABLE active_sessions ADD COLUMN segment_id TEXT')
+}
+
 // Add last_box_opened_at column for 30-min cooldown
 try {
   db.exec(`ALTER TABLE user_energy ADD COLUMN last_box_opened_at INTEGER NOT NULL DEFAULT 0`)
@@ -275,13 +331,60 @@ try {
 } catch {}
 
 export const stmts = {
+  getHeartbeatReceipt: db.prepare('SELECT timestamp FROM heartbeat_receipts WHERE device_id = @device_id AND sample_id = @sample_id'),
+  insertHeartbeatReceipt: db.prepare(`
+    INSERT INTO heartbeat_receipts (device_id, sample_id, timestamp, interval_start)
+    VALUES (@device_id, @sample_id, @timestamp, @interval_start)
+  `),
+  findDeletedActivity: db.prepare(`
+    SELECT 1 FROM deleted_activity_ranges
+    WHERE device_scope IN ('', @device_id) AND start_time <= @timestamp AND end_time > @timestamp
+    LIMIT 1
+  `),
+  findDeletedActivityOverlap: db.prepare(`
+    SELECT 1 FROM deleted_activity_ranges
+    WHERE device_scope IN ('', @device_id) AND start_time < @end AND end_time > @start
+    LIMIT 1
+  `),
+  recordInteractionMinute: db.prepare(`
+    INSERT INTO interaction_minutes (device_id, minute_start, had_input)
+    VALUES (@device_id, @minute_start, @had_input)
+    ON CONFLICT(device_id, minute_start) DO UPDATE SET had_input = 1
+    WHERE excluded.had_input > interaction_minutes.had_input
+  `),
+
+  readDeviceInteractionMinutes: db.prepare(`
+    SELECT minute_start, had_input FROM interaction_minutes
+    WHERE device_id = @device_id AND minute_start >= @start AND minute_start < @end
+  `),
+
+  readInteractionMinutes: db.prepare(`
+    SELECT minute_start, had_input FROM interaction_minutes
+    WHERE minute_start >= @start AND minute_start < @end
+  `),
+
+  getCategoryOverride: db.prepare('SELECT category FROM app_category_overrides WHERE app_key = @app_key'),
+
+  setCategoryOverride: db.prepare(`
+    INSERT INTO app_category_overrides (app_key, category) VALUES (@app_key, @category)
+    ON CONFLICT(app_key) DO UPDATE SET category = excluded.category
+  `),
+
+  deleteCategoryOverride: db.prepare('DELETE FROM app_category_overrides WHERE app_key = @app_key'),
+
+  getDeviceLastSeen: db.prepare('SELECT last_seen FROM devices WHERE id = @id'),
+
+  insertPendingDevice: db.prepare(`
+    INSERT OR IGNORE INTO devices (id, name) VALUES (@id, @name)
+  `),
+
   upsertDevice: db.prepare(`
     INSERT INTO devices (id, name, type, last_seen)
     VALUES (@id, @name, @type, @last_seen)
     ON CONFLICT(id) DO UPDATE SET
       name      = excluded.name,
       type      = excluded.type,
-      last_seen = excluded.last_seen
+      last_seen = MAX(devices.last_seen, excluded.last_seen)
   `),
 
   insertSession: db.prepare(`
@@ -299,68 +402,55 @@ export const stmts = {
   `),
 
   getDevices: db.prepare(`
-    SELECT * FROM devices ORDER BY last_seen DESC
+    SELECT d.*, u.display_name AS profile_name
+    FROM devices d LEFT JOIN users u ON u.id = d.user_id
+    ORDER BY last_seen DESC
   `),
 
-  getUsageByDevice: db.prepare(`
-    SELECT app_name, SUM(duration) as total_duration,
-           SUM(keyboard_events) as total_keyboard, SUM(mouse_events) as total_mouse
-    FROM sessions
-    WHERE device_id = @device_id AND start_time >= @start AND start_time < @end
-    GROUP BY app_name
-    ORDER BY total_duration DESC
+  getActiveSession: db.prepare(`
+    SELECT sessions.*, active_sessions.timeout_sec, active_sessions.segment_id
+    FROM active_sessions JOIN sessions ON sessions.id = active_sessions.session_id
+    WHERE active_sessions.device_id = @device_id
   `),
 
-  getUsageAll: db.prepare(`
-    SELECT app_name, SUM(duration) as total_duration,
-           SUM(keyboard_events) as total_keyboard, SUM(mouse_events) as total_mouse
-    FROM sessions
-    WHERE start_time >= @start AND start_time < @end
-    GROUP BY app_name
-    ORDER BY total_duration DESC
+  setActiveSession: db.prepare(`
+    INSERT INTO active_sessions (device_id, session_id, timeout_sec, segment_id)
+    VALUES (@device_id, @session_id, @timeout_sec, @segment_id)
+    ON CONFLICT(device_id) DO UPDATE SET
+      session_id = excluded.session_id, timeout_sec = excluded.timeout_sec, segment_id = excluded.segment_id
   `),
 
-  getTimelineByDevice: db.prepare(`
-    SELECT device_id, app_name, app_title, start_time, end_time, duration,
-           keyboard_events, mouse_events
-    FROM sessions
-    WHERE device_id = @device_id AND start_time >= @start AND start_time < @end
-    ORDER BY start_time ASC
+  clearActiveSession: db.prepare('DELETE FROM active_sessions WHERE device_id = @device_id'),
+
+  updateSession: db.prepare(`
+    UPDATE sessions
+    SET end_time = @end_time, duration = @end_time - start_time, app_title = @app_title,
+        keyboard_events = keyboard_events + @keyboard, mouse_events = mouse_events + @mouse
+    WHERE id = @id
   `),
 
-  getTimelineAll: db.prepare(`
-    SELECT device_id, app_name, app_title, start_time, end_time, duration,
-           keyboard_events, mouse_events
+  deleteEmptySession: db.prepare('DELETE FROM sessions WHERE id = @id AND duration = 0'),
+
+  getOverlappingSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE start_time >= @start AND start_time < @end
-    ORDER BY device_id, start_time ASC
+    WHERE end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY device_id, start_time
   `),
 
-  getWeeklyByDevice: db.prepare(`
-    SELECT
-      CAST((start_time - @week_start) / 86400 AS INTEGER) AS day_index,
-      app_name,
-      SUM(duration)         AS total_duration,
-      SUM(keyboard_events)  AS total_keyboard,
-      SUM(mouse_events)     AS total_mouse
+  getOverlappingDeviceSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE device_id = @device_id
-      AND start_time >= @week_start AND start_time < @week_end
-    GROUP BY day_index, app_name
-    ORDER BY day_index, total_duration DESC
+    WHERE device_id = @device_id AND end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY start_time
   `),
 
-  getWeeklyAll: db.prepare(`
-    SELECT
-      CAST((start_time - @week_start) / 86400 AS INTEGER) AS day_index,
-      app_name,
-      SUM(duration)         AS total_duration,
-      SUM(keyboard_events)  AS total_keyboard,
-      SUM(mouse_events)     AS total_mouse
+  getOverlappingUserSessions: db.prepare(`
+    SELECT device_id, app_name, app_title, start_time, end_time, duration, keyboard_events, mouse_events
     FROM sessions
-    WHERE start_time >= @week_start AND start_time < @week_end
-    GROUP BY day_index, app_name
-    ORDER BY day_index, total_duration DESC
+    WHERE device_id IN (SELECT id FROM devices WHERE user_id = @user_id)
+      AND end_time > @start AND start_time < @end AND duration > 0
+    ORDER BY device_id, start_time
   `),
 
   // Diary / log queries
@@ -388,6 +478,8 @@ export const stmts = {
   getUserByFriendCode: db.prepare(`SELECT * FROM users WHERE friend_code = @friend_code`),
 
   bindDeviceToUser: db.prepare(`UPDATE devices SET user_id = @user_id WHERE id = @device_id`),
+
+  getDeviceByUser: db.prepare('SELECT id FROM devices WHERE user_id = @user_id LIMIT 1'),
 
   getUserIdByDevice: db.prepare(`SELECT user_id FROM devices WHERE id = @device_id`),
 
@@ -440,10 +532,12 @@ export const stmts = {
 
   getUserItems: db.prepare(`
     SELECT ui.item_id, ui.quantity, ui.obtained_at,
-           ic.name, ic.category, ic.rarity, ic.svg_ref
+           ic.name, ic.category, ic.rarity, ic.svg_ref,
+           COALESCE(ui.item_id = (SELECT item_id FROM outing_gifts WHERE user_id = @user_id
+                                  ORDER BY rowid DESC LIMIT 1), 0) AS latest_outing
     FROM user_items ui JOIN item_catalog ic ON ui.item_id = ic.id
     WHERE ui.user_id = @user_id
-    ORDER BY ic.rarity, ic.category
+    ORDER BY latest_outing DESC, ic.category, ic.name
   `),
 
   getUserItem: db.prepare(`

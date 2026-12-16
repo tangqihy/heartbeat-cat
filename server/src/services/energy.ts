@@ -10,7 +10,7 @@ interface InputEvents {
 export function accumulateEnergy(
   deviceId: string,
   inputEvents?: InputEvents,
-): void {
+) {
   if (!inputEvents) return
   const kb = Number(inputEvents.keyboard) || 0
   const ms = Number(inputEvents.mouse) || 0
@@ -31,14 +31,15 @@ export function accumulateEnergy(
   ensureLevel(userId)
   const prevLevel = (stmts.getUserLevel.get({ user_id: userId }) as { level: number })?.level ?? 1
   const levelResult = addExperience(userId, total)
-  if (levelResult.leveled_up) {
+  if (!levelResult.leveled_up) return
+  const newSystems = getNewlyUnlockedSystems(prevLevel, levelResult.new_level)
+  return () => {
     broadcastToUser(userId, {
       type: 'level_up',
       new_level: levelResult.new_level,
       skill_points_gained: levelResult.skill_points_gained,
     })
 
-    const newSystems = getNewlyUnlockedSystems(prevLevel, levelResult.new_level)
     if (newSystems.length > 0) {
       const config = getSystemUnlockConfig()
       const unlocked = newSystems.map(id => ({

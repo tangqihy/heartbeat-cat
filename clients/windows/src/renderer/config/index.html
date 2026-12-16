@@ -2,114 +2,355 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>My Heartbeat — 设置</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<title>Heartbeat Cat 设置</title>
+<link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
+<link rel="stylesheet" href="../branding/theme.css">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  background: #141414; color: #ddd;
+  background: var(--bg); color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 13px; padding: 24px;
 }
-h1 { font-size: 18px; color: #eee; margin-bottom: 20px; }
+h1 { font-size: 18px; color: var(--ink); margin-bottom: 20px; }
 .group { margin-bottom: 18px; }
-.group label { display: block; color: #888; font-size: 12px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.group label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
 .group input, .group select {
   width: 100%; padding: 8px 10px;
-  background: #1e1e1e; border: 1px solid #333; border-radius: 6px;
-  color: #ddd; font-size: 13px; outline: none;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  color: var(--ink); font-size: 13px; outline: none;
 }
-.group input:focus { border-color: #5470c6; }
+.group input:focus { border-color: var(--action); }
 .row { display: flex; gap: 12px; }
 .row .group { flex: 1; }
 .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
-.check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #5470c6; }
-.check-row label { color: #ccc; font-size: 13px; cursor: pointer; }
-.divider { border: none; border-top: 1px solid #2a2a2a; margin: 20px 0; }
+.check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--action); }
+.check-row label { color: var(--ink); font-size: 13px; cursor: pointer; }
+.divider { border: none; border-top: 1px solid var(--line); margin: 20px 0; }
 .btn {
   display: block; width: 100%; padding: 10px;
-  background: #5470c6; border: none; border-radius: 6px;
-  color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: var(--action); border: none; border-radius: 6px;
+  color: var(--action-ink); font-size: 14px; font-weight: 600; cursor: pointer;
   transition: background 0.15s;
 }
-.btn:hover { background: #4060b0; }
-.status { text-align: center; color: #73c0de; margin-top: 12px; font-size: 12px; min-height: 18px; }
+.btn:hover { background: var(--action); }
+.status { text-align: center; color: var(--sage); margin-top: 12px; font-size: 12px; min-height: 18px; }
 .ai-section { display: none; }
 .ai-section.visible { display: block; }
+.diagnostic { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.diagnostic h2 { display: inline-block; margin-right: 12px; font-size: 14px; }
+.check { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px; cursor: pointer; }
+.check:disabled { opacity: .55; cursor: default; }
+.check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.setup { margin: 0 0 18px; background: var(--surface); border-color: var(--line); color: var(--ink); }
+.pet-preview { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.pet-preview .group { flex: 1; min-width: 0; margin-bottom: 0; }
+.pet-preview label { color: var(--ink); }
+.pet-preview input { margin-top: 8px; }
+.pet-preview #pixelCat { width: 96px; height: 96px; }
+.setup p, .diagnostic-note { margin-top: 8px; line-height: 1.5; color: var(--muted); }
+.sync-details { display: grid; grid-template-columns: max-content 1fr; column-gap: 14px; row-gap: 6px; margin-top: 10px; }
+.sync-details dt { color: var(--muted); }
+.sync-details dd { overflow-wrap: anywhere; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.diagnostic-note.warning { color: var(--accent); }
+.privacy-note { color: var(--muted); line-height: 1.5; margin: -10px 0 18px; }
+body:not(.developer-mode) .developer-only { display: none; }
+.permissions { margin: 0 0 18px; }
+.permissions h2 { margin-bottom: 6px; }
+.permissions p { color: var(--muted); line-height: 1.5; }
+.permissions .check { margin-top: 8px; }
+#permissionHint { margin-top: 8px; }
+#checkResults { padding-left: 18px; line-height: 1.6; margin-top: 8px; }
+html { scroll-padding-bottom: 80px; }
+.diagnostic { padding: 16px; background: var(--surface); border-radius: 12px; }
+.diagnostic h2 { font-size: 15px; }
+#connection h2 { margin-bottom: 16px; }
+.pet-preview #catWrapper { background: url('../branding/window.svg') center bottom / cover; border-radius: 8px; }
+.check:hover:not(:disabled) { background: var(--surface-raised); }
+.btn:hover { filter: brightness(1.1); }
+.btn:disabled { opacity: .65; cursor: wait; }
+:is(button,select,input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.save-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 12px; margin-bottom: -12px; }
+.save-row .btn { width: auto; padding-inline: 20px; flex-shrink: 0; }
+.status { text-align: left; margin: 0; overflow-wrap: anywhere; }
+.status[data-pending=true] { color: var(--accent); }
+#petImageStatus { margin-block: 10px; }
 </style>
 </head>
 <body>
-  <h1>My Heartbeat 设置</h1>
+  <h1>Heartbeat Cat 设置</h1>
 
+  <section class="diagnostic setup" aria-labelledby="setupHeading">
+    <h2 id="setupHeading">设置桌宠</h2>
+    <div class="pet-preview">
+      <div id="catWrapper" class="cat-wrapper" data-appearance="golden" aria-hidden="true"><div id="pixelStageMount"></div></div>
+      <div class="group">
+        <label for="setupCat">桌宠外观</label>
+        <select id="setupCat" disabled>
+          <option value="golden">金渐层</option>
+          <option value="bobtail">短尾狸花</option>
+          <option value="classic" hidden>经典版</option>
+          <option value="custom" hidden>自定义猫咪</option>
+        </select>
+        <input id="setupTyping" type="text" aria-label="试打字预览" placeholder="在这里试打字" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <p id="petSetupHint" role="status">试打字预览猫咪动作。开启键鼠采集后，到其他应用里打字，再回来查看采集状态。</p>
+  </section>
+
+  <section class="diagnostic permissions" id="inputPermissions" aria-labelledby="permissionsHeading" hidden>
+    <h2 id="permissionsHeading">键鼠权限</h2>
+    <p id="permissionState" aria-live="polite"></p>
+    <button class="check" id="permissionBtn" type="button">设置键鼠权限</button>
+    <p id="permissionHint" aria-live="polite" hidden></p>
+  </section>
+
+  <section class="diagnostic permissions" aria-labelledby="diagnosticHeading">
+    <h2 id="diagnosticHeading">采集与同步</h2>
+    <dl class="sync-details">
+      <dt>采集状态</dt><dd id="captureState">正在读取…</dd>
+      <dt>键鼠活动</dt><dd id="inputActivity">正在读取…</dd>
+      <dt>最近同步</dt><dd id="lastSync">—</dd>
+      <dt>待补传</dt><dd id="pendingSync">—</dd>
+    </dl>
+    <p class="diagnostic-note" id="queueLimit"></p>
+    <p class="diagnostic-note warning" id="queueWarning" hidden></p>
+    <ul id="checkResults" aria-live="polite"></ul>
+    <div class="setup-actions">
+      <button class="check" id="checkBtn" type="button">检查连接</button>
+      <button class="check developer-only" id="copyDiagnostics" type="button">复制诊断</button>
+      <button class="check" id="openDashboard" type="button" disabled>打开今日看板</button>
+    </div>
+    <p class="diagnostic-note" id="diagnosticStatus" role="status" hidden></p>
+  </section>
+
+  <section class="diagnostic" id="connection">
+  <h2>连接与隐私</h2>
   <div class="row">
-    <div class="group">
-      <label>设备 ID</label>
+    <div class="group developer-only">
+      <label for="deviceId">设备 ID</label>
       <input id="deviceId" placeholder="windows-pc">
     </div>
     <div class="group">
-      <label>设备名称</label>
+      <label for="deviceName">设备名称</label>
       <input id="deviceName" placeholder="Windows PC">
     </div>
   </div>
 
   <div class="group">
-    <label>服务器地址</label>
+    <label for="serverUrl">服务器地址</label>
     <input id="serverUrl" placeholder="http://localhost:3000">
   </div>
 
   <div class="group">
-    <label>API Key</label>
+    <label for="apiKey">API Key</label>
     <input id="apiKey" type="password" placeholder="与服务端一致">
   </div>
 
-  <div class="group">
-    <label>心跳间隔（秒）</label>
-    <input id="heartbeatInterval" type="number" min="1" max="120" value="10">
+  <div class="group developer-only">
+    <label for="heartbeatInterval">心跳间隔（秒）</label>
+    <input id="heartbeatInterval" type="number" min="2" max="20" value="10">
   </div>
 
   <div class="check-row">
     <input type="checkbox" id="showBongoCat">
-    <label for="showBongoCat">显示 Bongo Cat 悬浮窗</label>
+    <label for="showBongoCat">显示桌宠悬浮窗</label>
   </div>
+
+  <div class="check-row">
+    <input type="checkbox" id="includeWindowTitle" aria-describedby="titleUpload">
+    <label for="includeWindowTitle">上报窗口标题</label>
+  </div>
+  <p class="privacy-note" id="titleUpload">默认关闭。启用后，前台窗口标题会随心跳发送到上方填写的 Heartbeat Cat 服务器，并保存在活动记录里。关闭后仍会统计前台应用名和时长。</p>
 
   <hr class="divider">
 
   <div class="check-row">
-    <input type="checkbox" id="aiEnabled">
+    <input type="checkbox" id="aiEnabled" aria-describedby="screenshotUpload">
     <label for="aiEnabled">启用 AI 截图描述</label>
   </div>
+  <p class="privacy-note" id="screenshotUpload">默认关闭。原始桌面截图会发给 Anthropic 生成描述（默认 api.anthropic.com，可由启动环境覆盖）。Heartbeat Cat 服务器只收到返回的文字描述和应用列表。即使关闭窗口标题上报，截图仍可能拍到标题或屏幕上的内容。</p>
 
   <div class="ai-section" id="aiSection">
     <div class="group">
-      <label>Anthropic API Key</label>
+      <label for="anthropicApiKey">Anthropic API Key</label>
       <input id="anthropicApiKey" type="password" placeholder="sk-ant-...">
     </div>
-    <div class="row">
+    <div class="row developer-only">
       <div class="group">
-        <label>AI 模型</label>
+        <label for="aiModel">AI 模型</label>
         <input id="aiModel" placeholder="claude-haiku-4-5-20251001">
       </div>
       <div class="group">
-        <label>截图频率（每N次心跳）</label>
+        <label for="aiScreenshotEvery">截图频率（每 N 次心跳）</label>
         <input id="aiScreenshotEvery" type="number" min="1" max="60" value="6">
       </div>
     </div>
   </div>
 
-  <button class="btn" id="saveBtn">保存</button>
-  <div class="status" id="status"></div>
+  <div class="save-row">
+    <div class="status" id="status" role="status"></div>
+    <button class="btn" id="saveBtn">保存设置</button>
+  </div>
+  </section>
+  <section class="diagnostic" aria-labelledby="petImageHeading">
+    <h2 id="petImageHeading">照片生成桌宠</h2>
+    <p class="diagnostic-note">选择「选照片并生成」时，选中的照片会直接发给 OpenAI Images API；生成的像素图保存在这台设备上。也可以导入透明 PNG，图片只在本机处理。</p>
+    <p id="petImageStatus" role="status"></p>
+    <div class="group">
+      <label for="petImageKey">OpenAI API Key</label>
+      <input id="petImageKey" type="password" autocomplete="off">
+    </div>
+    <button class="check" id="savePetImageKey" type="button">保存生成密钥</button>
+    <button class="check" id="clearPetImageKey" type="button">清除本机密钥</button>
+  </section>
+  <section class="diagnostic" aria-labelledby="developerHeading">
+    <h2 id="developerHeading">高级设置</h2>
+    <div class="setup-actions">
+      <label><input type="checkbox" id="developerMode" disabled> 开发者模式</label>
+      <button class="check developer-only" id="outing" type="button" title="仅演示动画，不会发放道具">立即出游</button>
+      <button class="check developer-only" id="openStudio" type="button">Pet Studio</button>
+      <button class="check developer-only" id="openDevTools" type="button">打开开发者工具</button>
+    </div>
+    <p id="developerStatus" class="diagnostic-note" role="status" hidden></p>
+  </section>
 
+
+<script src="../bongo-cat/pixel-outfit.js"></script>
+<script src="../bongo-cat/pixel-stage.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 const api = window.heartbeatAPI
 
+$('outing').onclick = async () => {
+  const status = $('developerStatus')
+  status.textContent = await api.previewOuting().catch(() => '无法开始出游，请重试')
+  status.hidden = false
+  clearTimeout(status.outingTimer)
+  status.outingTimer = setTimeout(() => { status.hidden = true }, 12000)
+}
+$('openStudio').onclick = () => api.openPetStudio()
+function applyDeveloperMode(enabled) {
+  $('developerMode').checked = enabled
+  document.body.classList.toggle('developer-mode', enabled)
+}
+
+$('developerMode').addEventListener('change', async () => {
+  const toggle = $('developerMode')
+  toggle.disabled = true
+  $('developerStatus').hidden = true
+  try {
+    applyDeveloperMode(await api.developerMode(toggle.checked))
+  } catch {
+    toggle.checked = !toggle.checked
+    $('developerStatus').textContent = '无法保存开发者模式，请重试。'
+    $('developerStatus').hidden = false
+  } finally {
+    toggle.disabled = false
+  }
+})
+$('openDevTools').addEventListener('click', () => void api.openDeveloperTools().catch(() => {
+  $('developerStatus').textContent = '暂时无法打开开发者工具。'
+  $('developerStatus').hidden = false
+}))
+
+function showPetImageStatus(status) {
+  $('petImageStatus').textContent = {
+    environment: '正在使用启动环境中的密钥。',
+    stored: '已加密保存到本机。',
+    missing: '尚未配置，可先导入透明 PNG。',
+  }[status]
+  $('clearPetImageKey').disabled = status !== 'stored'
+}
+
+async function changePetImageKey(clear) {
+  const field = $('petImageKey')
+  const value = clear ? '' : field.value.trim()
+  if (!clear && !value) return
+  $('savePetImageKey').disabled = true
+  $('clearPetImageKey').disabled = true
+  try {
+    showPetImageStatus(await api.petImageKey(value))
+    field.value = ''
+  } catch {
+    $('petImageStatus').textContent = '密钥未保存，请检查系统凭据存储后重试。'
+  } finally {
+    $('savePetImageKey').disabled = false
+  }
+}
+$('savePetImageKey').addEventListener('click', () => void changePetImageKey(false))
+$('clearPetImageKey').addEventListener('click', () => void changePetImageKey(true))
+void api.petImageKey().then(showPetImageStatus)
+
 const fields = ['deviceId','deviceName','serverUrl','apiKey','heartbeatInterval','anthropicApiKey','aiModel','aiScreenshotEvery']
+const connectionFields = ['serverUrl', 'apiKey', 'deviceId']
+let savedConnection
+let checkedConnection
+let connectionResult
+let checkRevision = 0
+let lastConnectionCheck = 0
+
+const readConnection = () => Object.fromEntries(connectionFields.map(field => [field, $(field).value.trim()]))
+const sameConnection = (a, b) => Boolean(a && b && connectionFields.every(field => a[field] === b[field]))
+
+function updateSetupCat(appearance) {
+  if (!appearance) return
+  const picker = $('setupCat')
+  picker.querySelector(`[value="${appearance}"]`).hidden = false
+  picker.value = appearance
+  $('catWrapper').dataset.appearance = appearance
+  $('catWrapper').hidden = appearance === 'classic'
+}
+
+api.onCatAppearance(async appearance => {
+  const art = await api.catArt()
+  applyCustomArt(art?.custom)
+  $('catWrapper').dataset.scarf = String(art?.scarf)
+  updateSetupCat(appearance)
+})
+$('setupCat').addEventListener('change', async () => {
+  const picker = $('setupCat')
+  picker.disabled = true
+  try {
+    updateSetupCat(await api.catAppearance(picker.value))
+  } catch {
+    picker.value = $('catWrapper').dataset.appearance
+    $('petSetupHint').textContent = '无法保存桌宠外观，请重试。'
+  } finally {
+    picker.disabled = false
+  }
+})
+
+let nextPaw = 'left'
+$('setupTyping').addEventListener('keydown', event => {
+  if (event.repeat || (!event.isComposing && event.key.length !== 1) || event.metaKey || event.ctrlKey) return
+  if (!$('catWrapper').hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    animatePixelTap(nextPaw)
+    nextPaw = nextPaw === 'left' ? 'right' : 'left'
+  }
+  const hint = '已试打。切换到其他应用输入，再回来查看「键鼠活动」。'
+  if ($('petSetupHint').textContent !== hint) $('petSetupHint').textContent = hint
+})
 
 async function load() {
   const cfg = await api.getConfig()
+  applyDeveloperMode(cfg.developerMode)
+  $('developerMode').disabled = false
   fields.forEach(f => { if ($(f)) $(f).value = cfg[f] ?? '' })
   $('showBongoCat').checked = cfg.showBongoCat ?? true
+  $('includeWindowTitle').checked = !!cfg.includeWindowTitle
   $('aiEnabled').checked = !!cfg.anthropicApiKey
+  savedConnection = readConnection()
+  const art = await api.catArt().catch(() => null)
+  $('catWrapper').dataset.scarf = String(art?.scarf)
+  if (art?.custom) {
+    applyCustomArt(art.custom)
+    $('setupCat').querySelector('[value="custom"]').hidden = false
+  }
+  updateSetupCat(cfg.catAppearance === 'custom' && !art?.custom ? 'golden' : cfg.catAppearance)
+  $('setupCat').disabled = false
   toggleAI()
 }
 
@@ -118,7 +359,16 @@ function toggleAI() {
 }
 $('aiEnabled').addEventListener('change', toggleAI)
 
+let editRevision = 0
+$('connection').addEventListener('input', () => {
+  editRevision++
+  $('status').dataset.pending = 'true'
+  $('status').textContent = '有未保存的更改'
+})
 $('saveBtn').addEventListener('click', async () => {
+  const revision = editRevision
+  $('status').textContent = '正在保存…'
+  const submittedConnection = readConnection()
   const data = {}
   fields.forEach(f => {
     const el = $(f)
@@ -126,15 +376,203 @@ $('saveBtn').addEventListener('click', async () => {
     data[f] = el.type === 'number' ? Number(el.value) : el.value
   })
   data.showBongoCat = $('showBongoCat').checked
+  data.includeWindowTitle = $('includeWindowTitle').checked
   if (!$('aiEnabled').checked) {
     data.anthropicApiKey = ''
   }
-  await api.saveConfig(data)
-  $('status').textContent = '已保存，配置已生效'
-  setTimeout(() => { $('status').textContent = '' }, 3000)
+  $('saveBtn').disabled = true
+  try {
+    const saved = await api.saveConfig(data)
+    savedConnection = { deviceId: saved.deviceId, serverUrl: saved.serverUrl, apiKey: saved.apiKey }
+    if (sameConnection(readConnection(), submittedConnection)) {
+      for (const [field, value] of Object.entries(savedConnection)) $(field).value = value
+    }
+    if (revision === editRevision) {
+      $('status').dataset.pending = 'false'
+      $('status').textContent = '已保存'
+    }
+    void checkSetup()
+    void updateDiagnostics()
+  } catch (error) {
+    $('status').dataset.pending = 'true'
+    $('status').textContent = error.message
+  } finally {
+    $('saveBtn').disabled = false
+  }
 })
 
-load()
+function updateDashboardLink() {
+  const confirmed = sameConnection(readConnection(), savedConnection) && sameConnection(checkedConnection, savedConnection)
+  $('openDashboard').disabled = !(confirmed && connectionResult?.server === 'ready' && connectionResult.lastSeen)
+}
+
+async function checkSetup(automatic = false) {
+  const revision = ++checkRevision
+  const connection = readConnection()
+  lastConnectionCheck = Date.now()
+  $('checkBtn').disabled = true
+  const list = $('checkResults')
+  if (!automatic) list.textContent = '正在检查…'
+  try {
+    const result = await api.checkSetup(connection)
+    if (revision !== checkRevision || !sameConnection(connection, readConnection())) return
+    checkedConnection = connection
+    connectionResult = result
+    const server = {
+      'invalid-url': '请填写完整的 HTTP 或 HTTPS 服务器地址。',
+      offline: '未连接到服务器，请检查地址或服务器是否已启动。',
+      unexpected: '此地址未返回 Heartbeat Cat 的服务响应。',
+      'invalid-key': '服务器可达。请检查 API Key 是否正确。',
+      ready: '服务器与 API Key 验证通过。',
+    }
+    const entries = [server[result.server]]
+    if (result.server === 'ready') {
+      entries.push(!sameConnection(connection, savedConnection) ? '保存后，客户端将使用这个连接。'
+        : result.lastSeen ? '服务器已收到这台设备的心跳。'
+        : '等待首条心跳。切换到另一个应用并操作几秒，状态会自动更新。')
+    }
+    if (automatic && list.childElementCount === entries.length &&
+        entries.every((message, index) => list.children[index].textContent === message)) return
+    list.replaceChildren(...entries.map(message => {
+      const row = document.createElement('li')
+      row.textContent = message
+      return row
+    }))
+  } catch {
+    if (revision === checkRevision) {
+      connectionResult = undefined
+      list.textContent = '检查未完成，请重试。'
+    }
+  } finally {
+    if (revision === checkRevision) {
+      $('checkBtn').disabled = false
+      updateDashboardLink()
+    }
+  }
+}
+
+let diagnosticsPending = false
+
+async function updateDiagnostics() {
+  if (diagnosticsPending) return
+  diagnosticsPending = true
+  try {
+    const status = await api.setupDiagnostics()
+    const capture = {
+      tracking: '采集中', paused: '隐私暂停', locked: '屏幕已锁定', suspended: '系统休眠',
+      idle: '空闲，等待活动', 'no-foreground': '等待前台应用',
+    }
+    $('captureState').textContent = capture[status.capture]
+    let inputActivity = '键鼠监听未就绪'
+    if (status.macPermissions?.inputMonitoring === false) inputActivity = '未授权输入监控'
+    else if (status.inputReady) inputActivity = status.lastInputAt
+      ? '本次启动最近输入 · ' + new Date(status.lastInputAt).toLocaleTimeString()
+      : '键鼠监听已就绪，本次启动尚无输入记录'
+    $('inputActivity').textContent = inputActivity
+
+    const serverSeen = sameConnection(checkedConnection, savedConnection) ? connectionResult?.lastSeen : 0
+    const syncTime = status.lastSync || (serverSeen || 0) * 1000
+    $('lastSync').textContent = syncTime ? new Date(syncTime).toLocaleString() : '等待首条心跳'
+    $('pendingSync').textContent = `${status.pending} 条`
+    $('queueLimit').textContent = status.oldestTimestamp
+      ? '最早待补传 · ' + new Date(status.oldestTimestamp * 1000).toLocaleString()
+      : '待补传记录存放在本机，按采集顺序发送。'
+    const warnings = []
+    const syncWarning = {
+      unauthorized: '服务器拒绝了授权。请检查 API Key，待补传记录仍保存在本机。',
+      unexpected: '服务器未返回新版心跳回执。请检查服务器地址或升级服务端，待补传记录仍保存在本机。',
+      retry: '暂时无法同步，客户端会稍后重试。',
+    }[status.syncProblem]
+    if (status.pending && syncWarning) warnings.push(syncWarning)
+    if (status.rejected) warnings.push(`有 ${status.rejected} 条记录暂无法入账，已单独保存在本机。`)
+    if (status.discarded) warnings.push(`旧版队列曾累计丢弃 ${status.discarded} 条心跳。`)
+    if (status.storageError) warnings.push('本机队列读取或写入失败。请检查剩余磁盘空间，暂勿退出客户端。')
+    $('queueWarning').textContent = warnings.join(' ')
+    $('queueWarning').hidden = !warnings.length
+  } catch {
+    $('captureState').textContent = '暂时无法读取本机采集状态'
+  } finally {
+    diagnosticsPending = false
+  }
+}
+
+function showDiagnosticStatus(message) {
+  $('diagnosticStatus').hidden = false
+  $('diagnosticStatus').textContent = message
+}
+
+$('copyDiagnostics').addEventListener('click', async () => {
+  try {
+    if (!(await api.copyDiagnostics())) throw new Error()
+    showDiagnosticStatus('已复制诊断信息。')
+  } catch {
+    showDiagnosticStatus('无法复制诊断信息，请重试。')
+  }
+})
+$('openDashboard').addEventListener('click', async () => {
+  try {
+    if (!(await api.openSetupDashboard())) throw new Error()
+  } catch {
+    showDiagnosticStatus('无法打开看板，请检查服务器地址。')
+  }
+})
+for (const field of connectionFields) {
+  $(field).addEventListener('input', () => {
+    $('checkResults').textContent = '连接设置有改动。保存后，新地址会用于采集和补传。'
+    updateDashboardLink()
+  })
+}
+
+let checkingPermissions = false
+let permissionActionTaken = false
+
+async function updateInputPermissions(request = false) {
+  if (checkingPermissions) return
+  checkingPermissions = true
+  const button = $('permissionBtn')
+  const hint = $('permissionHint')
+  button.disabled = true
+  try {
+    const result = request ? await api.openInputPermission() : await api.checkInputPermissions()
+    if (!result?.mac) return
+
+    const { inputMonitoring } = result.mac
+    const needsPermission = inputMonitoring !== true
+    const inputStatus = inputMonitoring === null ? '无法检查' : inputMonitoring ? '已开启' : '待开启'
+    const state = $('permissionState')
+    const permissions = `输入监控${inputStatus}。`
+    state.textContent = permissions + (needsPermission ? '' : result.ready ? '键鼠采集已就绪。' : '键鼠采集启动失败，请重新打开客户端。')
+    $('inputPermissions').hidden = false
+    button.textContent = needsPermission ? '开启输入监控' : '重试键鼠监听'
+    button.hidden = !needsPermission && result.ready
+    permissionActionTaken ||= request
+    hint.hidden = !permissionActionTaken || !needsPermission
+    if (!hint.hidden) {
+      hint.textContent = '在系统设置中开启 My Heartbeat。若列表中没有，点 + 添加。返回此窗口后会自动复查。'
+    }
+  } catch {
+    hint.hidden = false
+    hint.textContent = '无法打开权限设置，请重试。'
+  } finally {
+    checkingPermissions = false
+    button.disabled = false
+    void updateDiagnostics()
+  }
+}
+
+$('permissionBtn').addEventListener('click', () => void updateInputPermissions(true))
+window.addEventListener('focus', () => void updateInputPermissions())
+$('checkBtn').addEventListener('click', () => void checkSetup())
+void updateInputPermissions()
+void load().then(() => checkSetup()).catch(() => showDiagnosticStatus('无法读取客户端设置。'))
+setInterval(() => {
+  if (document.hidden) return
+  void updateDiagnostics()
+  if (!$('checkBtn').disabled && connectionResult?.server === 'ready' && !connectionResult.lastSeen &&
+      Date.now() - lastConnectionCheck >= 5_000 && sameConnection(readConnection(), savedConnection)) {
+    void checkSetup(true)
+  }
+}, 2_000)
 </script>
 </body>
 </html>

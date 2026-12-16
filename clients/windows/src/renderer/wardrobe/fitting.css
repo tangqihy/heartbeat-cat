@@ -1,0 +1,51 @@
+[hidden] { display: none !important; }
+body { font-family: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+:is(button,input,select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tabs { flex-wrap: wrap; }
+.tab { padding: 7px 12px; }
+.tab.active, #saveLook { background: var(--action); color: var(--action-ink); border-color: var(--action); }
+#closet.fitting { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: 16px; align-items: start; }
+#dressing { position: sticky; top: 8px; display: grid; gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 12px; }
+#dressing header { display: flex; align-items: center; justify-content: space-between; }
+#lookLabel, #lookStatus { color: var(--accent); }
+#dressing p, #noMatches, #craftMode { font-size: 12px; line-height: 1.55; }
+#dressing #catWrapper { border-radius: 8px; background: url('../branding/window.svg') center bottom / cover; overflow: hidden; }
+#dressing #pixelCat { max-width: 100%; height: auto; }
+#poses, .fit-actions, #filters { display: flex; gap: 4px; }
+#filters { flex-wrap: wrap; }
+#dressing :is(button,select), #findItems :is(input,button), #craftMode button, #retryItems {
+  background: var(--surface-raised); border: 1px solid var(--line); padding: 6px 8px; border-radius: 6px; font-size: 12px;
+}
+#dressing button { flex: 1; }
+#dressing #saveLook { background: var(--action); padding: 9px; font-weight: 700; }
+#closet button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+#closet button:hover:not(:disabled) { border-color: var(--accent); }
+#findItems { display: grid; gap: 8px; margin-bottom: 12px; }
+#itemSearch { width: 100%; min-width: 0; }
+#itemSearch::placeholder { color: var(--muted); }
+#closet .item-card { min-width: 0; box-shadow: none; overflow-wrap: anywhere; }
+.wear-state { display: block; font-size: 11px; font-weight: 700; color: var(--accent); }
+#craftMode { margin-bottom: 10px; }
+#dressing p:empty { display: none; }
+@media (max-width: 560px), (max-height: 480px) {
+  #closet.fitting { grid-template-columns: minmax(0,1fr); }
+  #dressing { position: static; }
+  #dressing #pixelCat { width: 144px; }
+}
+.item-icon svg { vertical-align: middle; image-rendering: pixelated; max-width: 100%; }
+#closet .item-name { font-size: 12px; font-weight: 600; }
+#closet .item-qty { font-size: 11px; }
+#closet .wear-state:empty { display: none; }
+#closet .item-card.equipped { border-color: var(--accent); }
+.craft-slot.filled { background: var(--surface-raised); }
+.craft-slot.target { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.craft-btn { background: var(--action); color: var(--action-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .item-card { transition: none; }
+  .item-card:hover { transform: none; }
+}
+
+.wear-state-gift { display:block; color:var(--accent); font-size:11px; margin-top:3px; }

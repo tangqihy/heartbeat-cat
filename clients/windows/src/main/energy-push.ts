@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron'
+import { localDateKey } from './activity-snapshot'
 import { getConfig } from './config-store'
 import * as bongoApi from './bongo-api'
 
@@ -25,41 +26,30 @@ export async function pushEnergyUpdate(): Promise<void> {
   }
 }
 
+let outfitRevision = 0
+let widgetOutfit: ((items: bongoApi.EquippedItem[]) => void) | undefined
+
+export function onWidgetOutfit(send: (items: bongoApi.EquippedItem[]) => void): void {
+  widgetOutfit = send
+}
+
+export function publishOutfit(items: bongoApi.EquippedItem[]): void {
+  outfitRevision++
+  if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
+    bongoCatWindowRef.webContents.send('equip-update', items)
+  }
+  widgetOutfit?.(items)
+}
+
 export async function pushEquipUpdate(): Promise<void> {
   const cfg = getConfig()
   if (!cfg.userId) return
-
+  const revision = outfitRevision
   try {
     const profile = await bongoApi.getUserProfile(cfg.userId)
-    if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
-      bongoCatWindowRef.webContents.send('equip-update', profile.equipped || [])
-    }
+    if (revision === outfitRevision) publishOutfit(profile.equipped || [])
   } catch {
-    // server might be down
-  }
-}
-
-/**
- * Push incremental input counts (from current heartbeat tick) to server.
- * Accepts the pre-reset counts so the heartbeat loop can reset local
- * counters independently.
- */
-export async function syncDailyInput(keyboard: number, mouse: number): Promise<void> {
-  const cfg = getConfig()
-  if (!cfg.userId) return
-  if (keyboard <= 0 && mouse <= 0) return
-
-  try {
-    const result = await bongoApi.pushDailyInput(cfg.userId, keyboard, mouse)
-    if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
-      bongoCatWindowRef.webContents.send('daily-input-update', {
-        keyboard: result.keyboard,
-        mouse: result.mouse,
-        date: result.date,
-      })
-    }
-  } catch {
-    // will retry next cycle
+    // Keep the last confirmed outfit while offline.
   }
 }
 
@@ -68,7 +58,7 @@ export async function fetchAndPushDailyInput(): Promise<void> {
   if (!cfg.userId) return
 
   try {
-    const result = await bongoApi.getDailyInput(cfg.userId)
+    const result = await bongoApi.getDailyInput(cfg.userId, localDateKey())
     if (bongoCatWindowRef && !bongoCatWindowRef.isDestroyed()) {
       bongoCatWindowRef.webContents.send('daily-input-update', {
         keyboard: result.keyboard,

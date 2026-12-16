@@ -1,0 +1,7 @@
+.pixel-badge { display: block; image-rendering: pixelated; flex-shrink: 0; }
+.pixel-badge-fallback {
+  width: 24px;
+  height: 24px;
+  background: #e4b777;
+  clip-path: polygon(25% 0, 75% 0, 75% 12.5%, 87.5% 12.5%, 87.5% 25%, 100% 25%, 100% 75%, 87.5% 75%, 87.5% 87.5%, 75% 87.5%, 75% 100%, 25% 100%, 25% 87.5%, 12.5% 87.5%, 12.5% 75%, 0 75%, 0 25%, 12.5% 25%, 12.5% 12.5%, 25% 12.5%);
+}

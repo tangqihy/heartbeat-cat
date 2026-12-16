@@ -1,9 +1,17 @@
 import { getConfig } from './config-store'
+import type { ActivitySession } from './activity-snapshot'
+
+export class ApiRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const cfg = getConfig()
-  const url = `${cfg.serverUrl}${path}`
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const url = `${cfg.serverUrl.replace(/\/$/, '')}${path}`
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`
 
   const res = await fetch(url, {
@@ -15,9 +23,14 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw new Error(`API ${method} ${path} → ${res.status}: ${text}`)
+    throw new ApiRequestError(res.status, `API ${method} ${path} → ${res.status}: ${text}`)
   }
   return res.json() as Promise<T>
+}
+
+export function getActivitySessions(deviceId: string, start: number, end: number): Promise<ActivitySession[]> {
+  const query = new URLSearchParams({ device_id: deviceId, start: String(start), end: String(end) })
+  return api<ActivitySession[]>(`/api/usage/timeline?${query}`)
 }
 
 // ── Types ──
@@ -135,10 +148,10 @@ export interface CatalystDef {
 
 // ── API calls ──
 
-export async function registerUser(deviceId: string, displayName: string, catColor?: string) {
+export async function registerUser(deviceId: string, displayName: string, savedUserId?: string) {
   return api<{ ok: boolean; user: UserInfo; existing: boolean }>(
     '/api/user/register', 'POST',
-    { device_id: deviceId, display_name: displayName, cat_color: catColor },
+    { device_id: deviceId, display_name: displayName, saved_user_id: savedUserId || undefined },
   )
 }
 
@@ -174,6 +187,12 @@ export async function getCatalog() {
 
 export async function getInventory(userId: string) {
   return api<InventoryItem[]>(`/api/items/inventory?user_id=${userId}`)
+}
+
+export type OutfitChange = { slot: string; item_id: string | null }
+
+export function saveOutfit(user_id: string, changes: OutfitChange[]) {
+  return api<{ ok: boolean; equipped: EquippedItem[] }>('/api/items/outfit', 'POST', { user_id, changes })
 }
 
 export async function equipItem(userId: string, slot: string, itemId?: string) {
@@ -238,19 +257,13 @@ export async function getDailyInput(userId: string, date?: string) {
   return api<DailyInput>(`/api/user/daily-input?user_id=${userId}${qs}`)
 }
 
-export async function pushDailyInput(userId: string, keyboard: number, mouse: number) {
-  return api<DailyInput & { ok: boolean }>(
-    '/api/user/daily-input', 'POST',
-    { user_id: userId, keyboard, mouse },
-  )
-}
-
 // Achievements
 export interface Achievement {
   id: string
   name: string
   description: string
   icon: string
+  pixel_icon?: string
   category: string
   condition: string
   reward_energy: number
@@ -262,6 +275,7 @@ export interface UserAchievement {
   name: string
   description: string
   icon: string
+  pixel_icon?: string
   category: string
   reward_energy: number
 }
@@ -445,4 +459,17 @@ export async function getCatalystConfig() {
 
 export async function getSystemUnlockConfig() {
   return api<SystemUnlockConfig>('/api/system-unlock-config')
+}
+
+export interface OutingGift {
+  id: string
+  item_id: string
+  category: string
+  name: string
+}
+export function pendingOuting(shown?: string) {
+  const {userId, deviceId} = getConfig()
+  return api<{gift: OutingGift | null}>('/api/outing/pending','POST',{
+    device_id:deviceId, user_id:userId, shown,
+  })
 }

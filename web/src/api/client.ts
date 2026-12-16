@@ -1,116 +1,200 @@
 const BASE = '/api'
+const KEY_STORAGE = 'heartbeat-cat.api-key'
 
 export interface Device {
   id: string
   name: string
   type: string
   last_seen: number
+  user_id: string | null
+  profile_name: string | null
 }
 
 export interface UsageSummary {
-  app_name:       string
+  app_name: string
   total_duration: number
   total_keyboard: number
-  total_mouse:    number
+  total_mouse: number
 }
 
 export interface Session {
-  device_id:       string
-  app_name:        string
-  app_title:       string | null
-  start_time:      number
-  end_time:        number
-  duration:        number
+  device_id: string
+  app_name: string
+  app_title: string | null
+  start_time: number
+  end_time: number
+  duration: number
   keyboard_events: number
-  mouse_events:    number
+  mouse_events: number
 }
 
-export interface WeeklyEntry {
-  day_index:      number
-  app_name:       string
-  total_duration: number
-  total_keyboard: number
-  total_mouse:    number
+export type UsageMode = 'device_sum' | 'deduplicated'
+
+export interface DayReport {
+  summary: UsageSummary[]
+  timeline: Session[]
+  interaction_minutes: number | null
 }
 
-async function get<T>(path: string, params: Record<string, string>): Promise<T> {
-  const qs  = new URLSearchParams(params).toString()
-  const res = await fetch(`${BASE}${path}?${qs}`, {
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`)
-  try {
-    return await res.json() as T
-  } catch {
-    throw new Error(`Failed to parse response from ${path}`)
+export interface WeeklyEntry extends UsageSummary {
+  day_index: number
+}
+
+export interface AppCategoryMeta {
+  name: string
+  resource: string
+  resource_name: string
+  icon: string
+  color: string
+}
+
+export interface AppClassification {
+  app_name: string
+  key: string
+  category: string | null
+  editable: boolean
+  overridden: boolean
+}
+
+export interface WeeklyComparison {
+  current: WeeklyEntry[]
+  previous: WeeklyEntry[]
+  interaction: { current: Array<number | null>; previous: Array<number | null> }
+  applications: AppClassification[]
+  categories: Record<string, AppCategoryMeta>
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`API error ${status}`)
   }
 }
 
+export function saveAccessKey(key: string): void {
+  if (key) sessionStorage.setItem(KEY_STORAGE, key)
+  else sessionStorage.removeItem(KEY_STORAGE)
+}
+
+async function response(path: string, options: RequestInit, override?: string, timeout = 10_000): Promise<Response> {
+  const key = override ?? sessionStorage.getItem(KEY_STORAGE)
+  const headers = new Headers(options.headers)
+  if (key) headers.set('Authorization', `Bearer ${key}`)
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers,
+    signal: AbortSignal.timeout(timeout),
+  })
+  if (!res.ok) {
+    if (res.status === 401 && override === undefined) window.dispatchEvent(new Event('heartbeat-unauthorized'))
+    throw new ApiError(res.status)
+  }
+  return res
+}
+
+async function request<T>(path: string, options: RequestInit, override?: string): Promise<T> {
+  return (await response(path, options, override)).json() as Promise<T>
+}
+
+function get<T>(path: string, params: Record<string, string> = {}, override?: string): Promise<T> {
+  const query = new URLSearchParams(params).toString()
+  return request<T>(`${path}${query ? '?' + query : ''}`, {}, override)
+}
+
+const range = (start: number, end: number, deviceId?: string) => ({
+  start: String(start), end: String(end), ...(deviceId ? { device_id: deviceId } : {}),
+})
+
+export type ActivityDeletion =
+  | { device_id: string }
+  | { start: number; end: number; first_date: string; last_date: string }
+
+export interface ActivityDeletionResult {
+  sessions: number
+  snapshots: number
+  minutes: number
+}
+
 export const api = {
-  getDevices: () =>
-    get<Device[]>('/devices', {}),
-
+  getDevices: (key?: string) => get<Device[]>('/devices', {}, key),
+  downloadBackup: async () => (await response('/data/backup', {}, undefined, 60_000)).blob(),
+  restoreBackup: async (file: File) => {
+    await response('/data/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Heartbeat-Confirm': 'restore' }, body: file,
+    }, undefined, 60_000)
+  },
+  deleteActivity: async (scope: ActivityDeletion): Promise<ActivityDeletionResult> => (await response('/data/activity', {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Heartbeat-Confirm': 'delete' },
+    body: JSON.stringify(scope),
+  }, undefined, 60_000)).json(),
   getUsageSummary: (start: number, end: number, deviceId?: string) =>
-    get<UsageSummary[]>('/usage/summary', {
-      start: String(start),
-      end:   String(end),
-      ...(deviceId ? { device_id: deviceId } : {}),
-    }),
-
+    get<UsageSummary[]>('/usage/summary', range(start, end, deviceId)),
+  getProfileUsageSummary: (start: number, end: number, userId: string) =>
+    get<UsageSummary[]>('/usage/summary', { ...range(start, end), user_id: userId }),
   getTimeline: (start: number, end: number, deviceId?: string) =>
-    get<Session[]>('/usage/timeline', {
-      start: String(start),
-      end:   String(end),
+    get<Session[]>('/usage/timeline', range(start, end, deviceId)),
+  getDayReport: (start: number, end: number, usageMode: UsageMode, deviceId?: string) =>
+    get<DayReport>('/usage/day-report', { ...range(start, end, deviceId), usage_mode: usageMode }),
+  getWeeklyComparison: (
+    week: { bounds: number[]; previousBounds: number[]; until: number; previousUntil: number },
+    usageMode: UsageMode,
+    deviceId?: string,
+  ) =>
+    get<WeeklyComparison>('/usage/weekly-comparison', {
+      day_bounds: week.bounds.join(','), previous_day_bounds: week.previousBounds.join(','),
+      until: String(week.until), previous_until: String(week.previousUntil), usage_mode: usageMode,
       ...(deviceId ? { device_id: deviceId } : {}),
     }),
-
-  getWeeklyUsage: (weekStart: number, deviceId?: string) =>
-    get<WeeklyEntry[]>('/usage/weekly', {
-      week_start: String(weekStart),
-      ...(deviceId ? { device_id: deviceId } : {}),
+  setAppCategory: (appName: string, category: string | null) =>
+    request<AppClassification>('/app-categories/override', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_name: appName, category }),
     }),
+
 }
 
-// Achievements
-export async function getAchievementCatalog() {
-  const res = await fetch(`${BASE}/achievements/catalog`)
-  return res.json()
+export interface CatalogAchievement {
+  id: string
+  name: string
+  description: string
+  icon: string
+  pixel_icon?: string
+  category: string
+  condition: string
+  reward_energy?: number
 }
 
-export async function getUserAchievements(userId: string) {
-  const res = await fetch(`${BASE}/achievements/user?user_id=${userId}`)
-  return res.json()
+export interface UserAchievement extends Omit<CatalogAchievement, 'id' | 'condition'> {
+  achievement_id: string
+  unlocked_at: number
 }
 
-export async function getAchievementProgress(userId: string) {
-  const res = await fetch(`${BASE}/achievements/progress?user_id=${userId}`)
-  return res.json()
+export interface LeaderboardEntry {
+  user_id: string
+  display_name: string
+  cat_color: string
+  keyboard_count: number
+  mouse_count: number
 }
 
-// Leaderboard
-export async function getLeaderboardDaily(userId: string, date?: string) {
-  const qs = date ? `&date=${date}` : ''
-  const res = await fetch(`${BASE}/leaderboard/daily?user_id=${userId}${qs}`)
-  return res.json()
+export interface InputEntry {
+  date: string
+  keyboard_count: number
+  mouse_count: number
 }
 
-export async function getLeaderboardWeekly(userId: string) {
-  const res = await fetch(`${BASE}/leaderboard/weekly?user_id=${userId}`)
-  return res.json()
-}
+export const getAchievementCatalog = () => get<CatalogAchievement[]>('/achievements/catalog')
+export const getUserAchievements = (userId: string) => get<UserAchievement[]>('/achievements/user', { user_id: userId })
+export const getAchievementProgress = (userId: string) =>
+  get<Record<string, number>>('/achievements/progress', { user_id: userId })
 
-// Stats
-export async function getHeatmap(userId: string) {
-  const res = await fetch(`${BASE}/stats/heatmap?user_id=${userId}`)
-  return res.json()
-}
+export const getLeaderboardDaily = (userId: string, date?: string) =>
+  get<LeaderboardEntry[]>('/leaderboard/daily', { user_id: userId, ...(date ? { date } : {}) })
+export const getLeaderboardWeekly = (userId: string) => get<LeaderboardEntry[]>('/leaderboard/weekly', { user_id: userId })
+export const getHeatmap = (userId: string) => get<InputEntry[]>('/stats/heatmap', { user_id: userId })
+export const getInputTrend = (userId: string, days = 30) =>
+  get<InputEntry[]>('/stats/input-trend', { user_id: userId, days: String(days) })
 
-export async function getInputTrend(userId: string, days = 30) {
-  const res = await fetch(`${BASE}/stats/input-trend?user_id=${userId}&days=${days}`)
-  return res.json()
-}
-
-// Resources
 export interface ResourceInfo {
   order_crystal: number
   creation_shard: number
@@ -135,23 +219,11 @@ export interface DailyResourceStat {
   resource_earned: number
 }
 
-export async function getUserResources(userId: string): Promise<{ resources: ResourceInfo }> {
-  const res = await fetch(`${BASE}/user/resources?user_id=${userId}`)
-  return res.json()
-}
-
-export async function getUserResourcesDaily(userId: string, date?: string): Promise<{ date: string; stats: DailyResourceStat[] }> {
-  const qs = date ? `&date=${date}` : ''
-  const res = await fetch(`${BASE}/user/resources/daily?user_id=${userId}${qs}`)
-  return res.json()
-}
-
-export async function getUserIntensity(userId: string): Promise<{ metrics: CategoryIntensity[] }> {
-  const res = await fetch(`${BASE}/user/intensity?user_id=${userId}`)
-  return res.json()
-}
-
-export async function getAppCategories(): Promise<{ categories: Record<string, { name: string; resource: string; resource_name: string; icon: string; color: string }>; mappings: Record<string, string> }> {
-  const res = await fetch(`${BASE}/app-categories`)
-  return res.json()
-}
+export const getUserResources = (userId: string) =>
+  get<{ resources: ResourceInfo }>('/user/resources', { user_id: userId })
+export const getUserResourcesDaily = (userId: string, date?: string) =>
+  get<{ date: string; stats: DailyResourceStat[] }>('/user/resources/daily', { user_id: userId, ...(date ? { date } : {}) })
+export const getUserIntensity = (userId: string) =>
+  get<{ metrics: CategoryIntensity[] }>('/user/intensity', { user_id: userId })
+export const getAppCategories = () =>
+  get<{ categories: Record<string, AppCategoryMeta>; mappings: Record<string, string> }>('/app-categories')

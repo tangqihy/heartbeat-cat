@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 52" shape-rendering="crispEdges">
+  <style>
+    .sky{fill:#374668}.hill{fill:#536185}.near{fill:#394666}.cloud{fill:#697197}.day{display:none}
+    @media(prefers-color-scheme:light){.sky{fill:#a6d5db}.hill{fill:#8fb5a5}.near{fill:#658e81}.cloud{fill:#fff6df}.day{display:block}.night{display:none}}
+  </style>
+  <path class="sky" d="M0 0h96v52H0z"/>
+  <path fill="#ffe2a4" class="night" d="M71 5h4v2h-2v5h2v2h5v2h-2v1h-7v-2h-2v-2h-1V9h1V7h2zM12 8h1v3h-1zM11 9h3v1h-3zM32 5h1v1h-1zM51 12h1v1h-1zM88 6h1v1h-1zM41 17h1v1h-1zM60 4h1v1h-1z"/>
+  <path class="day" fill="#ffdf84" d="M69 5h8v2h2v2h1v6h-2v2h-2v1h-7v-2h-2v-2h-1V9h1V7h2z"/>
+  <path class="cloud" d="M0 18h6v-2h4v-3h8v2h3v3h6v2H0zM29 10h3V8h5v1h3v2H29zM77 21h5v-3h7v-2h7v7H77z"/>
+  <path class="hill" d="M0 31h7v-3h5v-2h9v3h5v2h12v-4h8v-3h8v-3h5v3h6v3h7v3h14v-2h10v24H0z"/>
+  <path class="near" d="M0 34h6v2h9v-3h10v-2h8v4h13v2h12v-3h7v-2h11v-2h9v4h11v18H0z"/>
+  <path fill="#644153" d="M0 44h96v8H0z"/>
+  <path fill="#d89870" d="M0 45h96v3H0z"/>
+  <path fill="#965954" d="M0 49h96v2H0zM8 46h9v1H8zM80 47h9v1h-9z"/>
+</svg>

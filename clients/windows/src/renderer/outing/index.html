@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline'">
+<title>猫咪出游</title>
+<style>
+html,body { margin:0; overflow:hidden; pointer-events:none; background:transparent; }
+canvas,#gift,#note { position:absolute; top:0; left:0; image-rendering:pixelated; }
+#gift svg { width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 0 #fff4d5) drop-shadow(0 -1px 0 #fff4d5); }
+#note { font:600 13px system-ui;color:#ffefd0;background:#352839;border:2px solid #ffcd8a;
+  padding:5px 10px;white-space:nowrap;border-radius:6px; }
+#template { position:absolute;width:0;height:0;overflow:hidden }
+</style></head>
+<body><canvas width="136" height="112"></canvas>
+<div id="template"><template id="pixelStageMount"></template></div>
+<div id="gift" hidden></div><div id="note" hidden></div>
+<script src="../bongo-cat/pixel-stage.js"></script>
+<script src="../bongo-cat/pixel-outfit.js"></script>
+<script src="../bongo-cat/outfit-icon.js"></script>
+<script src="../pet-studio/turnaround.js"></script>
+<script src="journey.js"></script>
+<script src="player.js"></script></body></html>
