@@ -16,23 +16,24 @@
 </header>
 <main>
 <section class="panel player">
- <div class="tools"><strong>动作预览</strong><span class="sub">64 × 64 px</span>
+ <div class="tools"><strong>动作预览</strong><span class="sub" id="resolution">128 × 128 px</span>
  <div class="right"><button id="grid" aria-pressed="false">网格</button><button id="pins" aria-pressed="false">挂点</button>
  <select id="zoom" aria-label="缩放"><option value="3">3×</option><option value="5" selected>5×</option><option value="8">8×</option></select></div></div>
  <div class="stage" id="stage">
-   <div class="art" id="art"><canvas id="cat" width="64" height="64" tabindex="0" role="button" aria-label="抚摸猫咪"></canvas>
+   <div class="art" id="art"><canvas id="cat" width="128" height="128" tabindex="0" role="button" aria-label="抚摸猫咪"></canvas>
    <canvas id="overlay" width="320" height="320"></canvas></div>
  </div>
- <div class="tools"><div id="modes" class="group"><button data-mode="idle">待机</button><button data-mode="knead" aria-pressed="true">踩奶</button><button data-mode="pet">抚摸</button><button data-mode="sleep">小憩</button></div>
+ <div class="tools"><div id="modes" class="group"><button data-mode="idle">待机</button><button data-mode="knead" aria-pressed="true">踩奶</button><button data-mode="pet">抚摸</button><button data-mode="sleep">小憩</button><button data-mode="turn">转身</button><button data-mode="walk">行走</button><button data-mode="catch">扑抓</button><button data-mode="trip">出游</button></div>
  <button id="pause" class="right">暂停</button></div>
+ <div class="tools" id="transport" hidden><button id="direction">朝右 →</button><input type="range" id="seek" aria-label="动作时间" min="0" value="0"><output id="time"></output><select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
  <div id="frames" aria-label="逐帧预览"></div>
  <div class="foot"><span id="frame">01 / 12</span><span id="hint">点猫咪抚摸 · 在下方试打字</span></div>
 </section>
 <aside class="panel">
  <div class="tools"><strong>角色模板</strong><button id="reset" class="right">重置参数</button></div>
  <div class="profiles" id="profiles">
-  <button data-breed="golden" aria-pressed="true"><img src="../bongo-cat/sprites/golden.png" alt="">金渐层</button>
-  <button data-breed="bobtail"><img src="../bongo-cat/sprites/bobtail.png" alt="">短尾狸花</button>
+  <button data-breed="golden" aria-pressed="true"><canvas width="128" height="128"></canvas>金渐层</button>
+  <button data-breed="bobtail"><canvas width="128" height="128"></canvas>短尾狸花</button>
  </div>
  <div class="palette"><label><input type="color" id="coat">毛色</label><label><input type="color" id="eyes">瞳色</label><label><input type="color" id="pad">软垫</label></div>
  <h2>前爪与软垫</h2>
@@ -45,5 +46,5 @@
 </aside>
 </main>
 <footer><span id="status" role="status">正在加载像素模板…</span><span>Pet Studio  ·  01</span></footer>
-<script src="engine.js"></script><script src="studio.js"></script>
+<script src="engine.js"></script><script src="turnaround.js"></script><script src="../outing/journey.js"></script><script src="../bongo-cat/pixel-outfit.js"></script><script src="../bongo-cat/outfit-icon.js"></script><script src="clips.js"></script><script src="studio.js"></script>
 </body></html>

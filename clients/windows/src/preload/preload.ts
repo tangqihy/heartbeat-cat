@@ -41,6 +41,15 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
   copyDiagnostics: () => ipcRenderer.invoke('setup-copy-diagnostics'),
   openSetupDashboard: () => ipcRenderer.invoke('setup-open-dashboard'),
   developerMode: (enabled?: boolean) => ipcRenderer.invoke('developer-mode', enabled),
+  onGiftReceived: (cb: (gift: unknown) => void) => {
+    ipcRenderer.on('outing:received', (_,gift) => cb(gift))
+  },
+  openAgents: (ref?:string) => ipcRenderer.invoke('agents:open',ref),
+  onAgentBadge: (cb:(state:unknown)=>void) => {ipcRenderer.on('agents:badge',(_,s)=>cb(s))},
+  previewOuting: () => ipcRenderer.invoke('outing:preview'),
+  onOutingAway: (cb: (away:boolean) => void) => {
+    ipcRenderer.on('outing:away', (_,away) => cb(away))
+  },
   openPetStudio: () => ipcRenderer.invoke('studio:open'),
   onStudioPreview: (callback: (json: string | null) => void) => {
     ipcRenderer.on('studio:preview', (_event, json) => callback(json))
@@ -201,4 +210,15 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     ipcRenderer.on('resource-update', handler)
     return () => ipcRenderer.removeListener('resource-update', handler)
   },
+})
+
+ipcRenderer.on('outing:measure', () => {
+  const mount = document.getElementById('catWrapper')
+  const rect = mount?.querySelector('canvas')?.getBoundingClientRect()
+  const collar = document.getElementById('pixelCat')?.dataset.collar
+  ipcRenderer.send('outing:anchor', rect && !mount?.dataset.trial ? {
+    x:rect.x+rect.width/2, y:rect.y+rect.height*54/64, size:rect.width,
+    coat: document.getElementById('pixelCat')?.style.getPropertyValue('--coat'),
+    scarf: !!collar || mount?.dataset.scarf === 'true',
+  } : null)
 })

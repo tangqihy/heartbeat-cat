@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
+import { outingUpdate } from '../services/outing'
 import { randomUUID } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
 import path from 'path'
@@ -531,6 +532,16 @@ export async function bongoRoutes(app: FastifyInstance): Promise<void> {
       return txResult
     },
   )
+
+  app.post<{Body:{device_id:string;user_id:string;shown?:string}}>('/api/outing/pending', {
+    schema: {body:{type:'object',required:['device_id','user_id'],properties:{
+      device_id:{type:'string',minLength:1,maxLength:200},user_id:{type:'string',minLength:1,maxLength:200},
+      shown:{type:'string',minLength:1,maxLength:64},
+    }}},
+  }, async (req,reply) => {
+    const {device_id,user_id,shown}=req.body
+    return outingUpdate(device_id,user_id,shown) ?? reply.code(403).send({error:'Device not bound to user'})
+  })
 
   // ── Item catalog ──
   app.get('/api/items/catalog', async () => {

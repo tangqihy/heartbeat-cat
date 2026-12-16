@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>AI 任务与接入</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff9eb;color:#352939;font:13px system-ui}
+header{background:#332c40;color:#fff6e0;display:flex;align-items:center;gap:12px;padding:19px 20px;border-bottom:4px solid #f1b276}
+header svg{width:44px;flex:none}h1{margin:0 0 4px;font-size:17px}#summary{color:#ccebd9;font-size:12px}
+button{font:inherit;cursor:pointer;color:inherit;background:#fffdf6;border:1px solid #d5c6ae;border-radius:5px;padding:5px 10px}button:hover{border-color:#ab563a}button:disabled{opacity:.55}
+main{padding:16px 18px}h2{font-size:14px;margin:0 0 10px}section{background:#fffdf7;border:1px solid #e6d9c3;box-shadow:0 2px #eee2cb;border-radius:9px;overflow:hidden;margin-bottom:18px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px}.row+.row{border-top:1px solid #eee3cf}
+.label{flex:1;min-width:0}strong,small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}small,p{font-size:12px;color:#786b65;line-height:1.65}p{margin:7px 0}#tasks{max-height:230px;overflow:auto}#tasks:empty:after{content:"发起一次新对话，猫咪会在这里跟进任务";display:block;text-align:center;color:#827264;padding:28px 4px}
+.status{font-size:12px;font-weight:600;color:#786b65}.status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;background:currentColor}
+.running{color:#3e689b}.waiting,.failed,#error{color:#b34c21}.done{color:#237760}
+#tools{margin-bottom:12px}button.enable{background:#387363;color:white;border-color:#306450}#network{margin-left:auto;font-size:11px;color:#fff1c4}
+.setup{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.setup h2{margin:0}
+#setup{font-weight:600;min-width:104px}
+#review{padding:10px 12px;background:#fff0ce;border-left:3px solid #cc8044;font-size:12px;line-height:1.7;color:#694325}
+#review b{display:block;font-size:13px}
+#tools small{white-space:normal}
+#tasks{max-height:156px}
+#tools{margin-bottom:10px}
+#result:empty,#error:empty{display:none}
+#result{color:#236d57}
+button.row{width:100%;border:0;border-radius:0;text-align:left}
+button.row:hover{background:#ffefd6}
+#codexSettings{margin:0 0 0 auto}
+details{background:#f2eee2;padding:10px 12px;border-radius:7px;font-size:12px}
+summary{cursor:pointer;font-weight:600}
+code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:8px;background:#352e41;color:#ffe2a2}
+</style></head>
+<body><header><svg viewBox="0 0 24 22" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#221827" d="M1 1h4v2h3v2h8V3h3V1h4v17h-3v2H4v-2H1z"/>
+<path fill="#e79d61" d="M3 3h1v2h3v2h10V5h3V3h1v14h-3v1H6v-1H3z"/>
+<path fill="#fff1cb" d="M7 14h10v4H7z"/><path fill="#382335" d="M6 10h3v3H6zm9 0h3v3h-3zm-4 4h2v2h-2z"/>
+<path fill="#f8c482" d="M10 7h4v3h-4z"/></svg>
+<div><h1>AI 任务</h1><div id="summary">正在连接…</div></div><span id="network"></span></header>
+<main><div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:5px"><h2>当前与最近任务</h2><button id="demo">试播提醒</button></div><section id="tasks"></section>
+<div class="setup"><h2>工具接入</h2><button class="enable" id="setup">一键接入</button></div><section id="tools"></section>
+<p id="error" role="alert"></p>
+<p role="status" id="result"></p>
+<div id="review" hidden><b>Codex 需要你确认信任</b>在 Codex 的设置 → Hooks 或命令行 <strong style="display:inline">/hooks</strong> 审核 heartbeat-agent.cjs。切回这里会自动检查。</div>
+<p id="help"></p>
+<details id="dev"><summary>本地 API 与命令行</summary><p id="api"></p>
+<code>heartbeat-cat watch -- npm run build</code>
+<p>未设置命令别名时，可用 Node.js 直接运行</p><code id="cli"></code>
+<p>POST /v1/agent/events · 连接信息在 ~/.heartbeat-cat/agents/api.json，凭证请勿分享。</p>
+<code>{"provider":"my-agent","taskId":"job-1","status":"running","name":"构建"}</code>
+</details>
+<p>仅在本机跟进任务，退出即清空。不会读取历史对话或代你授权。</p>
+</main><script src="panel.js"></script></body></html>

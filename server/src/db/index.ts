@@ -131,6 +131,18 @@ db.exec(`
     PRIMARY KEY (user_id, friend_id)
   );
 
+  CREATE TABLE IF NOT EXISTS outing_progress (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    remaining INTEGER NOT NULL CHECK (remaining BETWEEN 1 AND 90)
+  );
+  CREATE TABLE IF NOT EXISTS outing_gifts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL REFERENCES item_catalog(id),
+    shown INTEGER NOT NULL DEFAULT 0 CHECK (shown IN (0,1))
+  );
+  CREATE INDEX IF NOT EXISTS idx_outing_pending ON outing_gifts(user_id,shown);
+
   CREATE TABLE IF NOT EXISTS user_energy (
     user_id      TEXT PRIMARY KEY,
     energy       INTEGER NOT NULL DEFAULT 0,
@@ -520,10 +532,12 @@ export const stmts = {
 
   getUserItems: db.prepare(`
     SELECT ui.item_id, ui.quantity, ui.obtained_at,
-           ic.name, ic.category, ic.rarity, ic.svg_ref
+           ic.name, ic.category, ic.rarity, ic.svg_ref,
+           COALESCE(ui.item_id = (SELECT item_id FROM outing_gifts WHERE user_id = @user_id
+                                  ORDER BY rowid DESC LIMIT 1), 0) AS latest_outing
     FROM user_items ui JOIN item_catalog ic ON ui.item_id = ic.id
     WHERE ui.user_id = @user_id
-    ORDER BY ic.rarity, ic.category
+    ORDER BY latest_outing DESC, ic.category, ic.name
   `),
 
   getUserItem: db.prepare(`

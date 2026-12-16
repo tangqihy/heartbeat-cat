@@ -1,3 +1,4 @@
+import { creditOuting } from './outing'
 import { stmts } from '../db/index'
 import type { UsageMode } from './usage-report'
 
@@ -24,7 +25,8 @@ export function recordInputMinutes(deviceId: string, timestamp: number, minutes:
   }
   for (const minute of minutes) {
     if (!stmts.findDeletedActivity.get({ ...device, timestamp: minute })) {
-      stmts.recordInteractionMinute.run({ ...device, minute_start: minute, had_input: 1 })
+      const result = stmts.recordInteractionMinute.run({ ...device, minute_start: minute, had_input: 1 })
+      if (result.changes) creditOuting(deviceId,minute)
     }
   }
 }

@@ -11,7 +11,7 @@ const tables = [
   'user_items', 'user_equipped', 'friends', 'user_energy', 'daily_input_stats',
   'user_achievements', 'interactions', 'daily_interaction_limits', 'user_level',
   'user_skills', 'user_quests', 'user_tokens', 'daily_activity', 'user_resources',
-  'daily_resource_stats', 'user_box_roadmap',
+  'daily_resource_stats', 'user_box_roadmap', 'outing_progress', 'outing_gifts',
 ] as const
 
 type Cell = string | number | null
@@ -51,7 +51,7 @@ export function restoreBackup(backup: unknown): boolean {
   const validated: Cell[][][] = []
   for (const table of backupTables) {
     const data = rowsByTable[table.name]
-    if (data === undefined && table.name === 'heartbeat_receipts') {
+    if (data === undefined && ['heartbeat_receipts','outing_progress','outing_gifts'].includes(table.name)) {
       validated.push([]) // Backup files made before durable heartbeat receipts.
       continue
     }

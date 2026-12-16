@@ -34,3 +34,21 @@
 .pet-hud .level-row:disabled::after { visibility: hidden; }
 #catWrapper[data-trial=true] > :not(canvas) { display: none !important; }
 #catWrapper[data-trial=true] > canvas { display: block; width: 192px; height: 192px; image-rendering: pixelated; }
+
+/* Only the focus plant, sleep marks and celebration stars remain on the SVG plane. */
+#catWrapper[data-knead] > canvas { display:block; width:192px; height:192px; image-rendering:pixelated; }
+#catWrapper[data-knead] > #pixelCat {
+  position:absolute; inset:0; z-index:1; pointer-events:none;
+}
+#catWrapper[data-knead] #pixelCat > :not(defs,.pixel-goal-stars,#pixelPlant,#pixelDoze) { display:none; }
+#catWrapper[data-knead] #pixelPosture, #catWrapper[data-knead] #pixelPosture * { animation:none !important; }
+
+#catWrapper[data-away] > #pixelCat { display:none !important; }
+#agentBadge{position:fixed;z-index:90;top:40px;right:12px;cursor:pointer;border:2px solid #28202e;background:#393144;color:#fff3d8;padding:5px 8px;box-shadow:inset 0 2px #65566b,0 2px #231e2833;font:600 12px system-ui;clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px))}
+#agentBadge:before{content:"";display:inline-block;width:7px;height:7px;background:#81dbca;margin-right:6px}
+#agentBadge[data-kind=waiting]:before,#agentBadge[data-kind=failed]:before{background:#ffb566}
+#agentBadge[data-kind=done]:before{background:#b6f19c}
+#agentBadge:not([data-kind=running]){right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;top:32px}
+html.cat-only #agentBadge{top:3px}
+@media(prefers-reduced-motion:no-preference){#agentBadge[data-kind=waiting]:before{animation:agent-pulse 1s steps(2) infinite alternate}}
+@keyframes agent-pulse{to{opacity:.45}}

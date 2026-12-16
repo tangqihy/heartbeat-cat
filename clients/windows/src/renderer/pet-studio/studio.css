@@ -58,3 +58,14 @@ output{text-align:right;font:12px ui-monospace,monospace;color:var(--muted)}
  .stage{justify-items:safe center}
 }
 @media(max-width:719px){main{grid-template-columns:minmax(0,1fr)}header{flex-wrap:wrap}.sub{display:none}.panel{padding:12px}nav{flex-wrap:wrap}#frames{grid-template-columns:repeat(6,minmax(0,1fr))}.tools{gap:4px}.tools button{padding:6px}.player{min-width:0}.stage{justify-items:safe center}}
+.profiles canvas{width:46px;height:46px}
+#modes{flex-wrap:wrap}
+#modes button{padding:6px 9px}
+#transport{gap:10px}
+#transport button,#transport output{white-space:nowrap}
+#transport input{flex:1;min-width:40px}
+#frames button{overflow:hidden}
+#frames canvas{display:block}
+#art{justify-self:safe center}
+#cat{display:block}
+#pins:disabled{cursor:default;opacity:.45}

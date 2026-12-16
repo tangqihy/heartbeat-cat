@@ -1,3 +1,5 @@
+import { agentHub } from './agents'
+import { startOuting, stopOuting, outingBusy } from './outing'
 import { createCustomPet, imageKeyStatus, petAppearanceView, saveImageKey } from './custom-pet'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, screen, type IpcMainInvokeEvent } from 'electron'
 import path from 'path'
@@ -17,6 +19,7 @@ import { startRoutineTimer } from './routine-timer'
 import { initSteam, activateAchievement, shutdownSteam } from './steam'
 
 let configWindow:   BrowserWindow | null = null
+let agents: ReturnType<typeof agentHub>
 let bongoCatWindow: BrowserWindow | null = null
 let wardrobeWindow: BrowserWindow | null = null
 let friendsWindow:  BrowserWindow | null = null
@@ -140,6 +143,7 @@ function showBongoCat(): void {
   bongoCatWindow.webContents.on('did-finish-load', () => {
     applyCatLayout()
     bongoCatWindow?.showInactive()
+    agents.publish()
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(getConfig().routine.rest))
     bongoCatWindow?.webContents.send('cat:focus-state', getConfig().focus.active)
     void pushEquipUpdate()
@@ -240,6 +244,7 @@ async function ensureUserRegistered(): Promise<void> {
 if (!app.requestSingleInstanceLock()) app.quit()
 else app.whenReady().then(async () => {
   const cfg = loadConfig()
+  agents=agentHub(()=>bongoCatWindow)
   registerActivityWidget(showConfigWindow)
   initializeCapture(refreshWidgetControls)
   app.on('second-instance', showConfigWindow)
@@ -267,6 +272,9 @@ else app.whenReady().then(async () => {
     if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', send)
     else send()
   }
+  ipcMain.handle('outing:preview', event => {
+    if (isSettingsSender(event)) return startOuting(bongoCatWindow)
+  })
   ipcMain.handle('studio:open', event => {
     if (!isSettingsSender(event) || !getConfig().developerMode) return false
     if (studio) { studio.show(); return true }
@@ -297,7 +305,7 @@ else app.whenReady().then(async () => {
     if (!isSettingsSender(event) || typeof enabled !== 'boolean') return
     const mode = saveConfig({ developerMode: enabled }).developerMode
     updateDeveloperMenu(Menu.getApplicationMenu()?.items ?? [], mode)
-    if (!mode) studio?.close()
+    if (!mode) { stopOuting(); studio?.close() }
     if (!mode) for (const win of BrowserWindow.getAllWindows()) win.webContents.closeDevTools()
     bongoCatWindow?.webContents.send('developer-mode-updated', mode)
     return mode
@@ -379,6 +387,7 @@ else app.whenReady().then(async () => {
     }
     const updated = saveConfig(partial)
     if (registrationKey(updated) !== registrationKey(previous)) {
+      stopOuting()
       refreshActivityWidget()
       publishOutfit([])
       wardrobeWindow?.reload()
@@ -706,6 +715,8 @@ else app.whenReady().then(async () => {
 
   // System tray
   createTray({
+    onAgents: agents.open,
+    onOuting: () => startOuting(bongoCatWindow),
     onLayout: patch => {
       saveConfig({ floating: { ...getConfig().floating, ...patch } })
       if (patch.widgetScale !== undefined) resizeActivityWidget()
@@ -747,6 +758,43 @@ else app.whenReady().then(async () => {
 
   // Auto-register user for gamification
   await ensureUserRegistered()
+
+  // Gifts are already owned. A retry only replays an unacknowledged presentation.
+  let pollingGift = false
+  let seen: {key:string; id:string} | undefined
+  let notified: string | undefined
+  function canPerform() {
+    const cfg = getConfig()
+    return !outingBusy() && !trial && !cfg.focus.active && !cfg.routine.rest &&
+      bongoCatWindow?.isVisible() && getCaptureState().status === 'tracking' &&
+      (cfg.catAppearance === 'golden' || cfg.catAppearance === 'bobtail')
+  }
+  async function pollGift() {
+    const key = registrationKey(getConfig())
+    if (pollingGift || registeredKey !== key || !getConfig().userId) return
+    pollingGift = true
+    try {
+      const {gift} = await bongoApi.pendingOuting(seen?.key === key ? seen.id : undefined)
+      if (registrationKey(getConfig()) !== key) return
+      seen = undefined
+      if (!gift) return
+      if (notified !== gift.id) {
+        notified = gift.id
+        wardrobeWindow?.webContents.send('outing:received',gift)
+      }
+      if (!canPerform()) return
+      startOuting(bongoCatWindow, {gift, returned() {
+        if (key === registrationKey(getConfig())) {
+          seen = {key,id:gift.id}
+          void pollGift()
+        }
+      }})
+    } catch { /* Retry after reconnection, including a lost acknowledgement. */ }
+    finally { pollingGift = false }
+  }
+  const giftTimer = setInterval(() => void pollGift(), 12000)
+  void pollGift()
+  app.once('before-quit', () => { clearInterval(giftTimer); stopOuting() })
 
   const registrationTimer = setInterval(() => void ensureUserRegistered(), 15_000)
   app.once('before-quit', () => clearInterval(registrationTimer))

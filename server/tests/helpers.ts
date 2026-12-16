@@ -4,6 +4,8 @@ export { buildApp } from '../src/app'
 export function cleanUserData(): void {
   db.pragma('foreign_keys = OFF')
   db.exec(`
+    DELETE FROM outing_gifts;
+    DELETE FROM outing_progress;
     DELETE FROM user_achievements;
     DELETE FROM user_equipped;
     DELETE FROM user_items;

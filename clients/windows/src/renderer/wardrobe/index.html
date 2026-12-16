@@ -478,18 +478,17 @@ function render() {
 
 function renderInventory(el) {
   if (inventory.length === 0) {
-    el.innerHTML = '<div class="empty">还没有物品，去敲键盘积攒能量开宝箱吧！</div>'
+    el.innerHTML = '<div class="empty">有键鼠互动的分钟会累计，猫咪出游带回的物品会自动收在这里。</div>'
     return
   }
   el.innerHTML = '<div class="grid">' + inventory.map(item => {
-    const color = rarityColors[item.rarity] || '#aaa'
     const inCraft = getSelectedCount(item.item_id)
     return `
       <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}">
-        <span class="rarity-dot" style="background:${color}"></span>
         <div class="item-icon">${outfitIcon(item)}</div>
         <div class="item-name">${esc(item.name)}</div>
-        <div class="item-qty">${rarityNames[item.rarity] || ''} × ${item.quantity}${inCraft ? ' · 已选 ' + inCraft : ''}</div>
+        <div class="item-qty">× ${item.quantity}${inCraft ? ' · 已选 ' + inCraft : ''}</div>
+        ${item.latest_outing ? '<span class="wear-state-gift">最近带回</span>' : ''}
         <span class="wear-state"></span>
       </button>
     `
@@ -1080,7 +1079,21 @@ function renderTabs() {
 }
 
 </script>
+<script src="../bongo-cat/outfit-icon.js"></script>
 <script src="fitting.js"></script>
-<script>void loadData()</script>
+<script>
+api.onGiftReceived(async gift => {
+  try {
+    inventory = await api.bongoGetInventory()
+    if (currentTab === 'inventory') {
+      renderInventory(document.getElementById('content'))
+      refreshFitting()
+      filterInventory()
+    }
+    document.getElementById('lookStatus').textContent = '猫咪带回了「' + gift.name + '」，已收入衣柜。'
+  } catch { /* The next inventory request includes the server-side grant. */ }
+})
+void loadData()
+</script>
 </body>
 </html>

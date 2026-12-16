@@ -12,7 +12,7 @@
 html, body { background: transparent; overflow: hidden; user-select: none; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100vh; padding-bottom: 8px; }
 
-html.cat-only body > :not(#catsRow),
+html.cat-only body > :not(#catsRow):not(#agentBadge),
 html.cat-only #catsRow > :not(#catWrapper),
 html.cat-only .zzz-bubble { display: none !important; }
 
@@ -287,6 +287,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 <link rel="stylesheet" href="pet-hud.css">
 </head>
 <body>
+<button id="agentBadge" title="查看 AI 任务" aria-live="polite" hidden></button>
 <div id="coachBubble" class="coach-bubble" role="status" hidden>
   <span class="coach-icon" aria-hidden="true"></span>
   <div><strong id="coachTitle"></strong><span id="coachText"></span></div>
@@ -435,6 +436,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 <script src="../branding/achievement-icon.js"></script>
 <script src="pixel-outfit.js"></script>
 <script src="pixel-stage.js"></script>
+<script src="../pet-studio/turnaround.js"></script>
 <script src="../pet-studio/engine.js"></script>
 <script src="pet-trial.js"></script>
 <script src="pixel-cat.js"></script>
@@ -493,6 +495,7 @@ function tapPaw(side) {
 }
 
 function mouseReact() {
+  if (petTrial.click()) return
   if (isPixelCat()) { animatePixelClick(); return }
   earL.classList.add('wiggle'); earR.classList.add('wiggle')
   eyeL.classList.add('squint'); eyeR.classList.add('squint')
@@ -600,9 +603,9 @@ api.onEnergyUpdate((data) => {
 })
 
 function playTyping() {
+  recordKeyInput()
   if (!petTrial.press()) tapPaw(nextPaw)
   nextPaw = nextPaw === 'left' ? 'right' : 'left'
-  recordKeyInput()
 }
 
 function updateTypingPreview(enabled) {
@@ -683,6 +686,7 @@ function resetCatColor() {
 
 async function renderEquipment(equipped) {
   drawPixelOutfit(equipped)
+  petTrial.dress()
   equipLayer.innerHTML = ''
   let hasKeyboard = false
   resetCatColor()
@@ -1209,5 +1213,6 @@ api.onWsMessage((msg) => {
   }
 })
 </script>
+<script src="agent-badge.js"></script>
 </body>
 </html>

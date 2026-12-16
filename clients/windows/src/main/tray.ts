@@ -3,6 +3,8 @@ import { getConfig, scaleOptions, type FloatingSettings } from './config-store'
 import path from 'path'
 
 export interface TrayCallbacks {
+  onAgents: () => void
+  onOuting: () => void
   onLayout: (patch: Partial<FloatingSettings>) => void
   onSettings:       () => void
   onToggleBongoCat: () => void
@@ -96,8 +98,10 @@ export function showCatMenu(window: Electron.BrowserWindow) {
   const cb = quickActions
   if (!cb || window.isDestroyed()) return
   Menu.buildFromTemplate([
+    { label: '立即出游（预览）', visible: getConfig().developerMode, click: cb.onOuting },
     ...layoutItems(cb),
     { type: 'separator' },
+    { label: 'AI 任务与接入…', click: cb.onAgents },
     { label: '背包 / 衣柜', click: cb.onWardrobe },
     { label: '每日专注目标…', click: cb.onGoal },
     { label: '设置…', click: cb.onSettings },
@@ -113,6 +117,7 @@ function buildTrayMenu(cb: TrayCallbacks) {
     { label: '每日专注目标…', click: cb.onGoal },
     { label: '采集与隐私…', click: cb.onPrivacy },
     { label: '设置',                click: cb.onSettings },
+    { label: 'AI 任务与接入…', click: cb.onAgents },
     { label: '背包 / 衣柜',        click: cb.onWardrobe },
     { label: '好友',                click: cb.onFriends },
     { type: 'separator' },

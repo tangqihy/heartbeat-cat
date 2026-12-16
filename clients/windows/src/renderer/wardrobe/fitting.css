@@ -47,3 +47,5 @@ button:disabled { cursor: default; opacity: .55; }
   .item-card { transition: none; }
   .item-card:hover { transform: none; }
 }
+
+.wear-state-gift { display:block; color:var(--accent); font-size:11px; margin-top:3px; }

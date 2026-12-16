@@ -210,6 +210,7 @@ html { scroll-padding-bottom: 80px; }
     <h2 id="developerHeading">高级设置</h2>
     <div class="setup-actions">
       <label><input type="checkbox" id="developerMode" disabled> 开发者模式</label>
+      <button class="check developer-only" id="outing" type="button" title="仅演示动画，不会发放道具">立即出游</button>
       <button class="check developer-only" id="openStudio" type="button">Pet Studio</button>
       <button class="check developer-only" id="openDevTools" type="button">打开开发者工具</button>
     </div>
@@ -223,6 +224,13 @@ html { scroll-padding-bottom: 80px; }
 const $ = (id) => document.getElementById(id)
 const api = window.heartbeatAPI
 
+$('outing').onclick = async () => {
+  const status = $('developerStatus')
+  status.textContent = await api.previewOuting().catch(() => '无法开始出游，请重试')
+  status.hidden = false
+  clearTimeout(status.outingTimer)
+  status.outingTimer = setTimeout(() => { status.hidden = true }, 12000)
+}
 $('openStudio').onclick = () => api.openPetStudio()
 function applyDeveloperMode(enabled) {
   $('developerMode').checked = enabled

@@ -460,3 +460,16 @@ export async function getCatalystConfig() {
 export async function getSystemUnlockConfig() {
   return api<SystemUnlockConfig>('/api/system-unlock-config')
 }
+
+export interface OutingGift {
+  id: string
+  item_id: string
+  category: string
+  name: string
+}
+export function pendingOuting(shown?: string) {
+  const {userId, deviceId} = getConfig()
+  return api<{gift: OutingGift | null}>('/api/outing/pending','POST',{
+    device_id:deviceId, user_id:userId, shown,
+  })
+}
