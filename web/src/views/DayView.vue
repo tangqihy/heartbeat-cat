@@ -157,7 +157,7 @@ async function load(): Promise<void> {
     interactionMinutes.value = report.interaction_minutes ?? null
   } catch {
     if (id !== request) return
-    error.value = '加载失败，请检查服务器连接'
+    error.value = '加载失败，请稍后重试'
     summary.value = []
     sessions.value = []
     interactionMinutes.value = null

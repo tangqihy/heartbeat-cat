@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Heartbeat Cat 是一款像素猫桌宠，陪你敲键、专注、休息，在自己的服务器上回顾每一天。支持 macOS 和 Windows。">
-<title>Heartbeat Cat · 陪你敲键的像素猫</title>
-<link rel="icon" href="bongo-cat/sprites/golden.png">
+<title>猫盐 Heartbeat Cat · 陪你敲键的像素猫</title>
+<link rel="icon" href="bongo-cat/app-icon.png">
 <link rel="stylesheet" href="site.css">
 <script defer src="meadow.js"></script><script defer src="site.js"></script>
 </head>
@@ -14,7 +14,7 @@
 <section class="hero" id="home">
 <canvas id="meadow" aria-hidden="true"></canvas>
 <header class="wrap">
-<a href="#home" class="brand"><img src="bongo-cat/sprites/golden.png" alt="">Heartbeat Cat</a>
+<a href="#home" class="brand"><img src="bongo-cat/app-icon.png" alt="">猫盐 Heartbeat Cat</a>
 <nav><a href="#features">功能一览</a><a href="#privacy">隐私与数据</a><a href="#start">安装指南</a></nav>
 <a class="repo" href="https://github.com/tangqihy/heartbeat-cat"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.4.8-1.7-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.2-3.2c-.1-.3-.5-1.6.1-3.3 0 0 1-.3 3.4 1.3a11.5 11.5 0 0 1 6.1 0c2.3-1.6 3.3-1.3 3.3-1.3.7 1.7.3 3 .2 3.3a4.8 4.8 0 0 1 1.2 3.3c0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5"/></svg> GitHub ↗</a>
 </header>
@@ -47,15 +47,15 @@
 <div id="switcher" role="group" aria-label="切换功能介绍">
 <button aria-pressed="true">猫咪衣柜</button><button aria-pressed="false">专注陪伴</button><button aria-pressed="false">活动看板</button>
 </div>
-<article><div><h3>今天穿哪一件？</h3><p>给金渐层戴上小皇冠，或给短尾狸花系条围巾。切换待机、敲键和趴睡姿势试穿，喜欢再保存整套搭配。</p></div><img src="closet.png" alt="衣柜中的像素装扮和试穿预览"></article>
+<article><div><h3>今天穿哪一件？</h3><p>从六只猫里挑一只，给金渐层戴上小皇冠，或给短尾狸花系条围巾。切换待机、敲键和趴睡姿势试穿，喜欢再保存整套搭配。</p></div><img src="closet.png" alt="衣柜中的像素装扮和试穿预览"></article>
 <article hidden><div><h3>一段专注，开一朵花。</h3><p>选 15、25 或 50 分钟，和猫咪一起专注。键盘旁的小苗慢慢开花，休息时猫咪也会趴下打个盹。</p></div><img src="focus.png" alt="专注倒计时和猫咪陪伴提示"></article>
 <article hidden><div><h3>看见时间的去向。</h3><p>分开看前台停留和有键鼠输入的分钟。点击应用就能找到使用时段，周报还能对比两周的变化。</p></div><img src="day.png" alt="每日活动看板，使用示例数据"></article>
 </section>
 <section id="privacy"><div class="wrap narrow">
 <h2>记录什么，由你决定。</h2>
-<details open><summary>会记录我打了哪些字吗？</summary><p>客户端统计按键和点击次数，不记录输入的文字。窗口标题和 AI 截图描述默认关闭。你也可以从挂件随时暂停采集。</p></details>
+<details open><summary>会记录我打了哪些字吗？</summary><p>客户端统计按键和点击次数，不记录输入的文字。窗口标题和一日回看默认关闭。开启一日回看后，屏幕上可见的文字可能被截入画面。你也可以从挂件随时暂停采集。</p></details>
 <details><summary>数据存在哪里？</summary><p>活动记录发往你配置的 Heartbeat Cat 服务器。可以在自己的电脑上运行，离线时记录暂存在本机，恢复连接后再补传。看板支持备份、恢复和按日期或设备删除。</p></details>
-<details><summary>照片和截图会发给谁？</summary><p>主动选择照片生成桌宠时，照片会发给 OpenAI。直接导入 PNG 只在本机处理。开启 AI 截图描述后，原始截图会发给配置的 Anthropic 接口。</p></details>
+<details><summary>照片和截图会发给谁？</summary><p>一日回看仅在电脑本地保存和处理截图，导出的视频由你保管。在支持在线生成的版本中，主动确认上传的猫咪照片经猫盐服务器交给 OpenAI 处理。直接导入 PNG 全程留在本机。</p></details>
 </div></section>
 <section id="start" class="wrap narrow">
 <img src="bongo-cat/sprites/bobtail-rest.png" width="112" alt="">

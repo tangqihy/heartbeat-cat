@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id)
-const names={codex:'Codex',claude:'Claude Code'}
+const names={codex:'Codex',cursor:'Cursor',claude:'Claude Code',deepseek:'DeepSeek Harness'}
 const labels={running:'运行中',waiting:'等待授权',done:'本轮完成',cancelled:'已停止',failed:'出错',stale:'状态未知'}
 const order=['waiting','running','failed','done','cancelled','stale']
 const make=(tag,text='',cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
@@ -20,9 +20,9 @@ function list(){
   el('tasks').replaceChildren(...rows.map(t=>{
     const end=order.indexOf(t.status)<2?Date.now():t.updated
     const seconds=Math.max(0,Math.floor((end-t.start)/1000))
-    const duration=Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
-    return line((names[t.provider]||t.provider)+' · '+t.session.slice(0,5)+'  /  '+(t.name||t.project),
-      [t.name&&t.project,t.activity,duration].filter(Boolean).join(' · '),make('span',labels[t.status],'status '+t.status),t.ref)
+    const duration=Math.floor(seconds/60)+' 分 '+String(seconds%60).padStart(2,'0')+' 秒'
+    return line((names[t.provider]||t.provider)+' · '+(t.session.startsWith('demo')?'试播':t.session.slice(0,5))+'  /  '+(t.name||t.project),
+      [t.name&&t.project,t.status==='running'&&t.activity,t.steps&&('已执行 '+t.steps+' 步'),duration].filter(Boolean).join(' · '),make('span',labels[t.status],'status '+t.status),t.ref)
   }))
   el('tasks').scrollTop=scroll
 }
@@ -30,15 +30,19 @@ function render(s){
   rows=s.rows.sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status)||b.updated-a.updated)
   list()
   el('summary').textContent=['running','waiting','done'].map(key=>rows.filter(t=>t.status===key).length+' '+labels[key]).join(' · ')
+  el('notify').checked=s.notifications
   el('network').textContent=s.online?'本机监听中':'监听未启动'
-  const keys=Object.keys(names).filter(key=>s.found[key])
+  const tools=Object.keys(names).filter(key=>key!=='deepseek'||s.harnessSupported)
+  const keys=tools.filter(key=>s.found[key])
   const installed=keys.length>0&&keys.every(key=>s.intact[key])
   el('setup').textContent=s.busy?'正在检查…':installed?'一键复检':'一键接入'
   el('setup').disabled=s.busy||!s.online
   el('review').hidden=!s.intact.codex||s.trust!=='review'
   el('help').textContent=!keys.length?'未检测到工具。安装后可重新检查。':
     !installed?'自动配置检测到的工具，保留现有设置。':
+    s.intact.cursor&&!s.seen.includes('cursor')?'在 Cursor 的新对话中发送一条消息，确认接入。':
     s.intact.claude&&!s.seen.includes('claude')?'Claude Code 会在新会话中加载配置。':''
+  el('harnessHelp').textContent=!keys.includes('deepseek')?'':!s.intact.deepseek?'一键接入将安装本地插件，请先完全退出 DeepSeek Harness。':!s.seen.includes('deepseek')?'重新打开 DeepSeek Harness，发送一条消息确认接入。':'移除插件前，请先完全退出 DeepSeek Harness。'
   el('cli').textContent=s.cliPath?'node "'+s.cliPath+'" status':'命令行文件不可用'
   el('api').textContent=s.apiUrl||'本地 API 未启动'
   el('error').textContent=s.linkError||Object.entries(s.issues).map(([p,msg])=>names[p]+' · '+msg).join(' · ')
@@ -46,6 +50,7 @@ function render(s){
   function status(key){
     if(!s.ready[key])return s.found[key]?'已检测到':'未检测到'
     if(!s.intact[key])return '配置不完整 · 可一键修复'
+    if(key==='deepseek')return s.seen.includes(key)?'已收到任务事件':'插件已安装 · 等待首次事件'
     if(key==='codex'){
       if(s.trust==='checking')return '正在检查信任状态…'
       if(s.trust==='review')return '待确认信任'
@@ -55,10 +60,12 @@ function render(s){
     if(s.seen.includes(key))return '已收到任务事件'
     return (key==='codex'?'已信任':'已配置')+' · 等待首次事件'
   }
-  el('tools').replaceChildren(...Object.entries(names).map(([key,title])=>{
+  el('tools').replaceChildren(...tools.map(key=>{
+    const title=names[key]
     const on=s.ready[key]
-    const btn=make('button',on?'移除接入':'开启',on?'':'enable')
-    btn.disabled=s.busy
+    const text=key==='deepseek'?(on?'移除插件':'安装插件'):(on?'移除接入':'开启')
+    const btn=make('button',text,on?'':'enable')
+    btn.disabled=s.busy||(key==='deepseek'&&!s.found[key])
     btn.onclick=()=>run(()=>window.agents.change(key,!on))
     const item=line(title,status(key),btn)
     if(key==='codex'&&!el('review').hidden)item.querySelector('small').className='waiting'
@@ -76,6 +83,7 @@ async function run(action){
   try{render(await action())}
   catch{el('error').textContent='连接失败，请重试';el('setup').disabled=false}
 }
+el('notify').onchange=()=>window.agents.notifications(el('notify').checked)
 el('setup').onclick=()=>run(()=>window.agents.setup())
 window.agents.listen(render)
 window.agents.state().then(render)

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob:; script-src 'self'; style-src 'self'">
+<title>猫盐 · 一日回看</title>
+<link rel="stylesheet" href="../branding/theme.css">
+<link rel="stylesheet" href="replay.css">
+<header>
+  <img width="42" height="42" src="../branding/app-icon.png" alt="">
+  <h1>一日回看</h1><span id="badge">仅本机</span>
+  <span id="notice" role="status"></span>
+  <button id="toggle" disabled>开启记录</button>
+</header>
+<main>
+<section class="theater">
+  <nav><select id="day" aria-label="回看日期"></select><span id="count"></span><button id="delete">删除当天</button></nav>
+  <div id="screen">
+    <canvas width="1600" height="900" id="frame"></canvas>
+    <div id="empty">
+      <img alt="" width="112" height="112" src="../bongo-cat/sprites/golden-rest.png">
+      <strong id="emptyTitle">今天还没有记录</strong>
+      <span id="emptyBody">选好屏幕，开启记录，回到其他应用开始工作。</span>
+    </div>
+  </div>
+  <div id="readout"><strong id="time">--:--:--</strong><span id="app"></span><span id="index"></span></div>
+  <input type="range" min="0" value="0" id="scrub" aria-label="按时间浏览">
+  <div class="controls">
+    <button id="back" title="上一帧（←）" aria-label="上一帧">◀</button>
+    <button id="play" class="primary">播放</button>
+    <button id="forward" title="下一帧（→）" aria-label="下一帧">▶</button>
+    <select id="speed" aria-label="回放和导出速度"><option value="5">5 帧/秒</option><option value="10">10 帧/秒</option><option value="15">15 帧/秒</option><option value="30" selected>30 帧/秒</option></select>
+    <button id="markIn">设为起点</button><button id="markOut">设为终点</button>
+  </div>
+  <div class="export">
+    <div><strong id="range">全天</strong><button id="reset">重置</button><p id="duration"></p></div>
+    <button id="reveal" hidden>打开目录</button><button class="primary" id="save">导出 MP4</button>
+  </div>
+  <p id="result" role="status"></p>
+</section>
+<aside>
+  <h2>记录设置</h2>
+  <label>记录屏幕<select id="display"></select></label>
+  <div class="two">
+    <label>采样间隔<select id="interval"><option value="10">10 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option></select></label>
+    <label>保留天数<select id="keep"><option value="1">仅今天</option><option value="3">3 天</option><option value="7">7 天</option><option value="30">30 天</option></select></label>
+  </div>
+  <label>排除前台应用<textarea id="exclude" rows="2" placeholder="如 WeChat.exe, KeePass"></textarea></label>
+  <p>用逗号或换行分隔进程名。排除仅看前台应用，其他窗口和通知仍可能入镜。</p>
+  <button id="apply" disabled>保存设置</button>
+  <hr>
+  <h2>只留在这台电脑</h2>
+  <p>截图在本机加密保存，不上传、不做 AI 分析。开启后下次启动继续记录。</p>
+  <p>锁屏、休眠、空闲 5 分钟、暂停采集或操作本窗口时跳过。到期自动清理。</p>
+  <p>导出的视频不加密，需自行保管和删除。</p>
+</aside>
+</main>
+<script src="replay.js"></script>
+</html>

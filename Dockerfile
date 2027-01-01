@@ -14,6 +14,7 @@ WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY server/ ./
+COPY shared/ /app/shared/
 RUN npm run build
 
 # --- Stage 3: Production image ---
@@ -23,7 +24,8 @@ RUN apk add --no-cache python3 make g++
 WORKDIR /app
 
 COPY --from=server-build /app/server/dist ./server/dist
-COPY --from=server-build /app/server/data ./server/data
+COPY --from=server-build /app/server/assets ./server/assets
+COPY --from=server-build /app/shared/data ./shared/data
 COPY --from=server-build /app/server/package.json ./server/package.json
 COPY --from=server-build /app/server/package-lock.json ./server/package-lock.json
 RUN cd server && npm ci --omit=dev && apk del python3 make g++

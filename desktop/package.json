@@ -1,0 +1,17 @@
+{
+  "name": "heartbeat-desktop-runtime",
+  "version": "0.2.6",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "bundle": "npm run build --prefix ../web && npm run build",
+    "dev": "npm run bundle && npm run dev:local --prefix ../clients/windows",
+    "steam": "node steam.cjs",
+    "dist": "npm run dist --prefix ../clients/windows -- --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fastify": "5.12.8",
+    "steamworks.js": "0.4.0"
+  }
+}

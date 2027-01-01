@@ -181,12 +181,8 @@
 #pixelKeyCaps { fill: var(--keyboard-key, #617187); }
 .cat-wrapper #pixelCat[data-collar^="scarf-"] g.pixel-scarf { display: inline; }
 .cat-wrapper #pixelCat:is([data-collar="scarf-tie"], [data-collar="scarf-bowtie"]) g.pixel-scarf { display: none; }
-[data-collar="scarf-aurora"] #pixelShortScarfFront path:nth-child(2) { fill: #457993; }
-[data-collar="scarf-aurora"] #pixelShortScarfFront path:nth-child(3) { fill: #8de0c5; }
-[data-collar="scarf-rainbow"] #pixelShortScarfFront path:nth-child(2) { fill: url(#scarfStripes); }
-[data-collar="scarf-rainbow"] #pixelShortScarfFront path:nth-child(3) { fill: #ffeabd; }
 #pixelBlink, #pixelDoze, #pixelPlant { opacity: 0; }
-#catWrapper:not([data-rest=true], [data-waking], [data-coaching], [data-appearance=custom]) #pixelBlink {
+#catWrapper:not([data-rest=true], [data-waking], [data-coaching], [data-pixel-active], [data-appearance=custom]) #pixelBlink {
   animation: catBlink 6.8s steps(1) infinite;
 }
 #catWrapper[data-appearance=bobtail]:not([data-rest=true], [data-waking], [data-coaching]) #pixelBlink { animation-duration: 5.1s; }
@@ -199,7 +195,7 @@
 #catWrapper[data-rest=true] #pixelDoze { opacity: 1; animation: pixelDream 2.8s steps(1) infinite; }
 #catWrapper:not([data-appearance=classic]) .zzz-bubble { display: none; }
 #catWrapper[data-rest=true] #pixelGlasses { transform: translateY(1px); }
-#catWrapper[data-waking] :is(#pixelPawLeft,#pixelPawRight) { animation: pawStretch .9s steps(1); }
+#catWrapper[data-waking]:not([data-pixel-active]) :is(#pixelPawLeft,#pixelPawRight) { animation: pawStretch .9s steps(1); }
 #catWrapper[data-growth]:not([data-rest=true]) #pixelPlant { opacity: 1; }
 [data-growth="0"] .leaf, [data-growth="0"] .bud, [data-growth="1"] .bud,
 #catWrapper:not([data-growth="3"]) .bloom { display: none; }
@@ -221,6 +217,7 @@
 @keyframes keyboardRush { 0%,100% { transform: none; } 25% { transform: translate(-1px,1px); } 75% { transform: translate(1px,1px); } }
 
 #catWrapper[data-appearance=golden].cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture,
+#catWrapper[data-portrait].cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture,
 #catWrapper[data-appearance=bobtail].cat-state-sleepy:not([data-rest=true],[data-waking],[data-coaching]) #pixelPosture {
   animation: sleepyNod 3.8s steps(1) infinite;
 }
@@ -229,3 +226,32 @@
 }
 @keyframes sleepyNod { 0%, 90%, 100% { transform: none; } 40% { transform: translateY(1px); } 58% { transform: translateY(2px); } }
 @keyframes sleepyEyes { 0%, 78%, 100% { opacity: 0; } 45% { opacity: 1; } }
+
+/* Portrait sprites share the desk rig. The keyboard hides the bottom of the bib. */
+#catWrapper:not([data-portrait]) .portrait-layer { display: none; }
+#catWrapper[data-portrait] #pixelCat {
+  --paw-fur: var(--portrait-fur);
+  --paw-shade: var(--portrait-shade);
+}
+#catWrapper[data-portrait] #portraitOpen { visibility: visible; animation: none; }
+#catWrapper[data-portrait] #pixelGlasses { transform: translateY(var(--portrait-glasses)); }
+#catWrapper[data-portrait] #pixelCollar { transform: translateY(2px); }
+#catWrapper[data-portrait] #pixelBlink { animation-duration: var(--portrait-blink); }
+#catWrapper[data-portrait][data-rest=true] #pixelBlink { opacity: 1; }
+#catWrapper[data-portrait][data-waking] #pixelBlink { animation: portraitWake .9s steps(1); }
+@keyframes portraitWake { 0% { opacity: 1 } 28%,100% { opacity: 0 } }
+#catWrapper[data-petted=happy]:not([data-rest=true], [data-appearance=custom]) #pixelBlink {
+  animation: none !important; opacity: 1 !important;
+}
+#pixelBlush { opacity: 0; }
+#catWrapper[data-petted=happy][data-portrait]:not([data-rest=true]) #pixelBlush { opacity: .75; }
+#pixelPosture { transform-origin: 32px 54px; }
+#catWrapper[data-portrait] #pixelHat { transform: translateY(-1px); }
+#catWrapper[data-appearance=maine] #pixelHat { transform: translateY(1px); }
+#catWrapper[data-portrait] #pixelKeyLeft, #catWrapper[data-portrait] #pixelKeyRight { transform: translateY(-1px); }
+#catWrapper[data-portrait] .key-flash { display: inline; }
+.key-flash { display: none; }
+
+#petHeart { position: absolute; z-index: 5; top: 21px; pointer-events: none; width: 25px; height: 23px; }
+#petHeart[hidden] { display: none; }
+#petHeart svg { display: block; width: 100%; }

@@ -53,6 +53,10 @@ test('closing a preview restores fallback, including while textures are loading'
     performance, setTimeout,clearTimeout,console
   })
   const json = JSON.stringify(engine.preset())
+    assert.equal(canvas.isConnected, undefined)
+    assert.equal(trial.press(),false)
+    assert.equal(trial.click(),false)
+    assert.equal(trial.pet(),false)
   const pending = listener(json)
   await listener(null)
   resolve(()=>{drawn++})

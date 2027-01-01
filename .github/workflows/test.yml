@@ -22,8 +22,8 @@ jobs:
         run: npm ci
         working-directory: server
 
-      - name: TypeScript type check
-        run: npx tsc --noEmit
+      - name: Build standalone server
+        run: npm run build
         working-directory: server
 
       - name: Run tests
@@ -67,6 +67,10 @@ jobs:
       - name: Install client dependencies
         run: npm ci
         working-directory: clients/windows
+
+      - name: Bundle desktop runtime without server dependencies
+        run: npm ci && npm run build
+        working-directory: desktop
 
       - name: Build and test desktop client
         run: npm test

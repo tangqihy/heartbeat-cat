@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp, cleanUserData, stmts } from './helpers'
-import { categorizeApp } from '../src/services/app-category'
+import { categorizeApp } from '../../shared/src/services/app-category'
 
 const DAY = 86400
 const start = Date.parse('2026-03-09T04:00:00Z') / 1000

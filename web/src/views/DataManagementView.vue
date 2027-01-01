@@ -2,10 +2,10 @@
   <div class="data-management">
     <section class="panel data-card" aria-labelledby="backup-title">
       <h2 id="backup-title">备份与恢复</h2>
-      <p>备份包含服务器上的设备、活动记录、猫咪档案、衣柜和成就。桌面本机设置、生成的猫咪图片和 API 密钥不在备份内。</p>
+      <p>备份包含{{ storage }}的设备、活动记录、猫咪档案、衣柜和成就。桌面本机设置、生成的猫咪图片和 API 密钥不在备份内。</p>
       <p>备份文件可能包含窗口标题和截图描述，请妥善保存。</p>
       <div class="actions">
-        <button class="primary" type="button" :disabled="busy" @click="download">下载服务器备份</button>
+        <button class="primary" type="button" :disabled="busy" @click="download">导出{{ storage }}备份</button>
         <button class="secondary" type="button" :disabled="busy" @click="fileInput?.click()">选择备份恢复…</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="chooseBackup">
       </div>
@@ -40,9 +40,9 @@
 
     <dialog ref="dialog" aria-labelledby="confirm-title" @cancel.prevent="cancel">
       <form v-if="operation" @submit.prevent="execute">
-        <h2 id="confirm-title">{{ operation.kind === 'restore' ? '恢复服务器备份' : '永久删除活动记录' }}</h2>
+        <h2 id="confirm-title">{{ operation.kind === 'restore' ? '恢复备份' : '永久删除活动记录' }}</h2>
         <p>{{ operation.summary }}</p>
-        <p v-if="operation.kind === 'restore'">恢复会替换当前服务器数据。请先下载一份当前备份，以便回退。</p>
+        <p v-if="operation.kind === 'restore'">恢复会替换{{ storage }}现有数据。请先下载一份当前备份，以便回退。</p>
         <p v-else>删除后只能通过恢复先前的备份找回记录。跨日期的活动区间会保留范围外的停留时长。</p>
         <label class="field">输入「{{ confirmationWord }}」确认<input ref="confirmationInput" v-model="confirmation" :disabled="busy" autocomplete="off"></label>
         <p v-if="dialogError" class="notice" role="alert">{{ dialogError }}</p>
@@ -60,6 +60,7 @@ import { computed, nextTick, ref } from 'vue'
 import { api, ApiError, type ActivityDeletion, type Device } from '../api/client'
 import { localDateKey } from '../utils/usage-export'
 
+const storage = window.location.protocol === 'heartbeat:' ? '本机' : '服务器'
 const props = defineProps<{ devices: Device[]; timezone: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const today = localDateKey(Date.now() / 1000)
@@ -114,10 +115,10 @@ async function download() {
     link.download = `heartbeat-cat-${today}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    status.value = '备份文件已交给浏览器下载。'
+    status.value = '已生成备份文件，请确认保存位置。'
   } catch (err) {
     error.value = true
-    status.value = err instanceof ApiError && err.status === 413 ? '备份超过 64 MiB，请在服务器上使用 SQLite 备份。' : '无法下载备份，请重试。'
+    status.value = err instanceof ApiError && err.status === 413 ? '备份超过 64 MiB，请使用 SQLite 备份数据库。' : '无法下载备份，请重试。'
   } finally {
     busy.value = false
   }
@@ -130,7 +131,7 @@ function chooseBackup(event: Event) {
   if (!file || busy.value) return
   if (file.size > 64 * 1024 * 1024) {
     error.value = true
-    status.value = '请选择 64 MiB 以内的服务器备份。'
+    status.value = '请选择 64 MiB 以内的备份文件。'
     return
   }
   void confirm({ kind: 'restore', file, summary: file.name })
@@ -164,7 +165,7 @@ async function execute() {
   try {
     if (next.kind === 'restore') {
       await api.restoreBackup(next.file)
-      status.value = '已恢复服务器备份。'
+      status.value = '已恢复备份。'
     } else {
       const result = await api.deleteActivity(next.scope)
       status.value = `已处理 ${result.sessions} 段活动，删除 ${result.snapshots} 条截图描述和 ${result.minutes} 条分钟记录。`
@@ -175,7 +176,7 @@ async function execute() {
     emit('changed')
   } catch (err) {
     dialogError.value = err instanceof ApiError && err.status === 400 && next.kind === 'restore'
-      ? '备份格式无效或与此服务器版本不兼容。'
+      ? '备份格式无效或与当前版本不兼容。'
       : '操作未能确认，请刷新页面核对后再重试。'
   } finally {
     busy.value = false

@@ -1,4 +1,4 @@
-import type { ScreenContext } from './ai'
+import { request } from './transport'
 
 export interface HeartbeatPayload {
   device_id: string
@@ -13,7 +13,6 @@ export interface HeartbeatPayload {
   input_date: string
   input_events: { keyboard: number; mouse: number }
   interaction_minutes?: number[]
-  ai_context?: ScreenContext
 }
 
 export type SyncProblem = 'retry' | 'unauthorized' | 'unexpected'
@@ -31,14 +30,14 @@ export async function sendHeartbeat(
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(8_000)])
   try {
     if (payload.sample_id && receiptServer !== base) {
-      const health = await fetch(base + '/health', { cache: 'no-store', redirect: 'error', signal: requestSignal })
+      const health = await request(base, '/health', { cache: 'no-store', redirect: 'error', signal: requestSignal })
       if (health.status >= 500 || health.status === 429) return 'retry'
       if (!health.ok) return 'unexpected'
       const capabilities = await health.json().catch(() => null) as { heartbeat_receipts?: unknown } | null
       if (capabilities?.heartbeat_receipts !== true) return 'unexpected'
       receiptServer = base
     }
-    const res = await fetch(base + '/api/heartbeat', {
+    const res = await request(base, '/api/heartbeat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

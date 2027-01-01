@@ -1,5 +1,6 @@
+import { versionLabel } from './version'
 import { app, Tray, Menu, nativeImage } from 'electron'
-import { getConfig, scaleOptions, type FloatingSettings } from './config-store'
+import { getConfig, scaleOptions, catScaleOptions, type FloatingSettings } from './config-store'
 import path from 'path'
 
 export interface TrayCallbacks {
@@ -9,6 +10,7 @@ export interface TrayCallbacks {
   onSettings:       () => void
   onToggleBongoCat: () => void
   onToggleActivity: () => void
+  onReplay: () => void
   onPrivacy: () => void
   onGoal: () => void
   onWardrobe:       () => void
@@ -52,12 +54,12 @@ function createHeartIcon(): Electron.NativeImage {
 
 export function createTray(cb: TrayCallbacks): Tray {
   const isMac = process.platform === 'darwin'
-  const filename = isMac ? 'menu-bar.png' : 'app-icon.png'
+  const filename = isMac ? 'menu-bar.png' : 'tray.png'
   const branded = nativeImage.createFromPath(path.join(app.getAppPath(), 'src', 'renderer', 'branding', filename))
   const icon = branded.isEmpty() ? createHeartIcon() : isMac ? branded : branded.resize({ width: 16, height: 16 })
   if (isMac) icon.setTemplateImage(true)
   tray = new Tray(icon)
-  tray.setToolTip('My Heartbeat')
+  tray.setToolTip('猫盐 Heartbeat Cat ' + versionLabel())
 
   const actions: TrayCallbacks = {
     ...cb,
@@ -78,7 +80,7 @@ let quickActions: TrayCallbacks | undefined
 
 function layoutItems(cb: TrayCallbacks): Electron.MenuItemConstructorOptions[] {
   const layout = getConfig().floating
-  const sizes = (key: 'catScale' | 'widgetScale') => scaleOptions.map(value => ({
+  const sizes = (key: 'catScale' | 'widgetScale') => (key === 'catScale' ? catScaleOptions : scaleOptions).map(value => ({
     type: 'radio' as const, label: value + '%', checked: layout[key] === value,
     click: () => cb.onLayout({ [key]: value }),
   }))
@@ -98,28 +100,37 @@ export function showCatMenu(window: Electron.BrowserWindow) {
   const cb = quickActions
   if (!cb || window.isDestroyed()) return
   Menu.buildFromTemplate([
+    { label: versionLabel(), enabled: false },
+    { type: 'separator' },
     { label: '立即出游（预览）', visible: getConfig().developerMode, click: cb.onOuting },
     ...layoutItems(cb),
     { type: 'separator' },
     { label: 'AI 任务与接入…', click: cb.onAgents },
     { label: '背包 / 衣柜', click: cb.onWardrobe },
     { label: '每日专注目标…', click: cb.onGoal },
+    { label: '一日回看…', click: cb.onReplay },
+    { label: '采集与隐私…', click: cb.onPrivacy },
     { label: '设置…', click: cb.onSettings },
     { label: '隐藏桌宠', click: cb.onToggleBongoCat },
+    { type: 'separator' },
+    { label: '退出', click: cb.onQuit },
   ]).popup({ window })
 }
 
 function buildTrayMenu(cb: TrayCallbacks) {
   return Menu.buildFromTemplate([
+    { label: versionLabel(), enabled: false },
+    { type: 'separator' },
     ...layoutItems(cb),
     { label: '显示／隐藏桌宠', click: cb.onToggleBongoCat },
     { type: 'separator' },
     { label: '每日专注目标…', click: cb.onGoal },
+    { label: '一日回看…', click: cb.onReplay },
     { label: '采集与隐私…', click: cb.onPrivacy },
     { label: '设置',                click: cb.onSettings },
     { label: 'AI 任务与接入…', click: cb.onAgents },
     { label: '背包 / 衣柜',        click: cb.onWardrobe },
-    { label: '好友',                click: cb.onFriends },
+    ...(getConfig().managedLocal ? [] : [{ label: '好友', click: cb.onFriends }]),
     { type: 'separator' },
     { label: '退出',                click: cb.onQuit },
   ])

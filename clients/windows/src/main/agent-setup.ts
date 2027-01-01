@@ -12,6 +12,8 @@ export function installed(p:Provider) {
   const home=os.homedir()
   const mac='/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
   const locations=[
+    ...(p==='cursor'&&process.platform==='win32'?[path.join(process.env.LOCALAPPDATA||home,'Programs','cursor','Cursor.exe')]:[]),
+    ...(p==='cursor'&&process.platform==='darwin'?['/Applications/Cursor.app/Contents/MacOS/Cursor']:[]),
     ...(p==='codex'&&process.platform==='darwin'?[mac,'/Applications/Codex.app/Contents/Resources/codex']:[]),
     ...[path.join(home,'.local/bin'),'/opt/homebrew/bin','/usr/local/bin','/usr/bin',
       ...(process.env.PATH||'').split(path.delimiter)].filter(d=>path.isAbsolute(d))
@@ -21,7 +23,10 @@ export function installed(p:Provider) {
     try{fs.accessSync(file,fs.constants.X_OK);return fs.statSync(file).isFile()}catch{return false}
   })
 }
+// npm installs .cmd shims on Windows. Detect them without running a shell.
 export const detected=(p:Provider)=>!!installed(p)||fs.existsSync(config(p))||
+  (process.platform==='win32' && (process.env.PATH||'').split(path.delimiter)
+    .some(d=>path.isAbsolute(d)&&fs.existsSync(path.join(d,p+'.cmd'))))||
   fs.existsSync(path.join(path.dirname(config(p)),p==='codex'?'config.toml':'projects'))
 
 export type Review='unknown'|'checking'|'review'|'trusted'|'disabled'
@@ -37,7 +42,7 @@ export function classify(entry:any,cmd:string):Review {
 export async function review():Promise<Review>{
   const bin=installed('codex')
   if(!bin)return 'unknown'
-  const cmd=command('codex')
+  const cmd=command('codex',JSON.parse(fs.readFileSync(config('codex'),'utf8')).hooks)
   return new Promise<Review>(resolve=>{
     const child=spawn(bin,['app-server'],{cwd:os.homedir(),windowsHide:true,stdio:['pipe','pipe','ignore']})
     const timer=setTimeout(()=>finish('unknown'),4500)
@@ -91,7 +96,9 @@ export class Probes {
       this.pending.set(id,()=>finish(true))
       child.on('error',()=>finish(false))
       child.stdin.on('error',()=>finish(false))
-      child.stdin.end(JSON.stringify({session_id:session,hook_event_name:'PostToolUse',cwd:'heartbeat-check'}))
+      child.stdin.end(JSON.stringify(p==='cursor'
+        ?{conversation_id:session,hook_event_name:'postToolUse',workspace_roots:['heartbeat-check']}
+        :{session_id:session,hook_event_name:'PostToolUse',cwd:'heartbeat-check'}))
     }).catch(()=>false)
   }
 }

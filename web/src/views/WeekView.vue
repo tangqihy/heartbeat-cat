@@ -336,7 +336,7 @@ async function load(): Promise<void> {
     report.value = response
     windowUsed.value = ranges
   } catch {
-    if (id === request) error.value = '周报加载失败，请检查服务器连接。'
+    if (id === request) error.value = '周报加载失败，请稍后重试。'
   } finally {
     if (id === request) loading.value = false
   }

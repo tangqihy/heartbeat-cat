@@ -7,6 +7,9 @@ services:
       - heartbeat-data:/data
     environment:
       API_KEY: ${API_KEY:?Set API_KEY in .env with openssl rand -hex 32}
+      HEARTBEAT_PET_IMAGE_API_KEY: ${HEARTBEAT_PET_IMAGE_API_KEY:-}
+      HEARTBEAT_PET_DESKTOP_DAILY_LIMIT: ${HEARTBEAT_PET_DESKTOP_DAILY_LIMIT:-0}
+      HEARTBEAT_PET_IMAGE_MODEL: ${HEARTBEAT_PET_IMAGE_MODEL:-}
     restart: unless-stopped
 
 volumes:

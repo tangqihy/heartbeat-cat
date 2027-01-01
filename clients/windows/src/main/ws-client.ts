@@ -1,7 +1,6 @@
 import WebSocket from 'ws'
 import { getConfig } from './config-store'
 import { BrowserWindow } from 'electron'
-import { activateAchievement } from './steam'
 
 let ws: WebSocket | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -13,7 +12,7 @@ export function setWsBongoCatRef(win: BrowserWindow | null): void {
 
 export function connectWs(): void {
   const cfg = getConfig()
-  if (!cfg.userId || !cfg.serverUrl) return
+  if (cfg.managedLocal || !cfg.userId || !cfg.serverUrl) return
 
   disconnectWs()
 
@@ -76,13 +75,11 @@ function sendMsg(msg: Record<string, unknown>): void {
   }
 }
 
-function forwardToRenderer(msg: Record<string, unknown>): void {
+export function forwardToRenderer(msg: Record<string, unknown>): void {
   if (bongoCatRef && !bongoCatRef.isDestroyed()) {
     bongoCatRef.webContents.send('ws-message', msg)
     if (msg.type === 'achievement_unlocked') {
       bongoCatRef.webContents.send('achievement-unlocked', msg)
-      const achId = (msg as any).achievement?.id
-      if (achId) activateAchievement(achId)
     }
     if (msg.type === 'interaction') {
       bongoCatRef.webContents.send('interaction-received', msg)

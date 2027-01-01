@@ -9,6 +9,7 @@ import { getMacInput } from './mac-input'
 let enabled = false
 let showLocalFeedback = false
 let hookReady = false
+let wakeOnInput: (() => void) | undefined
 let onInputCb: ((type: 'keyboard' | 'mouse', counted: boolean) => void) | null = null
 let macHook: ReturnType<typeof getMacInput> | undefined
 let hookModule: typeof import('uiohook-napi') | null = null
@@ -65,6 +66,7 @@ function registerKeypress(): void {
 }
 
 function onKeydown(e: { keycode: number }): void {
+  wakeOnInput?.()
   if (!enabled && !showLocalFeedback) return
   if (pressedKeys.has(e.keycode)) {
     markInteraction()
@@ -79,6 +81,7 @@ function onKeyup(e: { keycode: number }): void {
 }
 
 function onMousedown(): void {
+  wakeOnInput?.()
   if (!enabled && !showLocalFeedback) return
   markInteraction('mouse')
   onInputCb?.('mouse', enabled)
@@ -116,7 +119,8 @@ export function isInputHookReady(): boolean {
   return hookReady && (macHook?.active() ?? true)
 }
 
-export function setInputEnabled(next: boolean, localFeedback = false): void {
+export function setInputEnabled(next: boolean, localFeedback = false, wake?: () => void): void {
+  wakeOnInput = wake
   if (enabled === next && showLocalFeedback === localFeedback) return
   enabled = next
   showLocalFeedback = localFeedback
@@ -144,9 +148,10 @@ export function resetInputCounts(): void {
   }
 }
 
-function onPointerActivity(): void { markInteraction() }
+function onPointerActivity(): void { wakeOnInput?.(); markInteraction() }
 
 export function stopInputHook(): void {
+  wakeOnInput = undefined
   macHook?.stop()
   clearInteractionMinutes()
   pressedKeys.clear()

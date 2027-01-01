@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws'
-import { stmts } from '../db/index'
+import { stmts } from '../../../shared/src/db/index'
 
 // ── Types ──
 

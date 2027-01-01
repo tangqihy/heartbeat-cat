@@ -5,6 +5,9 @@ on:
   push:
     tags: ['v*']
 
+env:
+  HEARTBEAT_PET_SERVICE_ORIGIN: ${{ vars.HEARTBEAT_PET_SERVICE_ORIGIN }}
+
 permissions:
   contents: write
 
@@ -28,11 +31,21 @@ jobs:
         run: npm run build
         working-directory: clients/windows
 
+      - name: Bundle the offline runtime and dashboard
+        run: |
+          npm ci --prefix desktop
+          npm ci --prefix web
+          npm run build:local --prefix clients/windows
+
       - name: Build Electron (Windows)
         run: npx electron-builder --win --publish never
         working-directory: clients/windows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compare desktop and widget pixels with the packaged wardrobe
+        run: node scripts/verify-pixel-parity.cjs release/win-unpacked/resources/app.asar
+        working-directory: clients/windows
 
       - name: Install and verify the Windows artifact
         run: ./scripts/verify-windows-release.ps1 -ReleaseDir release

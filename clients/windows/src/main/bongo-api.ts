@@ -1,3 +1,4 @@
+import { request } from './transport'
 import { getConfig } from './config-store'
 import type { ActivitySession } from './activity-snapshot'
 
@@ -9,12 +10,11 @@ export class ApiRequestError extends Error {
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const cfg = getConfig()
-  const url = `${cfg.serverUrl.replace(/\/$/, '')}${path}`
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`
 
-  const res = await fetch(url, {
+  const res = await request(cfg.serverUrl, path, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,

@@ -5,6 +5,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const row = document.getElementById('catsRow')
   if (!row) return
   let press: { id: number; x: number; y: number; dragging: boolean; pet: boolean } | undefined
+  let pendingMove: number | undefined
   row.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.isPrimary || event.ctrlKey) return
     press = { id: event.pointerId, x: event.screenX, y: event.screenY, dragging: false,
@@ -15,7 +16,12 @@ window.addEventListener('DOMContentLoaded', () => {
   row.addEventListener('pointermove', event => {
     if (!press || event.pointerId !== press.id || !(event.buttons & 1)) return
     if (Math.hypot(event.screenX - press.x, event.screenY - press.y) >= 5) press.dragging = true
-    if (press.dragging) ipcRenderer.send('cat:drag', 'move')
+    if (press.dragging && pendingMove === undefined) {
+      pendingMove = requestAnimationFrame(() => {
+        pendingMove = undefined
+        if (press?.dragging) ipcRenderer.send('cat:drag', 'move')
+      })
+    }
   })
   row.addEventListener('pointerup', event => {
     if (!press || event.pointerId !== press.id) return
@@ -25,18 +31,28 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     press = undefined
   })
-  row.addEventListener('lostpointercapture', () => { press = undefined; ipcRenderer.send('cat:drag', 'end') })
+  row.addEventListener('lostpointercapture', () => {
+    if (pendingMove !== undefined) {
+      cancelAnimationFrame(pendingMove)
+      pendingMove = undefined
+      ipcRenderer.send('cat:drag', 'move')
+    }
+    press = undefined
+    ipcRenderer.send('cat:drag', 'end')
+  })
   row.addEventListener('dragstart', event => event.preventDefault())
 })
 
-ipcRenderer.on('cat:only', (_, enabled: boolean) => {
+ipcRenderer.on('cat:only', (_, enabled: boolean, clickThrough: boolean) => {
   document.documentElement.classList.toggle('cat-only', enabled)
+  document.documentElement.classList.toggle('click-through', !!clickThrough)
 })
 
 contextBridge.exposeInMainWorld('heartbeatAPI', {
   checkInputPermissions: () => ipcRenderer.invoke('check-input-permissions'),
   openInputPermission: () => ipcRenderer.invoke('open-input-permission'),
   checkSetup: (values: Record<string, string>) => ipcRenderer.invoke('check-setup', values),
+  appVersion: (copy = false) => ipcRenderer.invoke('setup-version', copy),
   setupDiagnostics: () => ipcRenderer.invoke('setup-diagnostics'),
   copyDiagnostics: () => ipcRenderer.invoke('setup-copy-diagnostics'),
   openSetupDashboard: () => ipcRenderer.invoke('setup-open-dashboard'),
@@ -58,11 +74,12 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
   onDeveloperMode: (callback: (enabled: boolean) => void) => {
     ipcRenderer.on('developer-mode-updated', (_event, enabled) => callback(enabled))
   },
+  openReplay: () => ipcRenderer.send('replay:open'),
   getConfig:  ()                              => ipcRenderer.invoke('get-config'),
   saveConfig: (cfg: Record<string, unknown>)  => ipcRenderer.invoke('save-config', cfg),
 
-  onInputEvent: (cb: (data: { type: 'keyboard' | 'mouse'; counted: boolean }) => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, data: { type: 'keyboard' | 'mouse'; counted: boolean }) => cb(data)
+  onInputEvent: (cb: (data: { type: 'keyboard' | 'mouse'; counted: boolean; total: number }) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, data: { type: 'keyboard' | 'mouse'; counted: boolean; total: number }) => cb(data)
     ipcRenderer.on('input-event', handler)
     return () => ipcRenderer.removeListener('input-event', handler)
   },
@@ -71,13 +88,14 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
   onCatAppearance: (callback: (appearance: string) => void) => {
     ipcRenderer.on('cat-appearance-updated', (_event, appearance) => callback(appearance))
   },
-  petImageKey: (value?: string) => ipcRenderer.invoke('pet-image-key', value),
   catArt: () => ipcRenderer.invoke('cat-art'),
   createCustomPet: () => ipcRenderer.invoke('create-custom-pet'),
   onCustomPetProgress: (callback: (status: string) => void) => {
     ipcRenderer.on('custom-pet-progress', (_event, status) => callback(status))
   },
-  pixelScarf: (worn?: boolean) => ipcRenderer.invoke('pixel-scarf', worn),
+  openWardrobe: (giftId?: string) => ipcRenderer.send('wardrobe-open', giftId),
+  onTryGift: (cb: (id: string) => void) => { ipcRenderer.on('wardrobe-try', (_, id) => cb(id)) },
+  viewDesktop: () => ipcRenderer.send('wardrobe-desktop'),
   onCatFeedback: (callback: (message: unknown) => void) => {
     ipcRenderer.on('cat:feedback', (_event, message) => callback(message))
   },
@@ -85,8 +103,8 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     ipcRenderer.on('cat:focus-state', (_event, run) => callback(run))
   },
   wardrobePet: () => ipcRenderer.invoke('wardrobe-pet'),
-  saveOutfit: (userId: string, changes: Array<{ slot: string; item_id: string | null }>) =>
-    ipcRenderer.invoke('wardrobe-save', userId, changes),
+  saveOutfit: (userId: string, changes: Array<{ slot: string; item_id: string | null }>, pet: { appearance?: string; scarf?: boolean; newArt?: boolean }) =>
+    ipcRenderer.invoke('wardrobe-save', userId, changes, pet),
   onCatRest: (callback: (resting: boolean) => void) => {
     ipcRenderer.on('cat:rest-state', (_event, resting) => callback(resting))
   },
@@ -127,18 +145,16 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     return () => ipcRenderer.removeListener('box-ready', handler)
   },
 
-  onEquipUpdate: (cb: (equipped: Array<{ slot: string; item_id: string; svg_ref: string }>) => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, data: Array<{ slot: string; item_id: string; svg_ref: string }>) => cb(data)
+  onEquipUpdate: (cb: (equipped: Array<{ slot: string; item_id: string; svg_ref?: string }>) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, data: Parameters<typeof cb>[0]) => cb(data)
     ipcRenderer.on('equip-update', handler)
     return () => ipcRenderer.removeListener('equip-update', handler)
   },
 
   bongoGetDailyInput: () => ipcRenderer.invoke('bongo-get-daily-input'),
 
-  onDailyInputUpdate: (cb: (data: { keyboard: number; mouse: number; date: string }) => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, data: { keyboard: number; mouse: number; date: string }) => cb(data)
-    ipcRenderer.on('daily-input-update', handler)
-    return () => ipcRenderer.removeListener('daily-input-update', handler)
+  onSessionInput: (cb: (data: { keyboard: number; mouse: number }) => void) => {
+    ipcRenderer.on('session-input', (_, data) => cb(data))
   },
 
   onWsMessage: (cb: (msg: Record<string, unknown>) => void) => {
@@ -214,11 +230,9 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
 
 ipcRenderer.on('outing:measure', () => {
   const mount = document.getElementById('catWrapper')
-  const rect = mount?.querySelector('canvas')?.getBoundingClientRect()
-  const collar = document.getElementById('pixelCat')?.dataset.collar
+  const rect = mount?.querySelector('#pixelCat')?.getBoundingClientRect()
   ipcRenderer.send('outing:anchor', rect && !mount?.dataset.trial ? {
-    x:rect.x+rect.width/2, y:rect.y+rect.height*54/64, size:rect.width,
-    coat: document.getElementById('pixelCat')?.style.getPropertyValue('--coat'),
-    scarf: !!collar || mount?.dataset.scarf === 'true',
+    x:rect.x+rect.width/2, y:rect.y+rect.height*57/64, size:rect.width,
+    scarf: mount?.dataset.scarf === 'true',
   } : null)
 })

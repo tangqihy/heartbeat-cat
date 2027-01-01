@@ -3,15 +3,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
 import {randomUUID} from 'node:crypto'
-import {complete,configure,providers,directory,atomic,Provider} from './agent-hooks'
+import {complete,configure,providers as hookProviders,directory,atomic} from './agent-hooks'
 import {listenAPI,threadLink} from './agent-api'
-import {Tasks,active,Task,Signal} from './agent-tasks'
-import {getConfig} from './config-store'
-
+import {Tasks,agentBadge,Task,Signal} from './agent-tasks'
+import {getConfig,saveConfig} from './config-store'
 import {detected,Probes,review,type Review} from './agent-setup'
+import {inspectHarness,configureHarness} from './dsh-setup'
+
+const providers = [...hookProviders, 'deepseek'] as const
+type Provider = typeof providers[number]
+const flags = ():Record<Provider,boolean> => ({codex:false,cursor:false,claude:false,deepseek:false})
 
 export function agentHub(cat:()=>BrowserWindow|null){
   const tasks=new Tasks()
+  const names={codex:'Codex',cursor:'Cursor',claude:'Claude Code',deepseek:'DeepSeek Harness'}
   let apiUrl='',linkError=''
   const apiFile=path.join(directory,'api.json')
   // Keep a standalone CLI next to the private connection descriptor. No PATH edits.
@@ -30,7 +35,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
     if(row)publish(row)
   }
   function view(row:Task){
-    const {thread,...safe}=row
+    const {thread,stepId,...safe}=row
     return {...safe,ref:threadLink(row)?row.session:undefined}
   }
   async function jump(ref?:string,settings=false){
@@ -46,30 +51,42 @@ export function agentHub(cat:()=>BrowserWindow|null){
     }
     panel?.webContents.send('agents:state',state())
   }
-  const ready={codex:false,claude:false}
+  const ready=flags()
   const seen=new Set<Provider>()
   let panel:BrowserWindow|null=null
   let online=false
   const issues:Partial<Record<Provider,string>>={}
-  const found={codex:false,claude:false}
-  const intact={codex:false,claude:false}
-  const verified={codex:false,claude:false}
+  const found=flags()
+  const intact=flags()
+  const verified=flags()
   const probes=new Probes()
   let trust:Review='unknown',busy=false,generation=0
   function inspect(){
     for(const p of providers){
       try{
-        found[p]=detected(p)
-        ready[p]=configure(p)
-        intact[p]=ready[p]&&complete(p)
+        if(p==='deepseek'){
+          if(process.platform!=='win32')continue
+          const harness=inspectHarness()
+          found[p]=harness.found
+          ready[p]=harness.ready
+          intact[p]=harness.intact
+        }else{
+          found[p]=detected(p)
+          ready[p]=configure(p)
+          intact[p]=ready[p]&&complete(p)
+        }
         if(!intact[p]){verified[p]=false;seen.delete(p)}
         delete issues[p]
-      }catch{issues[p]='无法读取配置，请检查文件格式和权限'}
+      }catch(err){
+        ready[p]=intact[p]=verified[p]=false
+        seen.delete(p)
+        issues[p]=err instanceof Error&&!(err instanceof SyntaxError)&&!('code' in err)?err.message:'无法读取配置，请检查文件格式和权限'
+      }
     }
   }
   function state(){
     const rows=Array.from(tasks.rows.values()).map(view)
-    return {rows,apiUrl,cliPath,linkError,ready,issues,online,found,intact,verified,trust,busy,seen:[...seen]}
+    return {rows,harnessSupported:process.platform==='win32',notifications:getConfig().agentNotifications!==false,apiUrl,cliPath,linkError,ready,issues,online,found,intact,verified,trust,busy,seen:[...seen]}
   }
   async function audit(){
     const id=++generation
@@ -80,15 +97,15 @@ export function agentHub(cat:()=>BrowserWindow|null){
   }
   inspect()
   function publish(row?:Task){
-    const rows=state().rows
-    const alert=row&&['waiting','done','failed'].includes(row.status)?view(row):undefined
-    const waiting=rows.filter(t=>t.status==='waiting')
+    const snapshot=state()
+    const badge=agentBadge(snapshot.rows,row&&view(row))
+    const {alert}=badge
     const pet=cat()
-    pet?.webContents.send('agents:badge',{count:rows.filter(active).length,
-      waiting:waiting.length,waitingRef:waiting.length===1?waiting[0].ref:undefined,alert})
-    panel?.webContents.send('agents:state',state())
-    if(alert&&!pet?.isVisible()&&Notification.isSupported()){
-      const title=alert.provider==='codex'?'Codex':alert.provider==='claude'?'Claude Code':alert.provider
+    pet?.webContents.send('agents:badge',badge)
+    panel?.webContents.send('agents:state',snapshot)
+    const notify=alert?.status==='waiting' ? !pet?.isVisible() : snapshot.notifications && alert?.status!=='cancelled'
+    if(alert&&notify&&!alert.session.startsWith('demo')&&Notification.isSupported()){
+      const title=(names[alert.provider as Provider]||alert.provider)+' · '+alert.session.slice(0,5)
       const body=alert.status==='waiting'?'等待授权':alert.status==='done'?'本轮完成':'任务出错'
       const note=new Notification({title,body,silent:true})
       note.on('click',()=>void jump(alert.ref))
@@ -114,6 +131,12 @@ export function agentHub(cat:()=>BrowserWindow|null){
   ipcMain.handle('agents:open',(e,ref?:string)=>{
     if(e.senderFrame&&(e.senderFrame===cat()?.webContents.mainFrame||e.senderFrame===panel?.webContents.mainFrame))return jump(ref)
   })
+  ipcMain.handle('agents:notifications',(e,enabled)=>{
+    if(panel&&e.senderFrame===panel.webContents.mainFrame&&typeof enabled==='boolean'){
+      saveConfig({agentNotifications:enabled})
+      publish()
+    }
+  })
   ipcMain.handle('agents:settings',e=>{
     if(panel&&e.senderFrame===panel.webContents.mainFrame)return jump(undefined,true)
   })
@@ -135,14 +158,21 @@ export function agentHub(cat:()=>BrowserWindow|null){
       publish()
       for(const p of providers){
         if(batch?!found[p]:target!==p)continue
+        if(p==='deepseek'&&process.platform!=='win32')continue
         try{
-          ready[p]=configure(p,enable)
-          intact[p]=enable&&complete(p)
-          verified[p]=false
+          if(p==='deepseek'){
+            const harness=await configureHarness(enable)
+            ready[p]=harness.ready
+            intact[p]=harness.intact
+          }else{
+            ready[p]=configure(p,enable)
+            intact[p]=enable&&complete(p)
+            verified[p]=false
+          }
           if(!enable){
             seen.delete(p)
             for(const [id,t] of tasks.rows)if(t.provider===p)tasks.rows.delete(id)
-          }else if(intact[p]&&online){
+          }else if(p!=='deepseek'&&intact[p]&&online){
             verified[p]=await probes.check(p)
             if(!verified[p])issues[p]='本机连接未通过，请重试'
           }
@@ -160,22 +190,29 @@ export function agentHub(cat:()=>BrowserWindow|null){
   ipcMain.handle('agents:demo',e=>{
     if(e.senderFrame!==panel?.webContents.mainFrame)return
     for(const timer of demoTimers)clearTimeout(timer)
-    function demo(provider:Provider,action:string){
-      const row=tasks.update({provider,session:provider==='codex'?'demo1':'demo2',turn:'',action,project:'试播 · '+(provider==='codex'?'桌面端':'服务端')})
+    const session=(p:Provider)=>'demo-'+p
+    for(const p of providers)tasks.rows.delete(p+':'+session(p))
+    function demo(provider:Provider,action:string,activity?:string){
+      const row=tasks.update({provider,session:session(provider),turn:'',action,activity,project:'提醒试播'})
       publish(row)
     }
-    demo('codex','start')
-    demo('claude','start')
+    demo('codex','start','分析任务')
     demoTimers=[
-      setTimeout(()=>demo('claude','waiting'),1800),
-      setTimeout(()=>demo('claude','work'),6300),
-      setTimeout(()=>demo('codex','done'),6900),
-      setTimeout(()=>demo('claude','done'),11500),
+      setTimeout(()=>demo('cursor','start','分析任务'),1300),
+      setTimeout(()=>demo('cursor','step','修改文件'),2350),
+      setTimeout(()=>demo('codex','waiting'),3400),
+      setTimeout(()=>demo('codex','step','执行命令'),5900),
+      setTimeout(()=>demo('cursor','done'),7200),
+      setTimeout(()=>demo('codex','failed'),11600),
+      setTimeout(()=>demo('deepseek','start','分析任务'),12400),
+      setTimeout(()=>demo('deepseek','step','使用工具'),13700),
+      setTimeout(()=>demo('deepseek','done'),14800),
+      setTimeout(()=>demo('claude','start','分析任务'),15900),
+      setTimeout(()=>demo('claude','cancelled'),17300),
       setTimeout(()=>{
-        tasks.rows.delete('codex:demo1')
-        tasks.rows.delete('claude:demo2')
+        for(const p of providers)tasks.rows.delete(p+':'+session(p))
         publish()
-      },16500)
+      },21700)
     ]
   })
   const token=randomUUID()
@@ -198,6 +235,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
           typeof e.project!=='string'||typeof e.action!=='string')return
         if(probes.accept(e.session))return
         if(paused())return
+        if(e.provider==='deepseek')verified.deepseek=true
         seen.add(e.provider)
         receive({...e,thread:threadLink(e)?e.thread:undefined})
       }catch{ /* Ignore malformed or incomplete local messages. */ }

@@ -337,7 +337,7 @@ async function load(): Promise<void> {
     intensityData.value = intensity?.metrics ?? []
   } catch (e) {
     console.error(e)
-    error.value = '加载失败，请检查服务器连接'
+    error.value = '加载失败，请稍后重试'
     heatmapData.value = []
     inputTrend.value = []
     appUsage.value = []

@@ -1,22 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { app, powerMonitor } from 'electron'
-import { deviceSource, getConfig, saveConfig } from './config-store'
+import { deviceSource, getConfig, saveConfig, type AppConfig } from './config-store'
 import { isLockScreenApp, localDateKey } from './activity-snapshot'
-import { getForegroundApp, type ForegroundApp } from './window-tracker'
+import { getForegroundApp, readWindowsForeground, type ForegroundApp } from './window-tracker'
 import { clearInteractionMinutes, isInputHookReady, resetInputCounts, setInputEnabled, takeInputBefore } from './input'
 import { sendHeartbeat, type HeartbeatPayload, type SyncProblem } from './heartbeat'
 import { HeartbeatQueue } from './heartbeat-queue'
-import { captureScreen } from './screenshot'
-import { describeScreen } from './ai'
-import { pushEnergyUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
+import { pushEnergyUpdate, pushLevelUpdate } from './energy-push'
 import { getMacInput } from './mac-input'
 import { clearMacForegroundTitle } from './get-foreground-darwin'
 
 const IDLE_SECONDS = 5 * 60
 const MAX_FOREGROUND_GAP = 30
 const MAX_RETRY_DELAY_MS = 60_000
-const SCREEN_DESCRIPTION_BUDGET_MS = 8_000
 type CaptureStatus = 'tracking' | 'paused' | 'locked' | 'suspended' | 'idle' | 'no-foreground'
 export type PrivacyPause = 'half-hour' | 'manual' | 'resume'
 
@@ -29,15 +26,13 @@ let pause: number | 'manual' | null = null
 let captureStatus: CaptureStatus = 'no-foreground'
 let activeApp: string | undefined
 let changeListener = () => {}
+let registrationProblem: () => 'registering' | 'unauthorized' | undefined = () => 'registering'
 let controller = new AbortController()
 let segment = randomUUID()
-let tickCount = 0
 let lastCaptured = 0
 let capturing = false
 let captureAgain = false
 let observation: (ForegroundApp & { inputReady: boolean }) | undefined
-let pendingContext: HeartbeatPayload | undefined
-let screenshotBusy = false
 let draining = false
 let queue: HeartbeatQueue | undefined
 let queueSource = ''
@@ -45,9 +40,10 @@ let syncProblem: SyncProblem | undefined
 let retryDelay = 0
 let retryAfter = 0
 
-export function initializeCapture(onChange: () => void): void {
+export function initializeCapture(onChange: () => void, checkRegistration: typeof registrationProblem): void {
   pause = getConfig().privacyPause
   changeListener = onChange
+  registrationProblem = checkRegistration
   powerMonitor.on('lock-screen', () => { finishCurrentObservation(); locked = true; interrupt() })
   powerMonitor.on('unlock-screen', () => { locked = false; void sample() })
   powerMonitor.on('suspend', () => { finishCurrentObservation(); suspended = true; interrupt() })
@@ -64,10 +60,15 @@ export function getCaptureState() {
 
 export function getHeartbeatSyncStatus() {
   const status = queueForSource().status()
-  return { ...status, syncProblem }
+  return { ...status, syncProblem: registrationProblem() ?? syncProblem }
+}
+
+export function syncAfterRegistration(): void {
+  if (timer && !blocked()) void drain(queueForSource(), controller.signal)
 }
 
 export function setPrivacyPause(action: PrivacyPause) {
+  if (action !== 'resume') finishCurrentObservation()
   pause = action === 'manual' ? 'manual' : action === 'half-hour' ? Date.now() + 30 * 60_000 : null
   interrupt()
   try {
@@ -91,30 +92,67 @@ function blocked(): CaptureStatus | null {
   return null
 }
 
+// A pending desktop grab becomes invalid as soon as the session pauses.
+export function replayGuard(): AbortSignal | undefined {
+  if (timer && !blocked()) return controller.signal
+}
+
+function wakeFromIdle(): void {
+  // The first input itself ends idle. Windows may update its idle clock just
+  // after the hook fires. Never backfill the unattended interval.
+  const stop = blocked()
+  if (!timer || (stop && stop !== 'idle')) return
+  const foreground = readWindowsForeground(getConfig().includeWindowTitle)
+  if (!foreground || isLockScreenApp(foreground.appName)) return
+  queueForSource()
+  observation = { ...foreground, inputReady: isInputHookReady() }
+  updateStatus('tracking', foreground.appName)
+}
+
 function updateStatus(next: CaptureStatus, foreground?: string): void {
-  setInputEnabled(next === 'tracking', Boolean(timer) && next === 'no-foreground')
+  const wake = timer && next === 'idle' && process.platform === 'win32' ? wakeFromIdle : undefined
+  setInputEnabled(next === 'tracking', Boolean(timer) && next === 'no-foreground', wake)
   if (captureStatus === next && activeApp === foreground) return
   captureStatus = next
   activeApp = foreground
   changeListener()
 }
 
-function interrupt(): void {
+function interrupt(fallback: 'locked' | 'no-foreground' = 'no-foreground'): void {
   controller.abort()
   controller = new AbortController()
   segment = randomUUID()
-  tickCount = 0
   observation = undefined
-  pendingContext = undefined
   clearMacForegroundTitle()
   resetInputCounts()
   clearInteractionMinutes()
-  updateStatus(blocked() ?? 'no-foreground')
+  updateStatus(blocked() ?? (captureStatus === 'locked' ? 'locked' : fallback))
 }
 
 export function startHeartbeatLoop(): void {
   if (timer) return
   timer = setInterval(sample, heartbeatInterval() * 1000)
+  if (process.platform === 'win32') {
+    foregroundPoll = setInterval(() => {
+      const stop = blocked()
+      if (stop) {
+        if (captureStatus !== stop) closeBlockedObservation(stop)
+        return
+      }
+      if (capturing) return
+      const current = readWindowsForeground(false)
+      if (!current || current.appName === observation?.appName) return
+      // The OS lock event can arrive after the secure desktop takes focus.
+      if (isLockScreenApp(current.appName)) {
+        if (captureStatus !== 'locked') {
+          finishCurrentObservation(current.observedAt)
+          interrupt('locked')
+        }
+        return
+      }
+      void sample()
+    }, 1000)
+  }
   if (process.platform === 'darwin') {
     foregroundPoll = setInterval(() => {
       if (!capturing && observation && !blocked() && getMacInput().foregroundName() !== observation.appName) void sample()
@@ -128,6 +166,8 @@ function heartbeatInterval(): number {
 }
 
 export function stopHeartbeatLoop(): void {
+  // Persist completed seconds locally before interrupt clears the input buckets.
+  finishCurrentObservation()
   clearInterval(timer)
   clearInterval(foregroundPoll)
   timer = undefined
@@ -139,6 +179,21 @@ export function restartHeartbeatLoop(): void {
   stopHeartbeatLoop()
   clearSyncProblem()
   startHeartbeatLoop()
+}
+
+export function saveCaptureSettings(patch: Partial<AppConfig>): AppConfig {
+  const prev = getConfig()
+  const next = { ...prev, ...patch }
+  const changeSource = deviceSource(prev) !== deviceSource(next)
+  // Commit completed seconds under the original device before changing queues.
+  // Keep the current input bucket intact for display-only preferences.
+  if (changeSource) finishCurrentObservation()
+  const saved = saveConfig(patch)
+  if (changeSource || prev.apiKey !== saved.apiKey || prev.heartbeatInterval !== saved.heartbeatInterval ||
+      prev.includeWindowTitle !== saved.includeWindowTitle) {
+    restartHeartbeatLoop()
+  }
+  return saved
 }
 
 function queueForSource(): HeartbeatQueue {
@@ -164,7 +219,7 @@ function deferSync(problem: SyncProblem): void {
   retryAfter = performance.now() + retryDelay
 }
 
-function recordForegroundUntil(pending: HeartbeatQueue, end: number): HeartbeatPayload | undefined {
+function recordForegroundUntil(pending: HeartbeatQueue, end: number): void {
   if (!observation) return
   const start = Math.floor(observation.observedAt / 1000)
   if (end <= start || end <= lastCaptured) return
@@ -176,7 +231,6 @@ function recordForegroundUntil(pending: HeartbeatQueue, end: number): HeartbeatP
   }
 
   const cfg = getConfig()
-  let latest: HeartbeatPayload | undefined
   for (let from = Math.max(start, lastCaptured); from < end;) {
     const date = new Date(from * 1000)
     const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime() / 1000
@@ -184,7 +238,7 @@ function recordForegroundUntil(pending: HeartbeatQueue, end: number): HeartbeatP
     const day = localDateKey(date)
     const input = takeInputBefore(from, to)
     const observedInput = observation.inputReady && isInputHookReady()
-    latest = {
+    const latest: HeartbeatPayload = {
       device_id: cfg.deviceId,
       device_name: cfg.deviceName,
       device_type: process.platform === 'darwin' ? 'macos' : 'windows',
@@ -201,43 +255,17 @@ function recordForegroundUntil(pending: HeartbeatQueue, end: number): HeartbeatP
     lastCaptured = to
     from = to
   }
-  return latest
 }
 
-function finishCurrentObservation(): void {
+function finishCurrentObservation(until = Date.now()): void {
   if (!observation || !queue || queueSource !== deviceSource(getConfig())) return
   const pastIdleThreshold = Math.max(0, powerMonitor.getSystemIdleTime() - IDLE_SECONDS)
-  recordForegroundUntil(queue, Math.floor(Date.now() / 1000) - pastIdleThreshold)
+  recordForegroundUntil(queue, Math.floor(until / 1000) - pastIdleThreshold)
 }
 
-function closeBlockedObservation(status: CaptureStatus): void {
-  if (status === 'idle') finishCurrentObservation()
+function closeBlockedObservation(status: CaptureStatus, until = Date.now()): void {
+  if (status === 'idle' || status === 'locked') finishCurrentObservation(until)
   interrupt()
-}
-
-async function addScreenshotDescription(pending: HeartbeatQueue, item: HeartbeatPayload, signal: AbortSignal): Promise<void> {
-  screenshotBusy = true
-  pendingContext = item
-  const cfg = getConfig()
-  const budget = AbortSignal.any([signal, AbortSignal.timeout(SCREEN_DESCRIPTION_BUDGET_MS)])
-  const release = () => {
-    if (pendingContext !== item) return
-    pendingContext = undefined
-    if (!signal.aborted) void drain(pending, signal)
-  }
-  budget.addEventListener('abort', release, { once: true })
-  try {
-    const shot = await captureScreen()
-    if (!shot || budget.aborted || blocked() || observation?.appName !== item.app_name) return
-    const context = await describeScreen(shot, cfg.anthropicApiKey, cfg.aiModel, budget)
-    if (context && !budget.aborted && !blocked()) pending.attachContext(item, context)
-  } catch (error) {
-    if (!budget.aborted) console.warn('[heartbeat] screenshot description failed:', (error as Error).message)
-  } finally {
-    screenshotBusy = false
-    budget.removeEventListener('abort', release)
-    release()
-  }
 }
 
 async function sample(): Promise<void> {
@@ -247,7 +275,7 @@ async function sample(): Promise<void> {
     if (captureStatus !== stop) closeBlockedObservation(stop)
     return
   }
-  if (captureStatus !== 'tracking') updateStatus('no-foreground')
+  if (captureStatus !== 'tracking' && captureStatus !== 'locked') updateStatus('no-foreground')
   const pending = queueForSource()
   const signal = controller.signal
   void drain(pending, signal)
@@ -255,26 +283,27 @@ async function sample(): Promise<void> {
   capturing = true
   try {
     const cfg = getConfig()
+    const readStarted = Date.now()
     const foreground = await getForegroundApp(cfg.includeWindowTitle)
     if (signal.aborted) return
     const blockedAfterRead = blocked()
     if (blockedAfterRead) {
-      closeBlockedObservation(blockedAfterRead)
+      closeBlockedObservation(blockedAfterRead, readStarted)
       return
     }
     if (!foreground || isLockScreenApp(foreground.appName)) {
-      if (captureStatus !== 'no-foreground') interrupt()
+      // Preserve completed seconds without assigning a slow failed lookup to
+      // the previous application. An unknown window cannot establish unlock.
+      if (captureStatus !== 'locked') {
+        finishCurrentObservation(readStarted)
+        if (foreground || captureStatus !== 'no-foreground') interrupt(foreground ? 'locked' : 'no-foreground')
+      }
       return
     }
 
-    const latest = recordForegroundUntil(pending, Math.floor(foreground.observedAt / 1000))
-    const sameApp = observation?.appName === foreground.appName
+    recordForegroundUntil(pending, Math.floor(foreground.observedAt / 1000))
     observation = { ...foreground, inputReady: isInputHookReady() }
     updateStatus('tracking', foreground.appName)
-    if (latest && cfg.anthropicApiKey && ++tickCount % Math.max(1, cfg.aiScreenshotEvery || 6) === 0 &&
-        sameApp && !screenshotBusy && latest.input_date === localDateKey(new Date(foreground.observedAt))) {
-      void addScreenshotDescription(pending, latest, signal)
-    }
     void drain(pending, signal)
   } catch (error) {
     console.warn('[heartbeat] sample failed:', (error as Error).message)
@@ -286,13 +315,15 @@ async function sample(): Promise<void> {
 }
 
 async function drain(pending: HeartbeatQueue, signal: AbortSignal): Promise<void> {
-  if (draining || performance.now() < retryAfter || !pending.peek()) return
+  // An unbound device can receive a valid receipt without crediting daily
+  // input or gifts. Keep collecting locally until registration has succeeded.
+  if (draining || captureStatus === 'locked' || registrationProblem() || performance.now() < retryAfter || !pending.peek()) return
   draining = true
   let hadInput = false
   try {
     const cfg = getConfig()
     for (let item = pending.peek(); item && !signal.aborted && !blocked(); item = pending.peek()) {
-      if (item.timestamp === pendingContext?.timestamp) break
+      if (registrationProblem()) break
       const result = await sendHeartbeat(cfg.serverUrl, cfg.apiKey, item, signal)
       if (signal.aborted) break
       if (result === 'retry' || result === 'unauthorized' || result === 'unexpected') {
@@ -311,7 +342,6 @@ async function drain(pending: HeartbeatQueue, signal: AbortSignal): Promise<void
   }
   if (hadInput && !signal.aborted && !blocked()) {
     void pushEnergyUpdate()
-    void fetchAndPushDailyInput()
     void pushLevelUpdate()
   }
 }

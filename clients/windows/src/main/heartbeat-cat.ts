@@ -12,7 +12,7 @@ heartbeat-cat agent start|running|waiting|done|failed|cancelled --id ID [--provi
 heartbeat-cat watch [--name TITLE] [--project DIR] [--provider NAME] -- COMMAND [ARG ...]`
 const config=path.join(os.homedir(),'.heartbeat-cat','agents','api.json')
 async function request(event?:object){
-  if(!fs.existsSync(config))throw Error('请先启动 My Heartbeat')
+  if(!fs.existsSync(config))throw Error('请先启动猫盐')
   const {url,token}=JSON.parse(fs.readFileSync(config,'utf8'))
   if(!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)||!/^[a-f0-9]{64}$/.test(token))throw Error('本地连接信息无效')
   return new Promise<string>((resolve,reject)=>{

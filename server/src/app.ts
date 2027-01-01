@@ -4,15 +4,12 @@ import fastifyWs      from '@fastify/websocket'
 import staticPlugin   from '@fastify/static'
 import path           from 'path'
 import { existsSync } from 'fs'
-import { heartbeatRoutes } from './routes/heartbeat'
-import { deviceRoutes }    from './routes/devices'
-import { usageRoutes }     from './routes/usage'
-import { bongoRoutes }     from './routes/bongo'
-import { rpgRoutes }       from './routes/rpg'
-import { resourceRoutes }  from './routes/resources'
-import { dataManagementRoutes } from './routes/data-management'
-import { addUser, removeUser, handleMessage } from './ws/hub'
-import { stmts } from './db/index'
+import { registerCore, health } from '../../shared/src/core'
+import { events } from '../../shared/src/events'
+import { petImages } from './pet-images'
+import { socialRoutes } from './social'
+import { broadcastToUser, addUser, removeUser, handleMessage } from './ws/hub'
+import { stmts } from '../../shared/src/db/index'
 
 interface AppOptions {
   apiKey?: string
@@ -31,7 +28,13 @@ export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppO
     }
   })
   const authorization = apiKey ? Buffer.from(`Bearer ${apiKey}`) : undefined
-  await app.register(fastifyWs, { options: { maxPayload: 8192 } })
+  await app.register(fastifyWs, {
+    options: { maxPayload: 8192 },
+    preClose: (done: (err?: Error) => void) => {
+      for (const client of app.websocketServer.clients) client.terminate()
+      app.websocketServer.close(done)
+    },
+  })
   await app.register(async (privateApp) => {
     privateApp.addHook('onRequest', async (req, reply) => {
       reply.header('Cache-Control', 'no-store')
@@ -43,13 +46,10 @@ export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppO
     })
 
     // API routes must be registered before static-file catch-all
-    await privateApp.register(heartbeatRoutes)
-    await privateApp.register(deviceRoutes)
-    await privateApp.register(usageRoutes)
-    await privateApp.register(bongoRoutes)
-    await privateApp.register(rpgRoutes)
-    await privateApp.register(resourceRoutes)
-    await privateApp.register(dataManagementRoutes)
+    await registerCore(privateApp, { multiplayer: true })
+    await privateApp.register(socialRoutes)
+    const imageKey = process.env.HEARTBEAT_PET_IMAGE_API_KEY?.trim()
+    if (authorization && imageKey) petImages(app, privateApp, imageKey)
 
     // WebSocket endpoint for real-time Bongo Cat multiplayer
     privateApp.get('/ws', { websocket: true }, (socket, req) => {
@@ -85,7 +85,16 @@ export async function buildApp({ apiKey, logger = false, serveWeb = true }: AppO
 
   })
 
-  app.get('/health', async () => ({ ok: true, ts: Date.now(), heartbeat_receipts: true }))
+  const disconnectClients = () => {
+    for (const client of app.websocketServer.clients) client.close(1012, 'Data restored')
+  }
+  events.on('user', broadcastToUser)
+  events.on('restore', disconnectClients)
+  app.addHook('onClose', async () => {
+    events.off('user', broadcastToUser)
+    events.off('restore', disconnectClients)
+  })
+  app.get('/health', async () => health())
 
   // Serve the built web frontend when web/dist exists.
   // Build it first:  cd ../web && npm run build

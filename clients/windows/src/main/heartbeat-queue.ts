@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { DeliveryResult, HeartbeatPayload } from './heartbeat'
-import type { ScreenContext } from './ai'
 
 interface QueueHistory {
   lastSync: number
@@ -162,20 +161,6 @@ export class HeartbeatQueue {
     this.timestamps.push(sample.timestamp)
     this.unwritten.set(sample.timestamp, withId(sample))
     this.flushWrites()
-  }
-
-  attachContext(sample: HeartbeatPayload, context: ScreenContext): void {
-    if (!this.pending.has(sample.timestamp)) return
-    const updated = withId({ ...sample, ai_context: context })
-    if (this.unwritten.has(sample.timestamp)) {
-      this.unwritten.set(sample.timestamp, updated)
-      this.flushWrites()
-      return
-    }
-    try { writeRecord(this.recordPath(sample.timestamp), updated) } catch (error) {
-      // A failure to persist optional context must not hold up the saved activity.
-      this.reportError(error)
-    }
   }
 
   private flushWrites(): void {

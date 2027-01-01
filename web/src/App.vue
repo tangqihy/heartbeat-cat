@@ -6,7 +6,7 @@
         Heartbeat Cat
       </button>
       <nav v-if="state === 'ready'" class="nav" aria-label="看板视图">
-        <button v-for="tab in tabs" :key="tab.id" :aria-current="view === tab.id ? 'page' : undefined"
+        <button v-for="tab in visibleTabs" :key="tab.id" :aria-current="view === tab.id ? 'page' : undefined"
           :aria-label="tab.name" @click="view = tab.id"><img class="game-icon" width="21" height="21" :src="gameIcon(tabIcons[tab.id])" alt=""><span class="full-label">{{ tab.name }}</span><span class="short-label">{{ shortLabels[tab.id] }}</span></button>
       </nav>
       <button v-if="state === 'ready' && secured" class="secondary" @click="lock">锁定看板</button>
@@ -23,7 +23,7 @@
         <p v-if="error" role="alert">{{ error }}</p>
         <button class="primary" :disabled="busy">{{ busy ? '正在验证…' : '解锁' }}</button>
       </form>
-      <p v-else-if="state === 'checking'" role="status">正在连接服务器…</p>
+      <p v-else-if="state === 'checking'" role="status">{{ local ? '正在读取本机记录…' : '正在连接服务器…' }}</p>
       <template v-else>
         <p role="alert">{{ error }}</p>
         <button class="primary" @click="loadDevices()">重新连接</button>
@@ -63,8 +63,9 @@
             <small>{{ device.last_seen ? formatSeen(device.last_seen) : '等待心跳' }}</small>
           </li>
         </ul>
-        <p>在客户端中填写服务器地址 <code>{{ serverUrl }}</code>{{ secured ? ' 和相同的 API Key' : '' }}。收到心跳后，这里会显示设备。</p>
-        <div class="device-links">
+        <p v-if="local">{{ devices.length ? '活动记录保存在这台电脑上。' : '切换到其他应用，操作几秒后刷新即可查看本机记录。' }}</p>
+        <p v-else>在客户端中填写服务器地址 <code>{{ serverUrl }}</code>{{ secured ? ' 和相同的 API Key' : '' }}。收到心跳后，这里会显示设备。</p>
+        <div v-if="!local" class="device-links">
           <a v-for="platform in platforms" :key="platform.file" :href="`${guideBase}${platform.file}`">{{ platform.label }} 接入指南 ↗</a>
         </div>
       </section>
@@ -113,6 +114,8 @@ const tabs = [
   { id: 'leaderboard', name: '排行榜' }, { id: 'achievement', name: '成就' }, { id: 'devices', name: '设备' },
   { id: 'data', name: '数据管理' },
 ] as const
+const local = window.location.protocol === 'heartbeat:'
+const visibleTabs = tabs.filter(tab => !local || tab.id !== 'leaderboard')
 const shortLabels = { day: '每日', week: '每周', stats: '统计', leaderboard: '排行', achievement: '成就', devices: '设备', data: '数据' }
 const titles = { day: '每日活动', week: '每周活动', stats: '猫咪统计', leaderboard: '排行榜', achievement: '成就', devices: '设备', data: '数据管理' }
 const tabIcons = { day: 'heart', week: 'task', stats: 'paw', leaderboard: 'trophy', achievement: 'box-golden', devices: 'keyboard', data: 'bag' }
@@ -192,7 +195,7 @@ async function loadDevices(key?: string): Promise<void> {
       state.value = 'locked'
       if (key) error.value = 'API Key 无效，请检查后重试。'
     } else {
-      error.value = '无法连接服务器，请稍后重试。'
+      error.value = local ? '暂时无法读取本机记录，请稍后重试。' : '无法连接服务器，请稍后重试。'
       if (state.value === 'checking') state.value = 'error'
     }
   } finally {

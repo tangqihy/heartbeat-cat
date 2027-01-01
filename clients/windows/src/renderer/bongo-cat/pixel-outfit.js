@@ -1,5 +1,14 @@
 // Coordinates are on the same 64 × 64 grid as pixel-stage. Only local artwork
 // is used here; catalog identifiers never become markup or SVG URLs.
+function paintPixelScarf(band, scarf) {
+  // SVG <use> instances do not share the definition's ancestor selectors.
+  // Paint the source paths directly, including when reverting to the local scarf.
+  const [fabric, trim] = scarf === 'scarf-rainbow' ? ['url(#scarfStripes)', '#ffeabd']
+    : scarf === 'scarf-aurora' ? ['#457993', '#8de0c5'] : ['#a24f3c', '#cf7458']
+  band.children[1].setAttribute('fill', fabric)
+  band.children[2].setAttribute('fill', trim)
+}
+
 function drawPixelOutfit(items, root = document.getElementById('pixelCat')) {
   const outfit = new Map(items.map(item => [item.slot, item.item_id]))
   const ink = '#382834', cream = '#ffedc6', gold = '#efb755', rose = '#db675d'
@@ -103,6 +112,8 @@ function drawPixelOutfit(items, root = document.getElementById('pixelCat')) {
 
   const scarf = outfit.get('scarf')
   root.dataset.collar = scarf || ''
+  const band = root.querySelector('#pixelShortScarfFront')
+  if (band) paintPixelScarf(band, scarf)
   if (scarf === 'scarf-bowtie') {
     collar('M23 43h4v1h8v-1h4v7h-4v-1h-8v1h-4z', rose, true)
     collar('M30 45h3v3h-3z', gold)

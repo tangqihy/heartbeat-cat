@@ -6,7 +6,24 @@
 
 启动服务后访问 [官网](http://127.0.0.1:3000/hello/) 或 [32 秒产品短片](http://127.0.0.1:3000/hello/heartbeat-cat.mp4)。根路径仍是活动看板。官网使用演示数据，敲键互动只在页面内运行。运行 `npm run build --prefix web` 时，会从桌面客户端复制猫咪素材。可单独将 `web/dist/hello/` 的内容发布到静态站点，无需公开看板和 API。
 
-## 快速开始
+## Windows 独立版
+
+安装包内含桌宠、活动看板和 SQLite。本机模式可离线采集、换装、出游和查看统计。开发时使用独立档案，运行以下命令即可启动。
+
+```powershell
+npm.cmd ci --prefix desktop
+npm.cmd ci --prefix clients/windows
+npm.cmd ci --prefix web
+npm.cmd run dev --prefix desktop
+```
+
+在 Windows 上运行 `npm.cmd run dist --prefix desktop` 构建 x64 安装包。项目边界、兼容性和发布流程见[桌面版与服务端](docs/desktop-server.md)。
+
+## Steam 预览版
+
+运行 `npm.cmd run steam --prefix desktop` 构建 Windows x64 免安装目录、成就清单和 SteamPipe 预览脚本。详见 [Steam 接入与验收](docs/steam.md) 和[版本记录](CHANGELOG.md)。
+
+## 自建服务快速开始
 
 需要 Node.js 22.12 或以上版本（Docker 方式只需要 Docker Compose）。从仓库根目录运行：
 
@@ -40,7 +57,7 @@ docker compose up -d --build
 
 Compose 将 SQLite 存在 `heartbeat-data` 卷中，默认发布到宿主机的 `127.0.0.1:3000`。跨设备访问时，通过内网或 HTTPS 反向代理接入；反向代理需转发 `/ws` 的 WebSocket 握手。看板和客户端使用同一个实例密钥，每个持有密钥的人都可以访问整个实例。适合个人和可信设备使用。
 
-窗口标题在当前桌面和 Linux 客户端中默认关闭。若主动启用截图描述，截图会发给 Anthropic，服务端保存返回的文字描述。键鼠采集保存的是计数。
+窗口标题在当前桌面和 Linux 客户端中默认关闭。Windows 一日回看默认关闭，截图只在本机处理。键鼠采集保存的是计数。
 
 升级已有实例时，先用 SQLite 的 `.backup` 做备份，保留原数据库路径。启用了 API Key 的实例需要同时更新桌面客户端，确保 WebSocket 和其他 API 使用同一个密钥。
 

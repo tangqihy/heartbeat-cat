@@ -1,4 +1,4 @@
-import db, { stmts } from '../src/db/index'
+import db, { stmts } from '../../shared/src/db/index'
 export { buildApp } from '../src/app'
 
 export function cleanUserData(): void {

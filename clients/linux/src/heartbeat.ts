@@ -1,4 +1,3 @@
-import type { ScreenContext } from './ai'
 
 export interface HeartbeatPayload {
   device_id:    string
@@ -9,7 +8,6 @@ export interface HeartbeatPayload {
   timestamp:    number
   input_events: { keyboard: number; mouse: number }
   interaction_minutes?: number[]
-  ai_context?:  ScreenContext
 }
 
 const serverUrl = process.env.SERVER_URL ?? 'http://localhost:3000'

@@ -1,4 +1,4 @@
-// Standalone Node hook. Never send the raw stdin, log it, or decide permissions.
+// Standalone hook. Reduce the provider payload before crossing the local pipe.
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -8,7 +8,8 @@ const finish = () => process.exit(0)
 process.on('uncaughtException',finish)
 setTimeout(finish,900).unref()
 const provider=process.argv[2]
-if(provider!=='codex' && provider!=='claude') finish()
+const cursor=provider==='cursor'
+if(!cursor && provider!=='codex' && provider!=='claude') finish()
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex').slice(0,20)
 const chunks:Buffer[]=[]
 let size=0
@@ -17,25 +18,44 @@ process.stdin.on('data',(chunk:Buffer)=>{
   if(size>8*1024*1024)finish()
   chunks.push(chunk)
 })
+
+// Never forward tool inputs, paths, shell commands or assistant messages.
+function toolLabel(name:string) {
+  if(/shell|bash|terminal|exec_command|powershell/i.test(name))return '执行命令'
+  if(/patch|edit|write|replace/i.test(name))return '修改文件'
+  if(/read|glob|grep|list|search|find/i.test(name))return '查找资料'
+  return '使用工具'
+}
 process.stdin.on('end',()=>{
-  const data=JSON.parse(Buffer.concat(chunks).toString())
-  if(typeof data.session_id!=='string'||!data.session_id||data.agent_id)return
+  const data=JSON.parse(Buffer.concat(chunks).toString().replace(/^\uFEFF/,''))
   const kind=data.hook_event_name
+  if(cursor) process.stdout.write(kind==='beforeSubmitPrompt'?'{"continue":true}\n':'{}\n')
+  if(provider==='codex'&&kind==='Stop')process.stdout.write('{}\n')
+  const session=cursor?data.conversation_id:data.session_id
+  const turn=cursor?data.generation_id:data.turn_id
+  if(typeof session!=='string'||!session||data.agent_id||data.parent_conversation_id)return
   const permission=kind==='Notification' && (data.notification_type==='permission_prompt' ||
     /^Claude needs your permission\b/i.test(data.message||''))
-  const events:Record<string,string>={
-    UserPromptSubmit:'start',PermissionRequest:'waiting',PostToolUse:'work',
-    PostToolUseFailure:'work',Stop:'done',StopFailure:'failed',Interrupt:'cancelled',SessionEnd:'end'
+  const events:Record<string,string>=cursor?{
+    beforeSubmitPrompt:'start',postToolUse:'step',postToolUseFailure:'retry',
+    stop:data.status==='completed'?'done':data.status==='error'?'failed':data.status==='aborted'?'cancelled':'',
+  }:{
+    UserPromptSubmit:'start',PermissionRequest:'waiting',PostToolUse:'step',
+    PostToolUseFailure:'retry',Stop:'done',StopFailure:'failed',Interrupt:'cancelled',SessionEnd:'end'
   }
   const action=permission?'waiting':events[kind]
   if(!action)return
+  const activity=action==='step'?toolLabel(data.tool_name||''):action==='retry'?'工具未成功，继续处理':
+    action==='start'?'分析任务':undefined
+  const cwd=cursor?data.workspace_roots?.[0]??data.cwd:data.cwd
   const {address,token}=JSON.parse(fs.readFileSync(path.join(__dirname,'bridge.json'),'utf8'))
   const socket=net.createConnection(address,()=>{
     socket.end(JSON.stringify({
-      token,provider,action,session:hash(data.session_id),
-      thread:provider==='codex'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.session_id)?data.session_id:undefined,
-      turn:typeof data.turn_id==='string'?hash(data.turn_id):'',
-      project:path.basename(typeof data.cwd==='string'?data.cwd:'').slice(0,64)
+      token,provider,action,activity,session:hash(session),
+      thread:provider==='codex'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(session)?session:undefined,
+      turn:typeof turn==='string'&&turn?hash(turn):'',
+      stepId:action==='step'&&typeof data.tool_use_id==='string'?hash(data.tool_use_id):undefined,
+      project:path.basename(typeof cwd==='string'?cwd:'').slice(0,64)
     }))
   })
   socket.on('error',finish)

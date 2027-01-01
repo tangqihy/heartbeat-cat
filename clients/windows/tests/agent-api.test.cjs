@@ -13,7 +13,7 @@ test('Codex links require a validated native session ID, never a portable URL',(
  assert.equal(threadLink(ok),'codex://threads/'+thread)
  for(const patch of [{thread:'file:///tmp/'},{thread:randomUUID()},{provider:'external'}])
    assert.equal(threadLink({...ok,...patch}),undefined)
- for(const patch of [{thread},{deepLink:'https://example.org'},{provider:'codex'},{provider:'claude'},{status:'unknown'},{name:'x\ny'}])
+ for(const patch of [{thread},{deepLink:'https://example.org'},{provider:'codex'},{provider:'claude'},{provider:'deepseek'},{status:'unknown'},{name:'x\ny'}])
    assert.equal(normalize({...event,...patch}),null)
 })
 test('concurrent tasks, name retention, terminal retries and session isolation',()=>{

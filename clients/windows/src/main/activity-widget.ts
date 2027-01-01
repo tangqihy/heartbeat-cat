@@ -1,4 +1,4 @@
-import { onWidgetOutfit, pushEquipUpdate } from './energy-push'
+import { bindOutfitWindow, pushEquipUpdate } from './energy-push'
 import { petAppearanceView } from './custom-pet'
 import { app, BrowserWindow, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
@@ -89,8 +89,10 @@ export function showActivityWidget(): void {
     },
   })
   widget = win
-  onWidgetOutfit(items => widget?.webContents.send('equip-update', items))
-  win.webContents.once('did-finish-load', () => void pushEquipUpdate())
+  bindOutfitWindow(win)
+  win.webContents.on('did-finish-load', () => {
+    if (widget === win) void pushEquipUpdate()
+  })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.once('ready-to-show', () => win.showInactive())
@@ -288,6 +290,11 @@ export function registerActivityWidget(showInputSettings: () => void): void {
 
 export async function openDashboard(): Promise<boolean> {
   try {
+    if (getConfig().managedLocal) {
+      const { openLocalDashboard } = await import('./local-dashboard')
+      await openLocalDashboard()
+      return true
+    }
     const url = new URL(getConfig().serverUrl)
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false
     await shell.openExternal(url.href)

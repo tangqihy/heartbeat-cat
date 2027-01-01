@@ -26,6 +26,7 @@ clients/linux/dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+steam_appid.txt
 
 # Logs
 *.log

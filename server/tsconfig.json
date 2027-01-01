@@ -3,8 +3,11 @@
     "target": "ES2022",
     "module": "CommonJS",
     "moduleResolution": "node",
-    "outDir": "dist",
-    "rootDir": "src",
+    "noEmit": true,
+    "paths": {
+      "fastify": ["./node_modules/fastify"],
+      "@heartbeat/sqlite": ["./src/sqlite.ts"]
+    },
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

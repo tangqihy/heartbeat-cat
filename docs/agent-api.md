@@ -1,6 +1,6 @@
 # Heartbeat Cat 本地接入 v1
 
-桌宠运行时，自研 Agent、Harness、构建脚本都可以向本地任务面板发送事件。右键猫咪 → AI 任务与接入 → 本地 API 与命令行，查看本次启动分配的地址和脚本路径。无需账号，也无需配置 Codex 或 Claude Code。
+桌宠运行时，自研 Agent、Harness、构建脚本都可以向本地任务面板发送事件。右键猫咪 → AI 任务与接入 → 本地 API 与命令行，查看本次启动分配的地址和脚本路径。无需账号，也无需配置 Codex、Cursor、Claude Code 或 DeepSeek Harness。
 
 ## 用命令行跟踪工作
 
@@ -67,7 +67,7 @@ emit("done", "评审结束")
 
 | 字段 | 约束 |
 | --- | --- |
-| provider | 必填。小写字母开头，后续允许小写字母、数字、点、下划线、短横线，总长不超过 32。首次上报自动按名称显示，无需另行注册。保留 codex、claude、claude-code、constructor、prototype |
+| provider | 必填。小写字母开头，后续允许小写字母、数字、点、下划线、短横线，总长不超过 32。首次上报自动按名称显示，无需另行注册。保留 codex、cursor、claude、claude-code、deepseek、constructor、prototype |
 | sessionId | 可选。最多 128 个字符。同一任务各次上报须保持一致 |
 | taskId | 必填。1 至 128 个字符。同一会话可并行多个 taskId |
 | status | 必填。running、waiting、done、failed、cancelled |

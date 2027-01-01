@@ -6,8 +6,8 @@
   function update(view) {
     if (!view) return
     applyCustomArt(view.custom)
-    card.dataset.appearance = view.appearance === 'classic' || (view.appearance === 'custom' && !view.custom)
-      ? 'golden' : view.appearance
+    setPixelAppearance(view.appearance === 'classic' || (view.appearance === 'custom' && !view.custom)
+      ? 'golden' : view.appearance)
     card.dataset.scarf = String(view.scarf && view.appearance !== 'classic')
     updatePetRest(view.resting)
   }

@@ -1,19 +1,20 @@
 import { BrowserWindow, screen } from 'electron'
 import type { OutingGift } from './bongo-api'
 import path from 'node:path'
-import { getConfig } from './config-store'
+import { getConfig, isBuiltinCat } from './config-store'
+import { currentOutfit } from './energy-push'
 
 let cancel: (() => void) | undefined
 export function outingBusy() { return !!cancel }
 export function stopOuting() { cancel?.() }
 
 // A one-shot, non-activating stage. It has no inventory, network or input bridge.
-export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGift; returned:()=>void}) {
+export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGift; presented:()=>void}) {
   if (!delivery && !getConfig().developerMode) return '请先开启开发者模式'
   if (cancel) return '猫咪已在路上'
   if (!cat || cat.isDestroyed() || !cat.isVisible()) return '请先显示桌宠'
   const breed = getConfig().catAppearance
-  if (breed !== 'golden' && breed !== 'bobtail') return '请先切换到金渐层或短尾狸花'
+  if (!isBuiltinCat(breed)) return '请先切换到内置像素猫'
   const source = cat
   const area = screen.getDisplayMatching(cat.getBounds()).workArea
   const win = new BrowserWindow({
@@ -42,7 +43,7 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
     restore()
     if (!win.isDestroyed()) win.destroy()
   }
-  function begin(event: Electron.IpcMainEvent, data: {x:number;y:number;size:number;scarf:boolean;coat?:string} | null) {
+  function begin(event: Electron.IpcMainEvent, data: {x:number;y:number;size:number;scarf:boolean} | null) {
     if (event.senderFrame !== source.webContents.mainFrame || !data ||
       ![data.x,data.y,data.size].every(Number.isFinite) || data.size < 1 || data.size > 512) return end()
     const bounds = source.getContentBounds()
@@ -52,13 +53,13 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
     win.webContents.send('outing:start', {
       x:bounds.x-stage.x+data.x*zoom, y:bounds.y-stage.y+data.y*zoom,
       size:data.size*zoom, breed, scarf:!!data.scarf,
-      coat: typeof data.coat==='string' && /^(?:(?:saturate|brightness|contrast|grayscale|hue-rotate)\(-?[.0-9]+(?:deg)?\) *)+$/.test(data.coat) ? data.coat : 'none',
+      outfit: currentOutfit(),
       gift: delivery?.gift ?? {item_id:'hat-beret',name:'贝雷帽',category:'hat'},
       preview: !delivery,
     })
   }
   cancel = end
-  let returned = false
+  let returned = false, presented = false
   const timeout = setTimeout(end, 20000)
   cat.once('closed',end)
   cat.once('move',end)
@@ -68,17 +69,20 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
   win.once('closed',end)
   win.webContents.once('render-process-gone',end)
   win.webContents.ipc.on('outing:phase', (event, phase) => {
-    if (event.senderFrame !== win.webContents.mainFrame) return
-    if (phase === 'leave' && !cat.isDestroyed()) cat.webContents.send('outing:away',true)
+    if (cancel !== end || event.senderFrame !== win.webContents.mainFrame) return
+    if (phase === 'leave' && !returned && !cat.isDestroyed()) cat.webContents.send('outing:away',true)
     if (phase === 'return' && !returned) {
       returned = true
       restore()
-      delivery?.returned()
+    }
+    if (phase === 'presented' && returned && !presented && !cat.isDestroyed() && cat.isVisible()) {
+      presented = true
+      delivery?.presented()
     }
     if (phase === 'end') end()
   })
   win.webContents.once('did-finish-load', () => {
-    if (cat.isDestroyed()) return end()
+    if (cancel !== end || cat.isDestroyed()) return end()
     channel.once('outing:anchor',begin)
     cat.webContents.send('outing:measure')
   })

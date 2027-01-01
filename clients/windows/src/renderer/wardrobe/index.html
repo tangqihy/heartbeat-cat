@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>背包 / 衣柜</title>
+<title>我的衣柜 · Heartbeat Cat</title>
 <link rel="stylesheet" href="../branding/achievement-icon.css">
 <link rel="stylesheet" href="../branding/game-icons.css">
 <link rel="stylesheet" href="../branding/theme.css">
@@ -17,23 +17,17 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   background: var(--bg); color: var(--text);
-  font-family: 'Segoe UI', sans-serif; padding: 16px;
 }
 
 /* Header */
-.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.header { display: flex; align-items: center; justify-content: space-between; }
 .header h1 { font-size: 18px; font-weight: 600; }
 .friend-code { color: var(--text2); font-size: 12px; }
 .energy-info { color: var(--text2); font-size: 13px; }
 
 /* Tabs */
-.tabs { display: flex; gap: 4px; margin-bottom: 16px; }
-.tab {
-  padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border);
-  background: transparent; color: var(--text2); cursor: pointer;
-  font-size: 13px; font-family: inherit;
-}
-.tab.active { background: #333; color: #fff; border-color: #555; }
+.tabs { display: flex; }
+.tab { border-radius: 6px; color: var(--text2); }
 
 /* Grid */
 .grid {
@@ -47,7 +41,6 @@ body {
   position: relative;
 }
 .item-card:hover { border-color: #555; transform: translateY(-2px); }
-.item-card.equipped { border-color: var(--rare); box-shadow: 0 0 8px rgba(79,195,247,0.3); }
 .item-card .rarity-dot {
   width: 8px; height: 8px; border-radius: 50%;
   position: absolute; top: 6px; right: 6px;
@@ -55,7 +48,7 @@ body {
 .item-card .item-icon { font-size: 28px; margin: 4px 0; }
 .item-card .item-name { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-card .item-qty { font-size: 10px; color: var(--text2); margin-top: 2px; }
-.item-card .item-rarity { font-size: 9px; text-transform: uppercase; margin-top: 2px; }
+.item-card .item-rarity { font-size: 11px; margin-top: 2px; }
 
 /* Craft section */
 .craft-section {
@@ -228,9 +221,10 @@ body {
 
 /* ── Catalyst selector ── */
 .catalyst-section {
-  margin-top: 12px; padding: 10px; background: #1a1a1a;
-  border: 1px solid #2a2a2a; border-radius: 6px;
+  margin-block: 12px; padding: 10px; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px;
 }
+.catalyst-section:empty { display: none; }
 .catalyst-section h4 { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
 .catalyst-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .catalyst-opt {
@@ -279,52 +273,59 @@ body {
 </head>
 <body>
 
-<div class="header">
-  <div>
-    <h1>背包 / 衣柜</h1>
-    <div class="friend-code" id="friendCode"></div>
-  </div>
-  <div class="energy-info" id="energyInfo"></div>
-</div>
+<header class="header">
+  <h1><img src="../branding/items/bag.png" width="26" height="26" alt="">我的衣柜</h1>
+  <div class="profile"><div class="energy-info" id="energyInfo"></div><div class="friend-code" id="friendCode"></div></div>
+  <button id="theme"></button>
+  <button id="desktop" title="最小化衣柜并查看已保存的桌宠">查看桌宠　↗</button>
+</header>
 
 <div class="tabs" id="tabsContainer"></div>
 
 <main id="closet">
   <aside id="dressing" hidden aria-label="试衣间">
-    <header><strong id="lookLabel">当前搭配</strong>
+    <header>
       <select id="model" aria-label="切换桌宠" disabled>
         <option value="golden">金渐层</option><option value="bobtail">短尾狸花</option>
+        <option value="ragdoll">布偶猫</option><option value="british">英短蓝猫</option>
+        <option value="luna">三花猫 Luna</option><option value="maine">缅因猫</option>
         <option value="custom" hidden>我的猫</option><option value="create">制作我的猫…</option>
         <option value="classic">经典猫咪</option>
       </select>
+      <strong id="lookLabel">当前搭配</strong>
     </header>
-    <div id="catWrapper" class="cat-wrapper" data-appearance="golden"><template id="pixelStageMount"></template></div>
+    <div class="scene">
+      <svg class="plant" aria-hidden="true" viewBox="0 0 19 25" shape-rendering="crispEdges">
+        <path fill="#42333a" d="M4 24v-7H2v-5h4V9H2V7H0V2h5v1h2v2h1V2h2V0h5v6h-2v2h4V6h2v5h-2v2h-2v3h2v2h-2v6z"/>
+        <path fill="#497855" d="M7 12V8H3V6H1V3h3v1h2v2h3V3h2V1h3v4h-2v2h-2v5h1V9h4V8h3v2h-2v2z"/>
+        <path fill="#acca6d" d="M2 3h2v1h2v2H4V5H2zm9-2h3v2h-2v2h-2V3h1zm3 8h3v1h-3z"/>
+        <path fill="#e98660" d="M3 13h12v3H3zm2 5h9v5H5z"/><path fill="#ffc589" d="M4 13h7v1H4zm2 5h3v4H6z"/>
+      </svg>
+      <div id="catWrapper" class="cat-wrapper" data-appearance="golden"><template id="pixelStageMount"></template></div>
+    </div>
     <div id="poses" role="group" aria-label="预览姿势">
       <button data-pose="idle" aria-pressed="true">待机</button>
       <button data-pose="type" aria-pressed="false">敲键</button>
+      <button data-pose="pet" aria-pressed="false">抚摸</button>
       <button data-pose="rest" aria-pressed="false">趴睡</button>
     </div>
+    <div id="wearSlots" aria-label="已穿戴部位"></div>
     <button id="localScarf" aria-pressed="false" disabled>戴上短围巾</button>
     <p id="modelStatus" role="status"></p>
-    <p>换猫和短围巾立即生效。背包物品试穿后，点保存搭配。</p>
-    <div class="fit-actions"><button id="compare" aria-pressed="false" disabled>看原装</button><button id="resetLook" disabled>撤销全部</button></div>
-    <button id="saveLook" disabled>保存搭配</button>
-    <p id="lookStatus" role="status"></p>
   </aside>
-  <div>
+  <div class="shelf">
     <div id="findItems" hidden>
-      <input id="itemSearch" type="search" placeholder="搜索已有物品" aria-label="搜索已有物品">
+      <div class="inventory-bar">
+        <h2>我的物品 <small id="itemCount"></small></h2>
+        <input id="itemSearch" type="search" placeholder="搜索物品" aria-label="搜索已有物品">
+        <button id="openCraft" aria-expanded="false" aria-controls="craftSection">合成工坊</button>
+      </div>
       <div id="filters" role="group" aria-label="物品类别"></div>
       <p id="noMatches" hidden>没有匹配的物品</p>
     </div>
     <p id="craftMode" hidden>正在为合成工坊选材料 <button id="stopCraft">返回试穿</button></p>
-    <div id="content" aria-live="polite">正在打开衣柜…</div>
-  </div>
-</main>
-
-<div class="craft-section" id="craftSection">
-  <h3>合成工坊</h3>
-  <div class="craft-desc">点击格子自动按稀有度填满（每种至少保留1个）；再次点击已填格子可移除，再点背包物品手动补位。</div>
+<div class="craft-section" id="craftSection" hidden>
+  <div class="craft-desc">点空格自动填入材料，每种至少保留一件。点已填的格子可移除，再从物品中挑选补位。</div>
   <div class="craft-slots" id="craftSlots"></div>
   <div class="catalyst-section" id="catalystArea"></div>
   <div class="craft-bar">
@@ -332,6 +333,19 @@ body {
     <button class="craft-btn" id="craftBtn" disabled>合成</button>
   </div>
 </div>
+    <div id="content" aria-live="polite">正在打开衣柜…</div>
+  </div>
+</main>
+<footer id="fitFooter" hidden>
+  <div class="feedback">
+    <strong id="lookStatus" role="status"></strong>
+    <p id="lookHint"></p>
+  </div>
+  <button id="compare" aria-pressed="false" disabled>看原装</button>
+  <button id="undoLook" disabled>撤销上一步</button>
+  <button id="resetLook" disabled>重置</button>
+  <button id="saveLook" disabled>保存搭配</button>
+</footer>
 
 <script src="../bongo-cat/pixel-outfit.js"></script>
 <script src="../bongo-cat/pixel-stage.js"></script>
@@ -341,8 +355,8 @@ body {
 const api = window.heartbeatAPI
 
 const rarityColors = {
-  common: '#9e9e9e', uncommon: '#4caf50', rare: '#2196f3',
-  epic: '#9c27b0', legendary: '#ff9800', mythic: '#e91e63',
+  common: 'var(--muted)', uncommon: 'var(--sage)', rare: 'light-dark(#2163a6,#8ecbff)',
+  epic: 'light-dark(#85359c,#e1a3ff)', legendary: 'var(--gold)', mythic: 'light-dark(#a12351,#ff95bf)',
 }
 const rarityNames = {
   common: '普通', uncommon: '优秀', rare: '稀有',
@@ -440,7 +454,7 @@ async function loadData() {
     if (prof) {
       profile = prof
       if (previousLook === equipped) equipped = prof.equipped || []
-      document.getElementById('friendCode').textContent = '好友码: ' + (prof.user?.friend_code || '')
+      document.getElementById('friendCode').textContent = prof.user?.friend_code ? '好友码: ' + prof.user.friend_code : ''
       const e = prof.energy || {}
       const lvlStr = levelInfo ? `Lv.${levelInfo.level}` : ''
       document.getElementById('energyInfo').textContent =
@@ -456,9 +470,6 @@ async function loadData() {
 
 function render() {
   const content = document.getElementById('content')
-  const craftSection = document.getElementById('craftSection')
-  // Hide craft section on non-inventory tabs
-  craftSection.style.display = currentTab === 'inventory' ? '' : 'none'
 
   if (loadFailed && ['inventory', 'equipped'].includes(currentTab)) {
     content.innerHTML = '<p class="empty">暂时无法同步衣柜。<br><button id="retryItems">重新连接</button></p>'
@@ -478,17 +489,25 @@ function render() {
 
 function renderInventory(el) {
   if (inventory.length === 0) {
-    el.innerHTML = '<div class="empty">有键鼠互动的分钟会累计，猫咪出游带回的物品会自动收在这里。</div>'
+    el.innerHTML = `<div class="first-gift">
+      ${gameIcon('gift', 48)}
+      <strong>等猫咪带回第一份礼物</strong>
+      <p>照常打字、点击鼠标就能积累出游进度。<br>猫咪带回的物品会自动放进衣柜。</p>
+      <button id="browseCatalog">先逛逛图鉴　›</button>
+    </div>`
+    const catalogTab = document.querySelector('[data-tab=catalog]')
+    fitting('browseCatalog').hidden = !catalogTab
+    fitting('browseCatalog').onclick = () => catalogTab.click()
     return
   }
   el.innerHTML = '<div class="grid">' + inventory.map(item => {
     const inCraft = getSelectedCount(item.item_id)
     return `
-      <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}">
+      <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}" title="${esc(item.name)} × ${item.quantity}">
         <div class="item-icon">${outfitIcon(item)}</div>
         <div class="item-name">${esc(item.name)}</div>
-        <div class="item-qty">× ${item.quantity}${inCraft ? ' · 已选 ' + inCraft : ''}</div>
-        ${item.latest_outing ? '<span class="wear-state-gift">最近带回</span>' : ''}
+        ${item.quantity > 1 || inCraft ? '<div class="item-qty">× ' + item.quantity + (inCraft ? ' · 已选 ' + inCraft : '') + '</div>' : ''}
+        ${item.latest_outing ? '<span class="wear-state-gift">带回</span>' : ''}
         <span class="wear-state"></span>
       </button>
     `
@@ -517,8 +536,8 @@ function renderCatalog(el) {
         <div class="rarity-dot" style="background:${color}"></div>
         <div class="item-icon">${icon}</div>
         <div class="item-name">${esc(item.name)}</div>
-        <div class="item-rarity" style="color:${color}">${item.rarity}</div>
-        ${owned ? '<div class="item-qty" style="color:#4caf50">✓ 已拥有</div>' : '<div class="item-qty">未获得</div>'}
+        <div class="item-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
+        ${owned ? '<div class="item-qty" style="color:var(--sage)">✓ 已拥有</div>' : '<div class="item-qty">未获得</div>'}
       </div>
     `
   }).join('') + '</div>'
@@ -535,10 +554,10 @@ function renderCatalog(el) {
 }
 
 function renderEquipped(el) {
-  const look = currentLook()
+  const look = compareOriginal ? equipped : currentLook()
   el.innerHTML = '<div class="grid">' + Object.entries(slotNames).map(([slot, name]) => {
     const item = look.find(entry => entry.slot === slot)
-    return `<button class="item-card ${item ? 'equipped' : ''}" data-slot="${slot}">
+    return `<button class="item-card ${item ? 'equipped' : ''}" data-slot="${slot}" ${compareOriginal || savingLook ? 'disabled' : ''}>
       <div class="item-icon">${item ? outfitIcon(item) : gameIcon(slot, 32)}</div>
       <div class="item-name">${esc(item?.name || name)}</div>
       <div class="item-qty">${item ? '试着卸下' : '挑选' + name}</div>
@@ -550,14 +569,7 @@ function renderEquipped(el) {
       if (look.some(entry => entry.slot === slot)) {
         stageItem(slot, null)
         el.querySelector('[data-slot="' + slot + '"]')?.focus()
-      } else {
-        currentTab = 'inventory'
-        categoryFilter = slot
-        manualTargetSlot = null
-        fitting('itemSearch').value = ''
-        renderTabs()
-        render()
-      }
+      } else selectCategory(slot)
     }
   })
 }
@@ -817,7 +829,7 @@ function renderShop(el) {
           <div class="rarity-dot" style="background:${color}"></div>
           <div class="shop-icon">${icon}</div>
           <div class="shop-name">${esc(item.name)}</div>
-          <div class="shop-rarity" style="color:${color}">${item.rarity}</div>
+          <div class="shop-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
           <div class="shop-cost">${gameIcon('token')} ${item.cost}</div>
           ${item.stock >= 0 ? `<div style="font-size:9px;color:var(--text2)">库存: ${item.stock}</div>` : ''}
         </div>
@@ -1042,7 +1054,7 @@ function showCraftResult(result) {
   overlay.innerHTML = `
     <div style="font-size: 48px">${icon}</div>
     <div class="result-item-name" style="color:${color}">${esc(item.name)}</div>
-    <div class="result-rarity" style="color:${color}">${esc(item.rarity)}</div>
+    <div class="result-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
     ${result.upgraded ? '<div class="result-upgraded">品质提升！</div>' : ''}
   `
   overlay.addEventListener('click', () => overlay.remove())
@@ -1072,6 +1084,7 @@ function renderTabs() {
   container.querySelectorAll('.tab').forEach(btn => {
     btn.addEventListener('click', () => {
       currentTab = btn.dataset.tab
+      document.querySelector('.shelf').scrollTop = 0
       renderTabs()
       render()
     })
@@ -1090,10 +1103,20 @@ api.onGiftReceived(async gift => {
       refreshFitting()
       filterInventory()
     }
-    document.getElementById('lookStatus').textContent = '猫咪带回了「' + gift.name + '」，已收入衣柜。'
+    fitting('lookStatus').textContent = '已收到「' + gift.name + '」'
   } catch { /* The next inventory request includes the server-side grant. */ }
 })
-void loadData()
+const firstLoad = loadData()
+api.onTryGift(async id => {
+  await firstLoad
+  const item = inventory.find(entry => entry.item_id === id)
+  if (!item || savingLook) return
+  compareOriginal = false
+  fitting('openCraft').setAttribute('aria-expanded', 'false')
+  selectCategory(item.category)
+  if (!currentLook().some(entry => entry.item_id === id)) stageItem(item.category, item)
+  fitting('content').querySelector('[data-item-id="' + CSS.escape(id) + '"]')?.focus()
+})
 </script>
 </body>
 </html>

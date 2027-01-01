@@ -18,7 +18,16 @@ main{padding:16px 18px}h2{font-size:14px;margin:0 0 10px}section{background:#fff
 #review{padding:10px 12px;background:#fff0ce;border-left:3px solid #cc8044;font-size:12px;line-height:1.7;color:#694325}
 #review b{display:block;font-size:13px}
 #tools small{white-space:normal}
-#tasks{max-height:156px}
+#tasks{max-height:194px}
+#tasks .row{padding:10px 12px}
+#tasks .row:has(.waiting){background:#fff4dc}
+#tasks .row:has(.done){background:#f1faf1}
+#tasks small{font-variant-numeric:tabular-nums}
+#tasks .status{white-space:nowrap}
+.notify{display:flex;align-items:center;gap:6px;font-size:12px;color:#655661;cursor:pointer;margin:-7px 0 17px}
+.notify input{accent-color:#387363;margin:0;width:15px;height:15px}
+@media(prefers-reduced-motion:no-preference){.status.running:before{animation:pulse 1.1s steps(3) infinite alternate}}
+@keyframes pulse{to{opacity:.35}}
 #tools{margin-bottom:10px}
 #result:empty,#error:empty{display:none}
 #result{color:#236d57}
@@ -35,12 +44,13 @@ code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;
 <path fill="#fff1cb" d="M7 14h10v4H7z"/><path fill="#382335" d="M6 10h3v3H6zm9 0h3v3h-3zm-4 4h2v2h-2z"/>
 <path fill="#f8c482" d="M10 7h4v3h-4z"/></svg>
 <div><h1>AI 任务</h1><div id="summary">正在连接…</div></div><span id="network"></span></header>
-<main><div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:5px"><h2>当前与最近任务</h2><button id="demo">试播提醒</button></div><section id="tasks"></section>
+<main><div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:5px"><h2>当前与最近任务</h2><button id="demo">试播动作</button></div><section id="tasks"></section>
+<label class="notify"><input type="checkbox" id="notify">任务完成或出错时发送系统通知</label>
 <div class="setup"><h2>工具接入</h2><button class="enable" id="setup">一键接入</button></div><section id="tools"></section>
 <p id="error" role="alert"></p>
 <p role="status" id="result"></p>
 <div id="review" hidden><b>Codex 需要你确认信任</b>在 Codex 的设置 → Hooks 或命令行 <strong style="display:inline">/hooks</strong> 审核 heartbeat-agent.cjs。切回这里会自动检查。</div>
-<p id="help"></p>
+<p id="help"></p><p id="harnessHelp"></p>
 <details id="dev"><summary>本地 API 与命令行</summary><p id="api"></p>
 <code>heartbeat-cat watch -- npm run build</code>
 <p>未设置命令别名时，可用 Node.js 直接运行</p><code id="cli"></code>

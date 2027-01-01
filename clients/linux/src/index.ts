@@ -18,23 +18,17 @@ import 'dotenv/config'
 import { acknowledgeInteractionMinutes, getInteractionMinutes, startInputHook, getInputCounts, resetInputCounts, stopInputHook } from './input'
 import { getForegroundApp } from './window'
 import { sendHeartbeat }    from './heartbeat'
-import { captureScreen }    from './screenshot'
-import { describeScreen }   from './ai'
 
 // ── Config ────────────────────────────────────────────────────────────────
 const DEVICE_ID   = process.env.DEVICE_ID   ?? 'linux-device'
 const DEVICE_NAME = process.env.DEVICE_NAME ?? 'Linux Device'
 const INTERVAL_MS = Number(process.env.HEARTBEAT_INTERVAL ?? 10) * 1_000
-const AI_EVERY    = Number(process.env.AI_SCREENSHOT_EVERY ?? 6)
-const AI_ENABLED  = Boolean(process.env.ANTHROPIC_API_KEY)
 
 // ── State ─────────────────────────────────────────────────────────────────
-let tickCount = 0
 let ticking = false
 
 // ── Main tick ─────────────────────────────────────────────────────────────
 async function tick(): Promise<void> {
-  tickCount++
 
   const app = await getForegroundApp()
   if (!app) return
@@ -43,12 +37,6 @@ async function tick(): Promise<void> {
   const inputCounts = getInputCounts()
   const minutes = getInteractionMinutes(timestamp)
   resetInputCounts()
-
-  let aiContext: Awaited<ReturnType<typeof describeScreen>> = null
-  if (AI_ENABLED && tickCount % AI_EVERY === 0) {
-    const screenshot = await captureScreen()
-    if (screenshot) aiContext = await describeScreen(screenshot)
-  }
 
   const accepted = await sendHeartbeat({
     device_id:    DEVICE_ID,
@@ -59,7 +47,6 @@ async function tick(): Promise<void> {
     ...(process.env.INCLUDE_WINDOW_TITLE === 'true' && app.title ? { app_title: app.title.slice(0, 4096) } : {}),
     input_events: inputCounts,
     ...(minutes ? { interaction_minutes: minutes } : {}),
-    ...(aiContext ? { ai_context: aiContext } : {}),
   })
   if (accepted && minutes) acknowledgeInteractionMinutes(minutes)
 }
@@ -73,7 +60,6 @@ async function main(): Promise<void> {
 ║  Device  : ${DEVICE_NAME.padEnd(30)}║
 ║  ID      : ${DEVICE_ID.padEnd(30)}║
 ║  Interval: every ${String(INTERVAL_MS / 1000).padEnd(3)}s               ║
-║  AI      : ${(AI_ENABLED ? `enabled (every ${AI_EVERY * INTERVAL_MS / 1000}s)` : 'disabled (set ANTHROPIC_API_KEY)').padEnd(30)}║
 ╠══════════════════════════════════════════╣
 ║  Window detection:                       ║
 ║    1. Steam game  (/proc SteamAppId)     ║

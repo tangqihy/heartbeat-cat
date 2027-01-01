@@ -12,7 +12,7 @@
 html, body { background: transparent; overflow: hidden; user-select: none; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100vh; padding-bottom: 8px; }
 
-html.cat-only body > :not(#catsRow):not(#agentBadge),
+html.cat-only body > :not(#catsRow):not(#agentBadge):not(#giftBadge),
 html.cat-only #catsRow > :not(#catWrapper),
 html.cat-only .zzz-bubble { display: none !important; }
 
@@ -288,6 +288,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 </head>
 <body>
 <button id="agentBadge" title="查看 AI 任务" aria-live="polite" hidden></button>
+<button id="giftBadge" aria-live="polite" hidden></button>
 <div id="coachBubble" class="coach-bubble" role="status" hidden>
   <span class="coach-icon" aria-hidden="true"></span>
   <div><strong id="coachTitle"></strong><span id="coachText"></span></div>
@@ -300,13 +301,6 @@ html.cat-only .zzz-bubble { display: none !important; }
 <div class="cats-row" id="catsRow" title="轻点抚摸 · 拖动移动 · 右键设置">
   <!-- Friend cats will be inserted here dynamically -->
   <div class="cat-wrapper" id="catWrapper" data-appearance="golden" tabindex="0" role="button" aria-label="抚摸猫咪">
-    <span id="petHeart" aria-hidden="true" hidden>
-      <svg viewBox="0 0 13 12" shape-rendering="crispEdges">
-        <path fill="#46263b" d="M1 1h1V0h3v1h1v1h1V1h1V0h3v1h1v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V7H1V6H0V2h1z"/>
-        <path fill="#ff778a" d="M1 2h1V1h3v1h1v1h1V2h1V1h3v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1z"/>
-        <path fill="#fff3c5" d="M2 3h1V2h2v1H3v2H2z"/>
-      </svg>
-    </span>
     <div class="zzz-bubble"><span class="zzz-char">Z</span><span class="zzz-char">z</span><span class="zzz-char">z</span></div>
     <template id="pixelStageMount"></template>
     <svg class="cat-svg" id="catSvg" width="220" height="200" viewBox="-20 -10 220 175">
@@ -408,8 +402,9 @@ html.cat-only .zzz-bubble { display: none !important; }
 
 <section class="pet-hud" aria-label="猫咪状态">
 <div class="bottom-bar">
+  <button id="wardrobeQuick" title="打开衣柜" aria-label="打开衣柜"><img src="../branding/items/bag.png" width="21" height="21" alt=""></button>
   <div class="counters">
-    <div class="counter"><img class="game-icon" src="../branding/items/keyboard.png" width="16" height="16" alt="键盘"><span class="counter-num" id="kbCount">0</span></div>
+    <button class="counter" id="tapDemo" title="试演敲键"><img class="game-icon" src="../branding/items/keyboard.png" width="16" height="16" alt="键盘"><span class="counter-num" id="kbCount">0</span></button>
     <div class="counter"><img class="game-icon" src="../branding/items/mouse.png" width="16" height="16" alt="鼠标"><span class="counter-num" id="msCount">0</span></div>
   </div>
   <div class="energy-wrap">
@@ -442,8 +437,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 <script src="pixel-cat.js"></script>
 <script>
 const api = window.heartbeatAPI
-let kbTotal = 0, msTotal = 0, nextPaw = 'left'
-let dailyKb = 0, dailyMs = 0
+let nextPaw = 'left'
 let overlayUnlockConfig = null
 
 const progressToggle = document.getElementById('progressToggle')
@@ -511,13 +505,11 @@ function fmt(n) {
   return String(n)
 }
 
-api.onDailyInputUpdate((data) => {
-  dailyKb = data.keyboard
-  dailyMs = data.mouse
-  kbTotal = 0
-  msTotal = 0
-  kbEl.textContent = fmt(dailyKb)
-  msEl.textContent = fmt(dailyMs)
+kbEl.parentElement.title = '本次启动以来的按键次数'
+msEl.parentElement.title = '本次启动以来的鼠标点击次数'
+api.onSessionInput((data) => {
+  kbEl.textContent = fmt(data.keyboard)
+  msEl.textContent = fmt(data.mouse)
 })
 
 /* ── Energy (optimistic client-first) ── */
@@ -608,6 +600,26 @@ function playTyping() {
   nextPaw = nextPaw === 'left' ? 'right' : 'left'
 }
 
+document.getElementById('wardrobeQuick').onclick = () => api.openWardrobe()
+document.getElementById('tapDemo').onclick = () => {
+  if (!scheduledRest) {
+    tapPaw(nextPaw)
+    nextPaw = nextPaw === 'left' ? 'right' : 'left'
+  }
+}
+const giftBadge = document.getElementById('giftBadge')
+let giftTimeout
+api.onGiftReceived(gift => {
+  clearTimeout(giftTimeout)
+  giftBadge.hidden = false
+  giftBadge.textContent = '带回了' + gift.name + '　试戴 ›'
+  giftBadge.onclick = () => {
+    giftBadge.hidden = true
+    api.openWardrobe(gift.item_id)
+  }
+  giftTimeout = setTimeout(() => { giftBadge.hidden = true }, 8000)
+})
+
 function updateTypingPreview(enabled) {
   typingPreview.hidden = !enabled
   if (!enabled) typingPreview.value = ''
@@ -629,12 +641,12 @@ api.onInputEvent((data) => {
   }
 
   if (data.type === 'keyboard') {
-    if (data.counted) { kbTotal++; kbEl.textContent = fmt(dailyKb + kbTotal) }
+    if (data.counted) kbEl.textContent = fmt(data.total)
     if (document.hasFocus() && document.activeElement === typingPreview) return
     if (!scheduledRest) playTyping()
     else recordKeyInput()
   } else {
-    if (data.counted) { msTotal++; msEl.textContent = fmt(dailyMs + msTotal) }
+    if (data.counted) msEl.textContent = fmt(data.total)
     if (!scheduledRest) mouseReact()
     recordMouseInput()
   }
@@ -684,17 +696,20 @@ function resetCatColor() {
   applyCatColor(DEFAULT_CAT_COLOR)
 }
 
+let equipmentRevision = 0
 async function renderEquipment(equipped) {
+  const revision = ++equipmentRevision
   drawPixelOutfit(equipped)
-  petTrial.dress()
   equipLayer.innerHTML = ''
   let hasKeyboard = false
   resetCatColor()
 
   for (const item of equipped) {
+    if (revision !== equipmentRevision) return
     if (item.slot === 'color' && item.svg_ref) {
       try {
         const svgText = await api.bongoGetItemSvg(item.svg_ref)
+        if (revision !== equipmentRevision) return
         if (svgText) {
           const match = svgText.match(/data-color="([^"]+)"/)
           if (match) applyCatColor(match[1])
@@ -705,6 +720,7 @@ async function renderEquipment(equipped) {
     if (item.slot === 'keyboard' && item.svg_ref) {
       try {
         const svgText = await api.bongoGetItemSvg(item.svg_ref)
+        if (revision !== equipmentRevision) return
         if (svgText && keyboardEl) {
           hasKeyboard = true
           keyboardEl.innerHTML = '<g transform="translate(6,119)">' +
@@ -720,6 +736,7 @@ async function renderEquipment(equipped) {
     if (!item.svg_ref) continue
     try {
       const svgText = await api.bongoGetItemSvg(item.svg_ref)
+      if (revision !== equipmentRevision) return
       if (!svgText) continue
       const parser = new DOMParser()
       const doc = parser.parseFromString(svgText, 'image/svg+xml')
@@ -731,7 +748,7 @@ async function renderEquipment(equipped) {
     } catch {}
   }
 
-  if (!hasKeyboard && keyboardEl) resetDefaultKeyboard()
+  if (revision === equipmentRevision && !hasKeyboard && keyboardEl) resetDefaultKeyboard()
 }
 
 function resetDefaultKeyboard() {
@@ -1213,6 +1230,7 @@ api.onWsMessage((msg) => {
   }
 })
 </script>
+<script src="agent-motion.js"></script>
 <script src="agent-badge.js"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { request } from './transport'
 export async function checkSetup(serverUrl: string, apiKey: string, deviceId: string) {
   try {
     const url = new URL(serverUrl.trim())
@@ -6,7 +7,7 @@ export async function checkSetup(serverUrl: string, apiKey: string, deviceId: st
     }
     const base = url.href.replace(/\/+$/, '')
     const headers = apiKey.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : undefined
-    const get = (route: string) => fetch(base + route, { headers, redirect: 'error', signal: AbortSignal.timeout(4000) })
+    const get = (route: string) => request(base, route, { headers, redirect: 'error', signal: AbortSignal.timeout(4000) })
     const health = await get('/health')
     if (!health.ok || !(await health.json()).ok) return { server: 'unexpected' }
 

@@ -1,5 +1,6 @@
 import {contextBridge,ipcRenderer} from 'electron'
 contextBridge.exposeInMainWorld('agents',{
+  notifications:(enabled:boolean)=>ipcRenderer.invoke('agents:notifications',enabled),
   settings:()=>ipcRenderer.invoke('agents:settings'),
   jump:(ref:string)=>ipcRenderer.invoke('agents:open',ref),
   setup:()=>ipcRenderer.invoke("agents:control","all",true),

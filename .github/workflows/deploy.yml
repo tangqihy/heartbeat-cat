@@ -2,7 +2,7 @@ name: Build & Deploy Server
 
 on:
   push:
-    tags: ['v*']
+    tags: ['server-v*']
 
 env:
   REGISTRY: ghcr.io
@@ -47,8 +47,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=tag
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=match,pattern=server-v(.*),group=1
             type=sha
             type=raw,value=latest
 
@@ -122,6 +121,9 @@ jobs:
                 - "127.0.0.1:3000:3000"
               volumes:
                 - heartbeat-data:/data
+              env_file:
+                - path: ./pet-images.env
+                  required: false
               environment:
                 - API_KEY
                 - DATABASE_PATH=/data/heartbeat.db

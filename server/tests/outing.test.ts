@@ -1,7 +1,7 @@
 import {afterAll, beforeAll, beforeEach, expect, test} from 'vitest'
 import type {FastifyInstance} from 'fastify'
 import {buildApp, cleanUserData, createTestUser, db} from './helpers'
-import {exportBackup, restoreBackup} from '../src/services/data-management'
+import {exportBackup, restoreBackup} from '../../shared/src/services/data-management'
 
 let app:FastifyInstance
 beforeAll(async () => {app = await buildApp({serveWeb:false})})

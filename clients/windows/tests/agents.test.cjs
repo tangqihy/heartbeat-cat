@@ -4,6 +4,23 @@ const {Tasks}=require('../dist/main/agent-tasks')
 const {execFileSync,spawn}=require('node:child_process')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net')
 const signal={provider:'codex',session:'a',turn:'1',project:'cat',action:'start'}
+test('Windows resolves non-default Node installs and preserves existing bundled hooks', {skip:process.platform!=='win32'},t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cat-runner-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ execFileSync(process.execPath,['-e',`
+   const assert=require('node:assert/strict'),path=require('node:path')
+   const {runner,command}=require('./dist/main/agent-hooks')
+   assert.equal(runner(),process.execPath)
+   Object.defineProperty(process.versions,'electron',{value:'test'})
+   process.env.PATH='.;relative'
+   assert.equal(runner(),undefined)
+   const bundled=command('codex')
+   process.env.PATH=path.dirname(process.execPath)
+   assert.equal(runner(),process.execPath)
+   assert.ok(command('codex').startsWith('"'+process.execPath+'" '))
+   assert.equal(command('codex',{Stop:[{hooks:[{command:bundled}]}]}),bundled)
+ `],{env:{...process.env,ProgramFiles:dir,USERPROFILE:dir}})
+})
 test('parallel sessions, same id across providers, approval and completed turn deduplication',()=>{
   const t=new Tasks()
   const fire=(action,patch)=>t.update({...signal,action,...patch})
@@ -60,7 +77,7 @@ test('hook relay sends only minimal metadata and no permission response',async t
    child.stdout.on('data',d=>out+=d)
    child.stdin.end(JSON.stringify({session_id:'secret',prompt:'secret',last_assistant_message:'secret',cwd:path.join('secret','cat'),hook_event_name,message:'Claude needs your permission to use secret'}))
    assert.equal(await new Promise(r=>child.on('close',r)),0)
-   assert.equal(out,'')
+   assert.equal(out,hook_event_name==='Stop'?'{}\n':'')
  }
  assert.deepEqual(packets.map(p=>p.action),['start','waiting','done'])
  assert.ok(!JSON.stringify(packets).includes('secret'))
@@ -84,7 +101,7 @@ test('setup repairs missing events without rewriting a healthy setup',t=>{
  execFileSync(process.execPath,['-e',`
  const fs=require('fs'),assert=require('node:assert/strict')
  const {configure,complete,config,script}=require('./dist/main/agent-hooks')
- for(const p of ['codex','claude']){
+ for(const p of ['codex','cursor','claude']){
    configure(p,true)
    const file=config(p)
    const stamps=()=>[file,script].map(f=>fs.statSync(f).ino)
@@ -92,7 +109,7 @@ test('setup repairs missing events without rewriting a healthy setup',t=>{
    configure(p,true)
    assert.deepEqual(stamps(),before)
    const c=JSON.parse(fs.readFileSync(file))
-   delete c.hooks.Stop
+   delete c.hooks[p==='cursor'?'stop':'Stop']
    fs.writeFileSync(file,JSON.stringify(c))
    assert.equal(complete(p),false)
    configure(p,true)

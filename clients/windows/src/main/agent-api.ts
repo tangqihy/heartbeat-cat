@@ -12,7 +12,7 @@ export function normalize(body:any):Signal|null {
   if(!body||typeof body!=='object'||Object.keys(body).some(k=>!fields.has(k)))return null
   const {provider,sessionId='',taskId,status,project='',name='',activity=''}=body
   if(typeof provider!=='string'||!/^[a-z][a-z0-9._-]{0,31}$/.test(provider)||
-    ['codex','claude','claude-code','constructor','prototype'].includes(provider)||
+    ['codex','cursor','claude','claude-code','deepseek','constructor','prototype'].includes(provider)||
     typeof status!=='string'||!Object.hasOwn(actions,status)||!valid(taskId,128)||
     (sessionId!==''&&!valid(sessionId,128))||[project,name,activity].some(s=>s!==''&&!valid(s,64)))return null
   return {provider,session:hash(JSON.stringify([sessionId,taskId])),turn:hash(taskId),

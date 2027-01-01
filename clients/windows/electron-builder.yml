@@ -8,7 +8,6 @@ asarUnpack:
   - "dist/native/**"
   - "node_modules/uiohook-napi/**"
   - "node_modules/koffi/build/koffi/darwin_*/**"
-  - "node_modules/screenshot-desktop/**"
 
 files:
   - dist/**/*
@@ -22,12 +21,20 @@ win:
     - target: nsis
       arch: [x64]
   icon: src/renderer/branding/app-icon.png
-  artifactName: "${productName}-${version}-win-${arch}.${ext}"
+  artifactName: "Heartbeat-Cat-${version}-win-${arch}.${ext}"
   extraResources:
+    - from: build/local/desktop
+      to: local/desktop
+    - from: build/local/shared
+      to: local/shared
+    - from: ../../web/dist
+      to: local/web/dist
+      filter: [index.html, "assets/**/*", "app-icons/*.png"]
     - from: src/main/get-foreground.ps1
       to: get-foreground.ps1
 
 nsis:
+  shortcutName: 猫盐 Heartbeat Cat
   oneClick: true
   perMachine: false
   deleteAppDataOnUninstall: false

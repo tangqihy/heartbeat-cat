@@ -1,29 +1,36 @@
+import { initReplay, showReplay } from './replay'
+import { request } from './transport'
 import { agentHub } from './agents'
+import { catWindowLayout } from './cat-layout'
+import { startLocalService } from './local-service'
 import { startOuting, stopOuting, outingBusy } from './outing'
-import { createCustomPet, imageKeyStatus, petAppearanceView, saveImageKey } from './custom-pet'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, screen, type IpcMainInvokeEvent } from 'electron'
+import { createCustomPet, petAppearanceView, saveCustomPet, type CatArt } from './custom-pet'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, protocol, screen, type IpcMainInvokeEvent } from 'electron'
 import path from 'path'
-import { loadConfig, saveConfig, getConfig, isCatAppearance } from './config-store'
+import { loadConfig, saveConfig, getConfig, isCatAppearance, isBuiltinCat } from './config-store'
 import { localDateKey } from './activity-snapshot'
 import { createTray, showCatMenu } from './tray'
 import { resizeActivityWidget, registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu, refreshWidgetRoutine, refreshWidgetPet, sendWidgetPetInput, showWidgetFeedback, showGoalSettings, openDashboard } from './activity-widget'
-import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture, getCaptureState, getHeartbeatSyncStatus } from './heartbeat-loop'
+import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture, getCaptureState, getHeartbeatSyncStatus, saveCaptureSettings, syncAfterRegistration } from './heartbeat-loop'
 import { stopInputHook, setInputCallback } from './input'
 import { checkSetup } from './setup-check'
 import { openInputPermission, readMacPermissions, refreshInputHook } from './input-permissions'
 import * as bongoApi from './bongo-api'
-import { setBongoCatWindowRef, pushEnergyUpdate, publishOutfit, pushEquipUpdate, fetchAndPushDailyInput, pushLevelUpdate } from './energy-push'
-import { connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
+import { bindOutfitWindow, initializeOutfitPreview, switchOutfitOwner, setBongoCatWindowRef, pushEnergyUpdate, outfitOwner, publishOutfit, pushEquipUpdate, pushLevelUpdate, refreshProfile } from './energy-push'
+import { forwardToRenderer, connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
 import { CAT_MESSAGES, type CatFeedback } from './cat-routine'
 import { startRoutineTimer } from './routine-timer'
-import { initSteam, activateAchievement, shutdownSteam } from './steam'
+import { versionLabel } from './version'
+import { initSteam, recordSteamFocus, startSteamSync, steamStatus } from './steam'
 
 let configWindow:   BrowserWindow | null = null
 let agents: ReturnType<typeof agentHub>
 let bongoCatWindow: BrowserWindow | null = null
 let wardrobeWindow: BrowserWindow | null = null
+let customPreview: CatArt | undefined
 let friendsWindow:  BrowserWindow | null = null
 let lastInputAt = 0
+const sessionInput = { keyboard: 0, mouse: 0 }
 
 function isSettingsSender(event: IpcMainInvokeEvent): boolean {
   return configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame
@@ -50,7 +57,7 @@ function updateDeveloperMenu(items: MenuItem[], enabled: boolean): void {
 function setupDiagnostics() {
   const { status, inputReady } = getCaptureState()
   const macPermissions = process.platform === 'darwin' ? readMacPermissions() : undefined
-  return { capture: status, inputReady, macPermissions, lastInputAt, ...getHeartbeatSyncStatus() }
+  return { steam: steamStatus(), capture: status, inputReady, macPermissions, lastInputAt, ...getHeartbeatSyncStatus() }
 }
 
 const preloadPath = path.join(__dirname, '..', 'preload', 'preload.js')
@@ -78,33 +85,37 @@ function showConfigWindow(): void {
 
 // ── Bongo Cat overlay ────────────────────────────────────────────────────
 
-function catBounds(win: BrowserWindow | null) {
-  const { catOnly, catScale } = getConfig().floating
-  const old = win?.getBounds()
-  const area = (old ? screen.getDisplayMatching(old) : screen.getPrimaryDisplay()).workArea
-  const width = Math.round((catOnly ? 228 : 300) * catScale / 100)
-  const height = Math.round((catOnly ? 220 : 300) * catScale / 100)
-  const cx = old ? old.x + old.width / 2 : area.x + area.width - width / 2 - 20
-  const bottom = old ? old.y + old.height : area.y + area.height - 20
-  return {
-    width, height,
-    x: Math.max(area.x, Math.min(Math.round(cx - width / 2), area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(bottom - height, area.y + area.height - height)),
-  }
+function applyCatLayout(drop?: Electron.Point) {
+  const win = bongoCatWindow
+  if (!win || win.isDestroyed()) return
+  const settings = getConfig().floating
+  const old = win.getBounds()
+  const display = drop ? screen.getDisplayNearestPoint(drop) : screen.getDisplayMatching(old)
+  const { zoom, bounds } = catWindowLayout(settings, display.workArea, old)
+  win.setIgnoreMouseEvents(settings.clickThrough)
+  win.webContents.setZoomFactor(zoom)
+  win.setBounds(bounds)
+  win.webContents.send('cat:only', settings.catOnly, settings.clickThrough)
 }
 
-function applyCatLayout() {
-  const win = bongoCatWindow
-  if (!win) return
-  const { catOnly, catScale, clickThrough } = getConfig().floating
-  win.setIgnoreMouseEvents(clickThrough)
-  win.webContents.setZoomFactor(catScale / 100)
-  win.setBounds(catBounds(win))
-  win.webContents.send('cat:only', catOnly)
+function rememberCatPosition(win: BrowserWindow) {
+  saveConfig({ floating: { ...getConfig().floating, position: win.getBounds() } })
 }
 
 function bindCatPointer(win: BrowserWindow): void {
   let offset: Electron.Point | undefined
+  let moved = false
+  const refit = () => {
+    // A display can disappear mid-drag without a final pointer-up event.
+    offset = undefined
+    if (win === bongoCatWindow) applyCatLayout()
+  }
+  screen.on('display-removed', refit)
+  screen.on('display-metrics-changed', refit)
+  win.once('closed', () => {
+    screen.off('display-removed', refit)
+    screen.off('display-metrics-changed', refit)
+  })
   win.webContents.on('context-menu', (event, params) => {
     if (params.isEditable || getConfig().floating.clickThrough) return
     event.preventDefault()
@@ -112,14 +123,25 @@ function bindCatPointer(win: BrowserWindow): void {
     showCatMenu(win)
   })
   win.webContents.ipc.on('cat:drag', (event, phase) => {
-    if (event.senderFrame !== win.webContents.mainFrame || getConfig().floating.clickThrough) return
-    if (phase === 'end') { offset = undefined; return }
+    if (win !== bongoCatWindow || event.senderFrame !== win.webContents.mainFrame || getConfig().floating.clickThrough) return
+    if (phase === 'end') {
+      if (offset && moved) {
+        // A large cat can still overlap the old screen when the cursor has
+        // already crossed the boundary. Drop on the screen the user chose.
+        applyCatLayout(screen.getCursorScreenPoint())
+        rememberCatPosition(win)
+      }
+      offset = undefined
+      return
+    }
     // Use screen coordinates in DIP so dragging is independent of the pet's zoom.
     const cursor = screen.getCursorScreenPoint()
     if (phase === 'start') {
+      moved = false
       const [x, y] = win.getPosition()
       offset = { x: cursor.x - x, y: cursor.y - y }
     } else if (phase === 'move' && offset) {
+      moved = true
       win.setPosition(cursor.x - offset.x, cursor.y - offset.y)
     }
   })
@@ -128,21 +150,28 @@ function bindCatPointer(win: BrowserWindow): void {
 function showBongoCat(): void {
   if (bongoCatWindow) return
 
+  const settings = getConfig().floating
+  const display = settings.position ? screen.getDisplayNearestPoint(settings.position) : screen.getPrimaryDisplay()
+  const { bounds, zoom } = catWindowLayout(settings, display.workArea)
   bongoCatWindow = new BrowserWindow({
-    ...catBounds(null),
+    ...bounds,
     show: false,
     frame: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true,
     resizable: false,
     hasShadow: false,
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false,
-      partition: 'floating-cat', zoomFactor: getConfig().floating.catScale / 100 },
+      partition: 'floating-cat', zoomFactor: zoom },
   })
 
-  bindCatPointer(bongoCatWindow)
-  bongoCatWindow.webContents.on('did-finish-load', () => {
+  const win = bongoCatWindow
+  bindCatPointer(win)
+  bindOutfitWindow(win)
+  win.webContents.on('did-finish-load', () => {
+    if (win !== bongoCatWindow) return
     applyCatLayout()
     bongoCatWindow?.showInactive()
+    bongoCatWindow?.webContents.send('session-input', sessionInput)
     agents.publish()
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(getConfig().routine.rest))
     bongoCatWindow?.webContents.send('cat:focus-state', getConfig().focus.active)
@@ -151,7 +180,12 @@ function showBongoCat(): void {
   bongoCatWindow.loadFile(rendererPath('bongo-cat/index.html'))
   setBongoCatWindowRef(bongoCatWindow)
   setWsBongoCatRef(bongoCatWindow)
-  bongoCatWindow.on('closed', () => { bongoCatWindow = null; setBongoCatWindowRef(null); setWsBongoCatRef(null) })
+  win.on('closed', () => {
+    if (bongoCatWindow && bongoCatWindow !== win) return
+    bongoCatWindow = null
+    setBongoCatWindowRef(null)
+    setWsBongoCatRef(null)
+  })
 }
 
 function hideBongoCat(): void {
@@ -159,10 +193,12 @@ function hideBongoCat(): void {
 }
 
 function toggleBongoCat(): void {
+  saveConfig({ showBongoCat: !bongoCatWindow })
   if (bongoCatWindow) hideBongoCat(); else showBongoCat()
 }
 
 function showCatFeedback(event: CatFeedback): void {
+  if (event === 'focus-finished') recordSteamFocus()
   const message = CAT_MESSAGES[event]
   const widgetVisible = showWidgetFeedback(event)
   if (bongoCatWindow?.isVisible() && !bongoCatWindow.webContents.isLoadingMainFrame()) {
@@ -174,21 +210,29 @@ function showCatFeedback(event: CatFeedback): void {
 
 // ── Wardrobe window ──────────────────────────────────────────────────────
 
-function showWardrobeWindow(): void {
-  if (wardrobeWindow) { wardrobeWindow.focus(); return }
+function showWardrobeWindow(): BrowserWindow {
+  if (wardrobeWindow) {
+    if (wardrobeWindow.isMinimized()) wardrobeWindow.restore()
+    wardrobeWindow.focus()
+    return wardrobeWindow
+  }
 
+  const { width, height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
   wardrobeWindow = new BrowserWindow({
-    width: 700, height: 600,
+    width: Math.min(960, width), height: Math.min(740, height),
+    minWidth: Math.min(680, width), minHeight: Math.min(590, height),
     resizable: true,
     autoHideMenuBar: true,
-    backgroundColor: '#141414',
+    backgroundColor: '#fff9ec',
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
     show: false,
   })
 
+  bindOutfitWindow(wardrobeWindow)
   wardrobeWindow.loadFile(rendererPath('wardrobe/index.html'))
   wardrobeWindow.once('ready-to-show', () => wardrobeWindow?.show())
-  wardrobeWindow.on('closed', () => { wardrobeWindow = null })
+  wardrobeWindow.on('closed', () => { wardrobeWindow = null; customPreview = undefined })
+  return wardrobeWindow
 }
 
 // ── Friends window ───────────────────────────────────────────────────────
@@ -217,7 +261,22 @@ function registrationKey(cfg: ReturnType<typeof getConfig>): string {
 }
 
 let registeredKey: string | undefined
+let deniedKey: string | undefined
 let registering = false
+
+function registrationProblem(): 'unauthorized' | 'registering' | undefined {
+  const key = registrationKey(getConfig())
+  if (registeredKey === key) return undefined
+  return deniedKey === key ? 'unauthorized' : 'registering'
+}
+
+function refreshOutfitOwner(previous: ReturnType<typeof getConfig>) {
+  if (outfitOwner(previous) === outfitOwner()) return
+  stopOuting()
+  refreshActivityWidget()
+  switchOutfitOwner()
+  wardrobeWindow?.reload()
+}
 
 async function ensureUserRegistered(): Promise<void> {
   const cfg = getConfig()
@@ -227,26 +286,62 @@ async function ensureUserRegistered(): Promise<void> {
   try {
     const result = await bongoApi.registerUser(cfg.deviceId, cfg.deviceName, cfg.userId)
     if (key !== registrationKey(getConfig())) return
+    if (!result.user?.id) throw new Error('未收到有效的设备档案')
     const updated = saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
+    refreshOutfitOwner(cfg)
     registeredKey = registrationKey(updated)
+    deniedKey = undefined
+    syncAfterRegistration()
     connectWs()
     void pushEquipUpdate()
-    void fetchAndPushDailyInput()
   } catch (err) {
+    if (err instanceof bongoApi.ApiRequestError && [401, 403].includes(err.status)) deniedKey = key
     console.warn('[bongo] registration failed, will retry:', (err as Error).message)
   } finally {
     registering = false
+    if (key !== registrationKey(getConfig()) && !registeredKey) void ensureUserRegistered()
   }
 }
 
 // ── App lifecycle ────────────────────────────────────────────────────────
 
+const localDevelopment = !app.isPackaged && process.argv.includes('--local-desktop')
+if (localDevelopment) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'heartbeat-cat-local-dev'))
+}
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'heartbeat', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}])
+
+if (process.platform === 'win32') app.setAppUserModelId('com.heartbeat.desktop')
+initSteam()
 if (!app.requestSingleInstanceLock()) app.quit()
 else app.whenReady().then(async () => {
-  const cfg = loadConfig()
+  const appIcon = rendererPath('branding/app-icon.png')
+  if (process.platform === 'win32') app.on('browser-window-created', (_, win) => win.setIcon(appIcon))
+  loadConfig(localDevelopment)
+  startSteamSync()
+  initializeOutfitPreview(app.getPath('userData'))
+  await startLocalService(() => {
+    disconnectWs()
+    registeredKey = undefined
+    restartHeartbeatLoop()
+    void ensureUserRegistered()
+  }, forwardToRenderer)
+  const firstLaunch = !getConfig().userId
+  if (steamStatus()) await ensureUserRegistered()
+  const cfg = getConfig()
   agents=agentHub(()=>bongoCatWindow)
   registerActivityWidget(showConfigWindow)
-  initializeCapture(refreshWidgetControls)
+  initializeCapture(() => {
+    if (['paused', 'locked', 'suspended', 'idle'].includes(getCaptureState().status)) stopOuting()
+    refreshWidgetControls()
+  }, registrationProblem)
+  initReplay()
+  ipcMain.on('replay:open', event => {
+    if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) showReplay()
+  })
   app.on('second-instance', showConfigWindow)
 
   // Isolated authoring surface. Trials never write appearance, inventory or capture settings.
@@ -254,6 +349,7 @@ else app.whenReady().then(async () => {
   let trial: string | null = null
   let temporaryCat: BrowserWindow | null = null
   function preview(json: string | null) {
+    if (json) stopOuting()
     trial = json
     if (trial && !bongoCatWindow) {
       showBongoCat()
@@ -319,13 +415,19 @@ else app.whenReady().then(async () => {
     if (!isSettingsSender(event) || !values) return null
     return checkSetup(String(values.serverUrl ?? ''), String(values.apiKey ?? ''), String(values.deviceId ?? ''))
   })
+  ipcMain.handle('setup-version', (event, copy) => {
+    if (!isSettingsSender(event)) return
+    const label = versionLabel()
+    if (copy) clipboard.writeText('猫盐 Heartbeat Cat ' + label)
+    return label
+  })
   ipcMain.handle('setup-diagnostics', event => isSettingsSender(event) ? setupDiagnostics() : null)
   ipcMain.handle('setup-copy-diagnostics', event => {
     if (!isSettingsSender(event) || !getConfig().developerMode) return false
     const { capture, inputReady, macPermissions, lastInputAt, lastSync, pending, syncProblem, discarded, rejected, storageError } = setupDiagnostics()
     const permission = macPermissions?.inputMonitoring
     clipboard.writeText([
-      `My Heartbeat ${app.getVersion()} (${process.platform} ${process.arch})`,
+      `猫盐 Heartbeat Cat ${versionLabel()} (${process.platform} ${process.arch})`,
       `Capture: ${capture}`,
       `Input hook: ${inputReady ? 'ready' : 'not ready'}`,
       `Input Monitoring: ${permission === true ? 'granted' : permission === false ? 'not granted' : permission === null ? 'unknown' : 'not applicable'}`,
@@ -340,11 +442,6 @@ else app.whenReady().then(async () => {
     return true
   })
   ipcMain.handle('setup-open-dashboard', event => isSettingsSender(event) && openDashboard())
-  ipcMain.handle('pet-image-key', (event, value: unknown) => {
-    if (configWindow?.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return
-    if (value === undefined) return imageKeyStatus()
-    if (typeof value === 'string') return saveImageKey(value.trim())
-  })
   ipcMain.handle('check-input-permissions', event => {
     if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) {
       return refreshInputHook().then(result => { refreshWidgetControls(); return result })
@@ -361,11 +458,14 @@ else app.whenReady().then(async () => {
     // The developer switch has its own IPC and is not changed by the general settings form.
     delete partial.floating
     delete partial.developerMode
+    delete partial.managedLocal
+    if (previous.managedLocal) {
+      partial.serverUrl = previous.serverUrl
+      partial.apiKey = ''
+    }
     if (!previous.developerMode) {
       partial.deviceId = previous.deviceId
       partial.heartbeatInterval = previous.heartbeatInterval
-      partial.aiModel = previous.aiModel
-      partial.aiScreenshotEvery = previous.aiScreenshotEvery
     }
     const url = new URL(String(partial.serverUrl).trim())
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
@@ -385,42 +485,33 @@ else app.whenReady().then(async () => {
       partial.userId = ''
       partial.friendCode = ''
     }
-    const updated = saveConfig(partial)
+    const updated = saveCaptureSettings(partial)
     if (registrationKey(updated) !== registrationKey(previous)) {
-      stopOuting()
-      refreshActivityWidget()
-      publishOutfit([])
-      wardrobeWindow?.reload()
+      disconnectWs()
+      registeredKey = undefined
     }
-    disconnectWs()
-    restartHeartbeatLoop()
+    refreshOutfitOwner(previous)
     if (updated.showBongoCat && !bongoCatWindow) showBongoCat()
     if (!updated.showBongoCat && bongoCatWindow) hideBongoCat()
     await ensureUserRegistered()
     return getConfig()
   })
 
-  ipcMain.handle('cat-appearance', (event, appearance: unknown) => {
-    if (!isSettingsSender(event) && !isWardrobeSender(event)) return
-    if (appearance === undefined) return getConfig().catAppearance
-    if (!isCatAppearance(appearance)) throw new Error('无效的桌宠外观')
-    const saved = saveConfig({ catAppearance: appearance }).catAppearance
+  function publishAppearance() {
+    const saved = getConfig().catAppearance
     bongoCatWindow?.webContents.send('cat-appearance-updated', saved)
     configWindow?.webContents.send('cat-appearance-updated', saved)
     wardrobeWindow?.webContents.send('cat-appearance-updated', saved)
     refreshWidgetPet()
-    return saved
-  })
-
-  ipcMain.handle('pixel-scarf', (event, worn: unknown) => {
-    if (!isWardrobeSender(event)) return
-    if (worn === undefined) return getConfig().pixelScarf
-    if (typeof worn !== 'boolean') throw new Error('无效的围巾状态')
-    const saved = saveConfig({ pixelScarf: worn }).pixelScarf
-    bongoCatWindow?.webContents.send('cat-appearance-updated', getConfig().catAppearance)
-    configWindow?.webContents.send('cat-appearance-updated', getConfig().catAppearance)
-    refreshWidgetPet()
-    return saved
+  }
+  ipcMain.handle('cat-appearance', (event, appearance: unknown) => {
+    if (!isSettingsSender(event)) return
+    if (appearance === undefined) return getConfig().catAppearance
+    if (!isCatAppearance(appearance)) throw new Error('无效的桌宠外观')
+    if (appearance !== getConfig().catAppearance) stopOuting()
+    saveConfig({ catAppearance: appearance })
+    publishAppearance()
+    return appearance
   })
 
   ipcMain.handle('cat-art', event =>
@@ -432,19 +523,19 @@ else app.whenReady().then(async () => {
     const created = await createCustomPet(win, status => {
       if (!win.isDestroyed()) win.webContents.send('custom-pet-progress', status)
     })
-    if (created) {
-      saveConfig({ catAppearance: 'custom' })
-      bongoCatWindow?.webContents.send('cat-appearance-updated', 'custom')
-      configWindow?.webContents.send('cat-appearance-updated', 'custom')
-      refreshWidgetPet()
-    }
-    return petAppearanceView()
+    if (!created || win !== wardrobeWindow) return null
+    customPreview = created
+    return created
   })
 
   // IPC: Bongo Cat gamification
   ipcMain.handle('bongo-register', async (_e, deviceId: string, displayName: string) => {
+    const previous = getConfig()
     const result = await bongoApi.registerUser(deviceId, displayName)
+    if (registrationKey(previous) !== registrationKey(getConfig())) return null
     saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
+    refreshOutfitOwner(previous)
+    void pushEquipUpdate()
     return result
   })
 
@@ -479,16 +570,43 @@ else app.whenReady().then(async () => {
     return bongoApi.getInventory(cfg.userId)
   })
 
-  ipcMain.handle('wardrobe-pet', event => {
-    if (event.sender !== wardrobeWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null
-    return petAppearanceView()
+  ipcMain.on('wardrobe-open', (event, giftId?: string) => {
+    if (event.sender !== bongoCatWindow?.webContents) return
+    const target = showWardrobeWindow().webContents
+    if (!giftId) return
+    const tryOn = () => target.send('wardrobe-try', giftId)
+    if (!target.getURL() || target.isLoadingMainFrame()) target.once('did-finish-load', tryOn)
+    else tryOn()
   })
-  ipcMain.handle('wardrobe-save', async (event, userId: string, changes: bongoApi.OutfitChange[]) => {
-    if (event.sender !== wardrobeWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null
+  ipcMain.on('wardrobe-desktop', event => {
+    if (event.sender !== wardrobeWindow?.webContents) return
+    if (!bongoCatWindow) toggleBongoCat()
+    wardrobeWindow.minimize()
+    bongoCatWindow?.moveTop()
+  })
+  ipcMain.handle('wardrobe-pet', event => isWardrobeSender(event) ? petAppearanceView() : null)
+  ipcMain.handle('wardrobe-save', async (event, userId: string, changes: bongoApi.OutfitChange[],
+    pet: { appearance?: string; scarf?: boolean; newArt?: boolean }) => {
+    if (!isWardrobeSender(event)) return null
     const cfg = getConfig()
-    if (!cfg.userId || cfg.userId !== userId) return null
-    const result = await bongoApi.saveOutfit(userId, changes)
-    if (registrationKey(cfg) !== registrationKey(getConfig())) return null
+    const appearance = pet.appearance ?? cfg.catAppearance
+    const scarf = pet.scarf ?? cfg.pixelScarf
+    if (!isCatAppearance(appearance) || typeof scarf !== 'boolean') throw new Error('无效的搭配')
+    if (changes.length && (!cfg.userId || cfg.userId !== userId)) return null
+    // A rejected inventory change must leave the local appearance untouched.
+    const result = changes.length ? await bongoApi.saveOutfit(userId, changes) : null
+    if (outfitOwner(cfg) !== outfitOwner()) return null
+    if (changes.length && !result?.ok) return result
+    stopOuting()
+    if (pet.newArt && customPreview) {
+      await saveCustomPet(customPreview)
+      customPreview = undefined
+    }
+    if (pet.appearance !== undefined || pet.scarf !== undefined) {
+      saveConfig({ catAppearance: appearance, pixelScarf: scarf })
+      publishAppearance()
+    }
+    if (!result) return { ok: true }
     publishOutfit(result.equipped)
     for (const item of result.equipped) {
       if (changes.some(change => change.slot === item.slot)) sendWsEquipChange(item.slot, item.item_id, item.svg_ref)
@@ -500,18 +618,19 @@ else app.whenReady().then(async () => {
     const cfg = getConfig()
     if (!cfg.userId) return null
     const result = await bongoApi.equipItem(cfg.userId, slot, itemId)
-    pushEquipUpdate()
-    if (itemId) {
-      const catalogItem = (await bongoApi.getCatalog()).find(c => c.id === itemId)
-      if (catalogItem) sendWsEquipChange(slot, itemId, catalogItem.svg_ref)
-    }
+    if (outfitOwner(cfg) !== outfitOwner()) return null
+    stopOuting()
+    if (Array.isArray(result.equipped)) publishOutfit(result.equipped)
+    else await pushEquipUpdate()
+    const item = result.equipped?.find(entry => entry.slot === slot && entry.item_id === itemId)
+    if (item) sendWsEquipChange(slot, item.item_id, item.svg_ref)
     return result
   })
 
   ipcMain.handle('bongo-get-item-svg', async (_e, svgRef: string) => {
     const cfg = getConfig()
     try {
-      const res = await fetch(`${cfg.serverUrl}/api/items/svg/${encodeURIComponent(svgRef)}`, {
+      const res = await request(cfg.serverUrl, `/api/items/svg/${encodeURIComponent(svgRef)}`, {
         headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : undefined,
         signal: AbortSignal.timeout(5_000),
       })
@@ -522,11 +641,7 @@ else app.whenReady().then(async () => {
     }
   })
 
-  ipcMain.handle('bongo-get-profile', async () => {
-    const cfg = getConfig()
-    if (!cfg.userId) return null
-    return bongoApi.getUserProfile(cfg.userId)
-  })
+  ipcMain.handle('bongo-get-profile', () => refreshProfile())
 
   ipcMain.handle('bongo-craft', async (_e, items: Array<{ item_id: string; count: number }>, catalyst?: { resource_type: string; amount: number }) => {
     const cfg = getConfig()
@@ -685,8 +800,9 @@ else app.whenReady().then(async () => {
 
   // Input hook — forward events to bongo cat renderer AND WebSocket
   setInputCallback((type, counted) => {
+    if (counted) sessionInput[type]++
     if (bongoCatWindow && !bongoCatWindow.isDestroyed()) {
-      bongoCatWindow.webContents.send('input-event', { type, counted })
+      bongoCatWindow.webContents.send('input-event', { type, counted, total: sessionInput[type] })
     }
     sendWidgetPetInput(type)
     if (counted) {
@@ -702,6 +818,7 @@ else app.whenReady().then(async () => {
     app.once('before-quit', () => clearInterval(permissionTimer))
   }
   updateDeveloperMenu(Menu.getApplicationMenu()?.items ?? [], cfg.developerMode)
+  app.once('before-quit', stopHeartbeatLoop)
   app.once('will-quit', stopInputHook)
 
   if (process.platform === 'darwin') {
@@ -720,20 +837,21 @@ else app.whenReady().then(async () => {
     onLayout: patch => {
       saveConfig({ floating: { ...getConfig().floating, ...patch } })
       if (patch.widgetScale !== undefined) resizeActivityWidget()
-      else applyCatLayout()
+      else {
+        applyCatLayout()
+        if (bongoCatWindow) rememberCatPosition(bongoCatWindow)
+      }
     },
     onSettings:       showConfigWindow,
     onToggleBongoCat: toggleBongoCat,
     onToggleActivity: toggleActivityWidget,
+    onReplay: showReplay,
     onPrivacy: showPrivacyMenu,
     onGoal: showGoalSettings,
     onWardrobe:       showWardrobeWindow,
     onFriends:        showFriendsWindow,
     onQuit: () => {
       disconnectWs()
-      stopHeartbeatLoop()
-      stopInputHook()
-      shutdownSteam()
       app.quit()
     },
   })
@@ -741,9 +859,10 @@ else app.whenReady().then(async () => {
   // Bongo Cat
   if (cfg.showBongoCat) showBongoCat()
   if (cfg.activityWidget.visible) showActivityWidget()
-  if (!cfg.userId) showConfigWindow()
+  if (firstLaunch) showConfigWindow()
 
   const stopRoutine = startRoutineTimer(view => {
+    if (view.active || view.rest) stopOuting()
     refreshWidgetRoutine(view)
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(view.rest))
     bongoCatWindow?.webContents.send('cat:focus-state', view.active)
@@ -753,39 +872,40 @@ else app.whenReady().then(async () => {
   // Heartbeat
   startHeartbeatLoop()
 
-  // Steam SDK (no-op if not configured or Steam not running)
-  initSteam().catch(() => {})
-
   // Auto-register user for gamification
   await ensureUserRegistered()
 
   // Gifts are already owned. A retry only replays an unacknowledged presentation.
   let pollingGift = false
   let seen: {key:string; id:string} | undefined
-  let notified: string | undefined
+  let notified: {key:string; id:string} | undefined
   function canPerform() {
     const cfg = getConfig()
     return !outingBusy() && !trial && !cfg.focus.active && !cfg.routine.rest &&
       bongoCatWindow?.isVisible() && getCaptureState().status === 'tracking' &&
-      (cfg.catAppearance === 'golden' || cfg.catAppearance === 'bobtail')
+      isBuiltinCat(cfg.catAppearance)
   }
   async function pollGift() {
     const key = registrationKey(getConfig())
     if (pollingGift || registeredKey !== key || !getConfig().userId) return
+    // Do not start another read while the stage can still produce a receipt.
+    // Its response could otherwise clear or replay the just-presented gift.
+    if (outingBusy() && seen?.key !== key) return
     pollingGift = true
     try {
       const {gift} = await bongoApi.pendingOuting(seen?.key === key ? seen.id : undefined)
       if (registrationKey(getConfig()) !== key) return
       seen = undefined
       if (!gift) return
-      if (notified !== gift.id) {
-        notified = gift.id
+      if (notified?.key !== key || notified.id !== gift.id) {
+        notified = { key, id:gift.id }
         wardrobeWindow?.webContents.send('outing:received',gift)
       }
       if (!canPerform()) return
-      startOuting(bongoCatWindow, {gift, returned() {
+      startOuting(bongoCatWindow, {gift, presented() {
         if (key === registrationKey(getConfig())) {
           seen = {key,id:gift.id}
+          bongoCatWindow?.webContents.send('outing:received', gift)
           void pollGift()
         }
       }})
@@ -799,26 +919,14 @@ else app.whenReady().then(async () => {
   const registrationTimer = setInterval(() => void ensureUserRegistered(), 15_000)
   app.once('before-quit', () => clearInterval(registrationTimer))
 
-  // Push initial energy, equipment, daily input, and level state
+  // Push initial energy, equipment, and level state
   setTimeout(() => {
     pushEnergyUpdate().catch(() => {})
     pushEquipUpdate().catch(() => {})
-    fetchAndPushDailyInput().catch(() => {})
     pushLevelUpdate().catch(() => {})
   }, 2000)
 
-  function scheduleDailyInputRefresh(): void {
-    const now = new Date()
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1)
-    const msUntilMidnight = tomorrow.getTime() - now.getTime()
-    setTimeout(() => {
-      fetchAndPushDailyInput().catch(() => {})
-      scheduleDailyInputRefresh()
-    }, msUntilMidnight)
-  }
-  scheduleDailyInputRefresh()
-
-  console.log(`[heartbeat] ${cfg.deviceName} (${cfg.deviceId}) → ${cfg.serverUrl}`)
+  console.log(`[heartbeat] ${cfg.deviceName} (${cfg.deviceId}) → ${cfg.managedLocal ? '本机存储' : cfg.serverUrl}`)
 })
 
 app.on('window-all-closed', () => { /* tray app — don't quit */ })

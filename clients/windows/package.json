@@ -1,23 +1,22 @@
 {
   "name": "heartbeat-windows-client",
-  "version": "0.2.0",
+  "version": "0.2.6",
   "private": true,
   "main": "dist/main/index.js",
   "scripts": {
-    "build": "node scripts/build-mac-input.cjs && tsc",
+    "build": "node scripts/build-mac-input.cjs && tsc && node scripts/stamp-build.cjs",
     "test": "npm run build && node --test tests/*.test.cjs",
+    "dev:local": "npm run build && electron . --local-desktop",
     "dev": "npm run build && electron .",
     "start": "electron .",
-    "dist": "npm run build && electron-builder"
+    "build:local": "npm run bundle --prefix ../../desktop",
+    "dist": "npm run build && node scripts/package-local.cjs && electron-builder"
   },
   "dependencies": {
     "koffi": "2.16.4",
+    "mp4-muxer": "5.2.2",
     "uiohook-napi": "^1.5.4",
     "ws": "^8.19.0"
-  },
-  "optionalDependencies": {
-    "@anthropic-ai/sdk": "^0.20.0",
-    "screenshot-desktop": "^1.12.7"
   },
   "devDependencies": {
     "@types/node": "^20.11.5",

@@ -164,7 +164,7 @@ async function load(): Promise<void> {
     progress.value = prog
   } catch (e) {
     console.error(e)
-    error.value = '加载失败，请检查服务器连接'
+    error.value = '加载失败，请稍后重试'
     catalog.value = []
     userAch.value = []
     progress.value = {}

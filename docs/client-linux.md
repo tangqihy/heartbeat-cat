@@ -117,9 +117,6 @@ cd clients/linux && cp .env.example .env && npm install
 | `API_KEY` | ✅ | — | 与服务端一致 |
 | `HEARTBEAT_INTERVAL` | | `10` | 心跳间隔（秒） |
 | `STEAM_LIBRARY_PATHS` | | `~/.local/share/Steam/steamapps` | 额外 Steam 库路径，逗号分隔（SD 卡扩展时需要） |
-| `ANTHROPIC_API_KEY` | | — | 填写后启用 AI 截图功能 |
-| `AI_MODEL` | | `claude-haiku-4-5-20251001` | AI 模型 |
-| `AI_SCREENSHOT_EVERY` | | `6` | 每 N 次心跳截图一次 |
 
 **.env 示例（Steam Deck）：**
 ```dotenv
@@ -196,20 +193,6 @@ Hidden=false
 NoDisplay=false
 X-GNOME-Autostart-enabled=true
 ```
-
----
-
-## AI 功能
-
-```bash
-# 安装可选依赖
-npm install @anthropic-ai/sdk screenshot-desktop
-
-# 在 .env 中添加
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-> **Gaming Mode 截图**：`screenshot-desktop` 在 Gaming Mode 下可能无法正常截图（Gamescope 限制）。Desktop Mode 下工作正常。
 
 ---
 

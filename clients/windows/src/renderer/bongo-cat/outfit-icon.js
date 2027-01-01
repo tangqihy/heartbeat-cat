@@ -28,11 +28,7 @@ function outfitIcon(item) {
     const band = document.getElementById('pixelShortScarfFront').cloneNode(true)
     band.removeAttribute('id')
     band.setAttribute('transform', 'translate(15 38)')
-    if (id === 'scarf-rainbow') band.children[1].setAttribute('fill', 'url(#scarfStripes)')
-    if (id === 'scarf-aurora') {
-      band.children[1].setAttribute('fill', '#457993')
-      band.children[2].setAttribute('fill', '#8de0c5')
-    }
+    paintPixelScarf(band, id)
     svg.append(band)
   } else if (slot === 'keyboard') {
     for (const [key, property] of [['Caps', '--keyboard-key'], ['Case', '--keyboard-case']]) {
