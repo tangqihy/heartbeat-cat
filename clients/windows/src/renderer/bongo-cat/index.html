@@ -56,7 +56,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 
 .energy-wrap { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .energy-bar-bg { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15); overflow: hidden; }
-.energy-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4fc3f7, #7c4dff); transition: width 0.4s ease; width: 0%; }
+.energy-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4fc3f7, #7c4dff); transform-origin: left; transform: scaleX(0); transition: transform 0.4s ease; }
 .energy-label { font-size: 9px; color: rgba(255,255,255,0.5); text-align: right; }
 
 .box-area {
@@ -69,7 +69,10 @@ html.cat-only .zzz-bubble { display: none !important; }
   transition: all 0.3s; padding: 0;
   -webkit-app-region: no-drag; position: relative;
 }
-.box-btn.ready { filter: none; animation: boxPulse 1s infinite; }
+.box-btn.ready { filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .box-btn.ready { animation: boxPulse 1s 2; }
+}
 .box-btn.cooldown { filter: grayscale(0.5) opacity(0.5); cursor: default; }
 @keyframes boxPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
 
@@ -512,8 +515,8 @@ function fmt(n) {
 kbEl.parentElement.title = '[[pet.keysPressedSession]]'
 msEl.parentElement.title = '[[pet.clicksSession]]'
 api.onSessionInput((data) => {
-  kbEl.textContent = fmt(data.keyboard)
-  msEl.textContent = fmt(data.mouse)
+  kbEl.firstChild.data = fmt(data.keyboard)
+  msEl.firstChild.data = fmt(data.mouse)
 })
 
 /* ── Energy (optimistic client-first) ── */
@@ -538,9 +541,8 @@ function effectiveAvailable() { return Math.min(effectiveEnergyBoxes(), openAllo
 
 function updateEnergyUI() {
   const prog = effectiveProgress() % energyPerBox
-  const pct = Math.min(100, (prog / energyPerBox) * 100)
-  energyFill.style.width = pct + '%'
-  energyLabel.textContent = prog + ' / ' + energyPerBox
+  energyFill.style.transform = 'scaleX(' + Math.min(1, prog / energyPerBox) + ')'
+  energyLabel.firstChild.data = prog + ' / ' + energyPerBox
 
   const eBoxes = effectiveEnergyBoxes()
   const canOpen = Math.min(eBoxes, openAllowance)
@@ -653,12 +655,12 @@ api.onInputEvent((data) => {
   }
 
   if (data.type === 'keyboard') {
-    if (data.counted) kbEl.textContent = fmt(data.total)
+    if (data.counted) kbEl.firstChild.data = fmt(data.total)
     if (document.hasFocus() && document.activeElement === typingPreview) return
     if (!scheduledRest) playTyping()
     else recordKeyInput()
   } else {
-    if (data.counted) msEl.textContent = fmt(data.total)
+    if (data.counted) msEl.firstChild.data = fmt(data.total)
     if (!scheduledRest) mouseReact()
     recordMouseInput()
   }

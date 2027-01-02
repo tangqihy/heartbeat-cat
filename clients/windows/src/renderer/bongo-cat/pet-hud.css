@@ -13,6 +13,9 @@
 /* Keep the keyboard anchor fixed as the controls appear. */
 html:not(.click-through) body:not(:hover) .pet-hud:not(:focus-within):not(:has(#petDetails:not([hidden]))) {
   opacity: 0;
+  /* Run the two reminder pulses when the controls become visible. */
+  & .box-btn.ready { animation: none; }
+  & .energy-bar-fill { transition: none; }
 }
 #wardrobeQuick,#tapDemo {
   border: 0; color: inherit; background: transparent; cursor: pointer;

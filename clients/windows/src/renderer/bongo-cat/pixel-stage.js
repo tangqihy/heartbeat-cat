@@ -141,18 +141,63 @@ const pixelKeys = {
 }
 let wakeTimer
 let idleResumeTimer
-const inputMotions = new Map()
-
-// Only replace our own input motion. Idle, coaching and wake poses belong to CSS.
-function pixelMotion(node, frames, duration, composite = 'replace') {
-  inputMotions.get(node)?.cancel()
-  const motion = node.animate(frames.map(frame => ({ ...frame, easing: 'steps(1, end)' })), {
-    id: 'input-' + node.id, duration, composite,
-  })
-  inputMotions.set(node, motion)
-  motion.onfinish = () => {
-    if (inputMotions.get(node) === motion) inputMotions.delete(node)
+// A stepped sprite only changes on keyframes. Keep CSS as the single source
+// of poses and timing without asking Chromium to sample every display refresh.
+const idleLoops = new Map()
+document.getElementById('pixelCat').addEventListener('animationstart', event => {
+  const motion = event.target.getAnimations().find(a => a.animationName === event.animationName)
+  if (!motion || motion.effect.getTiming().iterations !== Infinity || idleLoops.has(motion)) return
+  const frames = motion.effect.getKeyframes()
+  if (!frames.every(frame => frame.easing === 'steps(1)')) return
+  const began = performance.now() - motion.currentTime
+  motion.pause()
+  let timer
+  function step() {
+    clearTimeout(timer)
+    if (document.hidden || motion.playState === 'idle') return
+    const duration = motion.effect.getTiming().duration
+    const elapsed = performance.now() - began
+    const phase = elapsed % duration
+    motion.currentTime = phase
+    const next = frames.find(frame => frame.computedOffset * duration > phase)
+    timer = setTimeout(step, Math.ceil(next.computedOffset * duration - phase))
   }
+  idleLoops.set(motion, step)
+  motion.oncancel = () => {
+    clearTimeout(timer)
+    idleLoops.delete(motion)
+  }
+  step()
+})
+document.addEventListener('visibilitychange', () => {
+  for (const step of idleLoops.values()) step()
+})
+
+// Sample all active gestures once per paint. Only write the properties
+// that changed, and release them to CSS when a gesture ends.
+const inputMotions = new Map()
+let inputFrame
+function pixelMotion(node, property, frames, duration, start = performance.now()) {
+  inputMotions.set(node, { property, frames, duration, start, index: -1 })
+  inputFrame ??= requestAnimationFrame(paintInputs)
+}
+function paintInputs(now) {
+  inputFrame = undefined
+  for (const [node, motion] of inputMotions) {
+    const { property, frames, duration, start } = motion
+    const elapsed = (now - start) / duration
+    if (elapsed >= 1) {
+      node.style.removeProperty(property)
+      inputMotions.delete(node)
+      continue
+    }
+    let index = 0
+    while (index + 1 < frames.length && elapsed >= frames[index + 1][0]) index++
+    if (index === motion.index) continue
+    motion.index = index
+    node.style.setProperty(property, frames[index][1])
+  }
+  if (inputMotions.size) inputFrame = requestAnimationFrame(paintInputs)
 }
 
 // New portraits keep their body fixed. Only the pixels inside the eye
@@ -214,7 +259,7 @@ function updatePetRest(resting) {
   delete pixelStageWrapper.dataset.waking
   pixelStageWrapper.dataset.rest = String(resting)
   if (resting) {
-    for (const motion of inputMotions.values()) motion.cancel()
+    for (const [node, motion] of inputMotions) node.style.removeProperty(motion.property)
     inputMotions.clear()
     clearTimeout(idleResumeTimer)
     delete pixelStageWrapper.dataset.pixelActive
@@ -231,33 +276,39 @@ function markPixelInput() {
   idleResumeTimer = setTimeout(() => { delete pixelStageWrapper.dataset.pixelActive }, 1200)
 }
 
+function tapFrames(quick, portrait) {
+  const contact = quick ? .18 : portrait ? .35 : .25
+  return {
+    duration: quick ? 112 : portrait ? 196 : 160,
+    paw: [
+      [0, quick ? 'none' : portrait ? 'translateY(-4px)' : 'translateY(-2px)'],
+      [portrait && !quick ? .25 : contact / 2, 'translateY(1px)'],
+      [contact, 'translateY(2px)'],
+      [.60, portrait ? 'translateY(-1px)' : 'translateY(1px)'],
+      [.85, 'none'],
+    ],
+    key: [[0, 0], [contact, 1], [.70, .5]],
+  }
+}
+const regularTap = { normal: tapFrames(false, false), quick: tapFrames(true, false) }
+const portraitTap = { normal: tapFrames(false, true), quick: tapFrames(true, true) }
+const reducedTap = [[0, 1]]
+
 function animatePixelTap(side) {
   if (pixelStageWrapper.dataset.rest === 'true') return
   markPixelInput()
   const paw = pixelPaws[side]
   const key = pixelKeys[side]
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    pixelMotion(key, [{ opacity: 1 }, { opacity: 1 }], 110)
+    pixelMotion(key, 'opacity', reducedTap, 110)
     return
   }
-  // During a burst the paw is already near the key. Shorten its next lift
-  // instead of snapping from the bottom of one stroke to the top of another.
-  const quick = inputMotions.has(paw)
-  const portrait = portraitCats[pixelStageWrapper.dataset.appearance]
-  const duration = quick ? 112 : portrait ? 196 : 160
-  const contact = quick ? .18 : portrait ? .35 : .25
-  pixelMotion(paw, [
-    { transform: quick ? 'translateY(0px)' : portrait ? 'translateY(-4px)' : 'translateY(-2px)', offset: 0 },
-    { transform: 'translateY(1px)', offset: portrait && !quick ? .25 : contact / 2 },
-    { transform: 'translateY(2px)', offset: contact },
-    { transform: portrait ? 'translateY(-1px)' : 'translateY(1px)', offset: .60 },
-    { transform: 'translateY(0px)', offset: .85 },
-    { transform: 'translateY(0px)', offset: 1 },
-  ], duration)
-  pixelMotion(key, [
-    { opacity: 0, offset: 0 }, { opacity: 1, offset: contact },
-    { opacity: .5, offset: .70 }, { opacity: 0, offset: 1 },
-  ], duration)
+  // During a burst the paw is already near the key.
+  const taps = portraitCats[pixelStageWrapper.dataset.appearance] ? portraitTap : regularTap
+  const tap = inputMotions.has(paw) ? taps.quick : taps.normal
+  const start = performance.now()
+  pixelMotion(paw, 'transform', tap.paw, tap.duration, start)
+  pixelMotion(key, 'opacity', tap.key, tap.duration, start)
 }
 
 // Keep strokes local. They should never award energy, change the rest timer or send input.
@@ -332,22 +383,17 @@ function previewPixelPose(pose, active) {
   }
 }
 
+const clickNod = [[0, '0 1px'], [1 / 3, '0 2px'], [2 / 3, '0 1px']]
+const clickBlink = [[0, 0], [.2, 1], [.64, 0]]
 function animatePixelClick() {
   if (pixelStageWrapper.dataset.rest === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   markPixelInput()
   const body = document.getElementById('pixelPosture')
-  pixelMotion(body, [
-    { transform: 'translateY(1px)' },
-    { transform: 'translateY(2px)' },
-    { transform: 'translateY(1px)' },
-    { transform: 'translateY(0px)' },
-  ], 160, 'add')
+  // Translate separately so the nod adds to the current posture.
+  pixelMotion(body, 'translate', clickNod, 160)
   const blink = document.getElementById('pixelBlink')
   if (!pixelStageWrapper.dataset.waking && !inputMotions.has(blink)) {
-    pixelMotion(blink, [
-      { opacity: 0, offset: 0 }, { opacity: 1, offset: .2 },
-      { opacity: 0, offset: .64 }, { opacity: 0, offset: 1 },
-    ], 175)
+    pixelMotion(blink, 'opacity', clickBlink, 175)
   }
 }
 

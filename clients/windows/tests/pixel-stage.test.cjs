@@ -7,80 +7,105 @@ const script = fs.readFileSync(require.resolve('../src/renderer/bongo-cat/pixel-
 
 function stage(breed, reduced = false) {
   const nodes = {}
+  let time = 0, frame
   const document = {
+    addEventListener() {},
     getElementById(id) {
       return nodes[id] ??= {
-        id, dataset: {},
-        animate(frames, options) {
-          const motion = { frames, options, cancel() { this.cancelled = true } }
-          this.motion = motion
-          return motion
+        id, dataset: {}, addEventListener() {},
+        style: {
+          setProperty(k, v) { this[k] = String(v) },
+          removeProperty(k) { delete this[k] },
         },
       }
     },
   }
   const context = vm.createContext({
     document, matchMedia: () => ({ matches: reduced }), setTimeout() {}, clearTimeout() {},
+    performance: { now: () => time },
+    requestAnimationFrame(fn) { assert.ok(!frame); frame = fn; return 1 },
   })
   vm.runInContext(script, context)
   nodes.catWrapper.dataset.appearance = breed
   context.updatePetRest(false)
-  return { nodes, ...context }
+  function paint(at) {
+    time = at
+    const fn = frame
+    frame = undefined
+    fn?.(at)
+  }
+  return { nodes, paint, ...context }
 }
 
 test('wardrobe paws move in whole pixels, with synchronized key lights and independent retriggers', () => {
   for (const breed of ['golden', 'bobtail']) {
-    const { nodes, animatePixelTap } = stage(breed)
+    const { nodes, paint, animatePixelTap } = stage(breed)
+    const left = nodes.pixelPawLeft.style, right = nodes.pixelPawRight.style
     animatePixelTap('left')
-    const first = nodes.pixelPawLeft.motion
     animatePixelTap('right')
-    const other = nodes.pixelPawRight.motion
-    assert.equal(first.cancelled, undefined)
+    paint(0)
+    assert.equal(left.transform, 'translateY(-2px)')
+    paint(20)
+    assert.equal(left.transform, 'translateY(1px)')
+    paint(40)
+    assert.equal(left.transform, 'translateY(2px)')
+    assert.equal(nodes.pixelKeyLeft.style.opacity, '1')
     animatePixelTap('left')
-    const quick = nodes.pixelPawLeft.motion
-    assert.ok(first.cancelled)
-    assert.equal(other.cancelled, undefined)
-    assert.ok(quick.options.duration < first.options.duration)
-    for (const [paw, light] of [[quick, nodes.pixelKeyLeft.motion], [other, nodes.pixelKeyRight.motion]]) {
-      assert.ok(paw.frames.every(frame => /^translateY\(-?\d+px\)$/.test(frame.transform) && frame.easing === 'steps(1, end)'))
-      assert.equal(paw.frames.find(f => f.transform === 'translateY(2px)').offset, light.frames.find(f => f.opacity === 1).offset)
-      assert.equal(paw.frames.at(-1).transform, 'translateY(0px)')
-      assert.equal(light.frames.at(-1).opacity, 0)
-      assert.equal(paw.options.duration, light.options.duration)
-    }
-    first.onfinish()
-    quick.onfinish()
+    paint(41)
+    assert.equal(left.transform, 'none')
+    assert.equal(nodes.pixelKeyLeft.style.opacity, '0')
+    assert.equal(right.transform, 'translateY(2px)')
+    assert.equal(nodes.pixelKeyRight.style.opacity, '1')
+    paint(61)
+    assert.equal(left.transform, 'translateY(2px)')
+    assert.equal(nodes.pixelKeyLeft.style.opacity, '1')
+    paint(153)
+    assert.equal(left.transform, undefined)
+    assert.equal(nodes.pixelKeyLeft.style.opacity, undefined)
+    assert.equal(right.transform, 'none')
+    paint(161)
+    assert.equal(right.transform, undefined)
     animatePixelTap('left')
-    assert.equal(nodes.pixelPawLeft.motion.options.duration, first.options.duration)
+    paint(162)
+    assert.equal(left.transform, 'translateY(-2px)')
   }
 })
 
 test('rest stops input motion and a wake-up tap does not cancel or replay a blink', () => {
-  const { nodes, animatePixelTap, animatePixelClick, updatePetRest } = stage('bobtail')
+  const { nodes, paint, animatePixelTap, animatePixelClick, updatePetRest } = stage('bobtail')
   animatePixelTap('left')
   animatePixelClick()
-  const blink = nodes.pixelBlink.motion
+  paint(42)
+  assert.equal(nodes.pixelBlink.style.opacity, '1')
   animatePixelClick()
-  assert.equal(nodes.pixelBlink.motion, blink)
+  paint(43)
+  assert.equal(nodes.pixelBlink.style.opacity, '1')
   updatePetRest(true)
-  assert.ok(blink.cancelled && nodes.pixelPosture.motion.cancelled && nodes.pixelPawLeft.motion.cancelled)
+  assert.equal(nodes.pixelBlink.style.opacity, undefined)
+  assert.equal(nodes.pixelPosture.style.translate, undefined)
+  assert.equal(nodes.pixelPawLeft.style.transform, undefined)
   animatePixelTap('right')
-  assert.equal(nodes.pixelPawRight.motion, undefined)
+  paint(80)
+  assert.equal(nodes.pixelPawRight.style.transform, undefined)
   updatePetRest(false)
   animatePixelTap('right')
   animatePixelClick()
+  paint(120)
   assert.equal(nodes.catWrapper.dataset.waking, 'true')
-  assert.ok(nodes.pixelPawRight.motion)
-  assert.equal(nodes.pixelBlink.motion, blink)
+  assert.equal(nodes.pixelPawRight.style.transform, 'translateY(2px)')
+  assert.equal(nodes.pixelBlink.style.opacity, undefined)
 })
 
 test('reduced motion lights the key without moving the cat', () => {
-  const { nodes, animatePixelTap, animatePixelClick } = stage('golden', true)
+  const { nodes, paint, animatePixelTap, animatePixelClick } = stage('golden', true)
   animatePixelTap('left')
   animatePixelClick()
-  assert.ok(nodes.pixelKeyLeft.motion)
-  assert.equal(nodes.pixelPawLeft.motion, undefined)
-  assert.equal(nodes.pixelPosture?.motion, undefined)
+  paint(20)
+  assert.equal(nodes.pixelKeyLeft.style.opacity, '1')
+  assert.equal(nodes.pixelPawLeft.style.transform, undefined)
+  assert.equal(nodes.pixelPosture?.style.translate, undefined)
+  paint(111)
+  assert.equal(nodes.pixelKeyLeft.style.opacity, undefined)
 })
 
 test('switching scarves repaints the SVG source and restores the local scarf after removal', () => {

@@ -52,6 +52,10 @@
 .pixel-paw-shape { fill: var(--paw-fur); stroke: #2d241f; stroke-width: 1; }
 .pixel-paw-toes { fill: var(--paw-shade); }
 .pixel-key-light { opacity: 0; }
+/* Promote the moving parts only while the cat is responding to input. */
+[data-pixel-active] :is(#pixelPawLeft, #pixelPawRight) { will-change: transform; }
+[data-pixel-active] :is(.pixel-key-light, #pixelBlink) { will-change: opacity; }
+[data-pixel-active] #pixelPosture { will-change: translate; }
 
 .pet-controls button {
   height: 24px;
