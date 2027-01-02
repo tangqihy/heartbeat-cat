@@ -9,10 +9,10 @@ async function main() {
     targets: Platform.MAC.createTarget('dir'),
     publish: 'never',
     config: {
-      extends: './electron-builder.yml',
       productName: '猫盐',
       appId: 'com.heartbeat.desktop.recording',
-      extraMetadata: { recordingProfile: true },
+      extraMetadata: { productName: '猫盐', recordingProfile: true },
+      mac: { identity: '-' },
       directories: { output },
     },
   })

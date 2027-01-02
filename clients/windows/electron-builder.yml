@@ -1,5 +1,7 @@
 appId: com.heartbeat.desktop
 productName: My Heartbeat
+# Release uploads belong to the tag workflow. Do not infer an updater from GH_TOKEN.
+publish: null
 directories:
   output: release
 

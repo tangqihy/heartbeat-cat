@@ -1,7 +1,7 @@
 /**
  * Foreground window detection + lock screen state.
  * Windows: user32.dll, with the PowerShell collector as a fallback
- * macOS: NSWorkspace and optional AppleScript window titles
+ * macOS: NSWorkspace and optional Accessibility window titles
  */
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'

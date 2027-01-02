@@ -23,7 +23,7 @@ export async function requestScreenAccess() {
   return false
 }
 
-export async function openTitlePermission() {
+export function openTitlePermission() {
   if (process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false)) {
     systemPreferences.isTrustedAccessibilityClient(true)
   }

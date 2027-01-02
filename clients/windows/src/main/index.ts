@@ -462,7 +462,7 @@ else app.whenReady().then(async () => {
   ipcMain.handle('setup-open-dashboard', event => isSettingsSender(event) && openDashboard())
   ipcMain.handle('check-input-permissions', async (event, request) => {
     if (!isSettingsSender(event)) return
-    if (request === 'title') await openTitlePermission()
+    if (request === 'title') openTitlePermission()
     const result = await (request === 'input' ? openInputPermission() : refreshInputHook())
     refreshWidgetControls()
     return result.mac ? { ...result, accessibility: systemPreferences.isTrustedAccessibilityClient(false), appName: app.getName() } : result
