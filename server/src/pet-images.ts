@@ -6,9 +6,12 @@ import db from '../../shared/src/db/index'
 const MAX_IMAGE_BYTES = 16 * 1024 * 1024
 const CAT_POSE = [
   'One transparent square PNG. Follow image 1 for framing, placement, crisp 64-grid pixel clusters, dark stepped outlines and limited cel-shaded palette.',
-  'Study the individual cat in image 2. Preserve iris colors, left/right asymmetry, nose markings, muzzle shape, coat length and chest pattern.',
+  'Image 1 is ONLY a pixel style and framing guide. Ignore its coat, colours, face shape and markings. The sole identity reference is the cat in image 2. Never blend the two cats.',
+  'Read the coat in neutral light. Ignore warm rim light on black fur and reflections in the eyes. Preserve exact iris colours, pupil shapes, ear proportions, nose pigment and cheek width.',
+  'Match each side as seen by the viewer. Trace the actual boundary of white on the muzzle and bridge, both eye patches separately, forehead stripes, asymmetric chin spots, bib and shoulder colours. Do not mirror, invent symmetrical markings or replace these details with breed defaults.',
+  'Use a continuous clear chest bib. Before drawing it, identify man-made objects on the neck. If a dangling dog tag, metal disc, collar or bell interrupts white chest fur, paint the chest entirely uninterrupted white at that location. Never include pendants, shadows or a dark dot in place of an object. Keep genuine coloured markings such as chin spots above the neck.',
   'Adapt the silhouette to this cat. Keep ear tufts, cheek ruffs and a shaggy bib when visible on a long-haired cat. Keep smooth contours on short coats.',
-  'Face forward, both eyes open with small catchlights and a soft relaxed gaze, mouth closed. Match the template eye line and scale. Keep ear tips inside the frame.',
+  'Front view, centered. Eyes at 42 percent of canvas height, horizontally at 40 and 60 percent. Both eyes open with small catchlights and a soft relaxed gaze, mouth closed. Match the template eye line and scale. Keep ear tips inside the frame.',
   'Head and upper chest only, chest cropped flush at the bottom. No paws, tail, keyboard, accessories, background, lettering, gradients or blur.',
 ].join(' ')
 

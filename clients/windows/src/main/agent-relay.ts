@@ -21,10 +21,10 @@ process.stdin.on('data',(chunk:Buffer)=>{
 
 // Never forward tool inputs, paths, shell commands or assistant messages.
 function toolLabel(name:string) {
-  if(/shell|bash|terminal|exec_command|powershell/i.test(name))return '执行命令'
-  if(/patch|edit|write|replace/i.test(name))return '修改文件'
-  if(/read|glob|grep|list|search|find/i.test(name))return '查找资料'
-  return '使用工具'
+  if(/shell|bash|terminal|exec_command|powershell/i.test(name))return '[[agents.runningCommand]]'
+  if(/patch|edit|write|replace/i.test(name))return '[[agents.editingFiles]]'
+  if(/read|glob|grep|list|search|find/i.test(name))return '[[agents.researching]]'
+  return '[[agents.usingTool]]'
 }
 process.stdin.on('end',()=>{
   const data=JSON.parse(Buffer.concat(chunks).toString().replace(/^\uFEFF/,''))
@@ -45,8 +45,8 @@ process.stdin.on('end',()=>{
   }
   const action=permission?'waiting':events[kind]
   if(!action)return
-  const activity=action==='step'?toolLabel(data.tool_name||''):action==='retry'?'工具未成功，继续处理':
-    action==='start'?'分析任务':undefined
+  const activity=action==='step'?toolLabel(data.tool_name||''):action==='retry'?'[[agents.toolFailedContinuing]]':
+    action==='start'?'[[agents.analyzingTask]]':undefined
   const cwd=cursor?data.workspace_roots?.[0]??data.cwd:data.cwd
   const {address,token}=JSON.parse(fs.readFileSync(path.join(__dirname,'bridge.json'),'utf8'))
   const socket=net.createConnection(address,()=>{

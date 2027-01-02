@@ -19,10 +19,10 @@ export interface CatRoutine {
 export type CatFeedback = 'focus-finished' | 'goal-reached' | 'rest-started' | 'rest-finished'
 
 export const CAT_MESSAGES: Record<CatFeedback, { title: string; body: string }> = {
-  'focus-finished': { title: '专注结束', body: '辛苦啦，猫咪给你拍拍爪。' },
-  'goal-reached': { title: '今日目标达成', body: '猫咪为你庆祝！今天的专注目标完成了。' },
-  'rest-started': { title: '休息一下', body: '休息 5 分钟，猫咪也眯一会儿。' },
-  'rest-finished': { title: '休息结束', body: '猫咪伸完懒腰了。准备好再开始下一段。' },
+  'focus-finished': { title: '[[focus.focusComplete]]', body: '[[focus.niceWorkPawFiveFromCat]]' },
+  'goal-reached': { title: '[[focus.dailyGoalReached]]', body: '[[focus.youDidCatIsCelebratingWith]]' },
+  'rest-started': { title: '[[focus.takeBreak]]', body: '[[focus.fiveMinutesOffCatWillNap]]' },
+  'rest-finished': { title: '[[focus.breakOver]]', body: '[[focus.oneBigStretchReadyWhenYou]]' },
 }
 
 export const EMPTY_ROUTINE: CatRoutine = { dailyGoalMinutes: null, focusByDay: {}, celebratedDays: [] }

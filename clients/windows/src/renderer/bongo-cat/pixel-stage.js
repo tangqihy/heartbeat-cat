@@ -10,6 +10,7 @@ if (pixelStageMount) pixelStageMount.outerHTML = `
     <svg class="cat-svg" id="pixelCat" width="192" height="192" viewBox="0 0 64 64"
       shape-rendering="crispEdges" aria-hidden="true">
       <defs>
+        <clipPath id="customEyes"><path d="M16 21h14v12H16zm18 0h14v12H34z"/></clipPath>
         <clipPath id="eyeWindows"><path d="M19 24h10v6H19zm15 0h10v6H34z"/></clipPath>
         <clipPath id="portraitCrop"><rect width="64" height="57"/></clipPath>
         <clipPath id="portraitEyeClip"><path id="portraitEyeWindows" d="M18 22h12v9H18zm15 0h12v9H33z"/></clipPath>
@@ -58,8 +59,8 @@ if (pixelStageMount) pixelStageMount.outerHTML = `
             <use href="#portraitOpen" clip-path="url(#pixelGoldenChin)"/>
           </g>
         </g>
-        <image class="custom-body pixel-awake" width="64" height="64"/>
-        <image class="custom-body pixel-asleep" width="64" height="64"/>
+        <image class="custom-body pixel-awake" width="64" height="64" clip-path="url(#portraitCrop)"/>
+        <image class="custom-body pixel-asleep" width="64" height="64" clip-path="url(#portraitCrop)"/>
         <image class="golden-body pixel-awake" href="../bongo-cat/sprites/golden.png" width="64" height="64"/>
         <image class="golden-body pixel-asleep" href="../bongo-cat/sprites/golden-rest.png" width="64" height="64"/>
         <image class="bobtail-body pixel-awake" href="../bongo-cat/sprites/bobtail.png" width="64" height="64"/>
@@ -83,6 +84,7 @@ if (pixelStageMount) pixelStageMount.outerHTML = `
           </g>
         </g>
         <g id="pixelBlink">
+          <image id="customLids" class="custom-body" width="64" height="64" clip-path="url(#customEyes)"/>
           <image id="portraitLids" class="portrait-layer" width="64" height="64" clip-path="url(#portraitEyeClip)"/>
           <g clip-path="url(#eyeWindows)">
             <image class="golden-body" href="../bongo-cat/sprites/golden-rest.png" width="64" height="64"/>
@@ -161,7 +163,13 @@ const portraitCats = {
   luna:    { fur: '#fff3e6', shade: '#d4b6a1', eyes: 26, glint: [25, 24, 39], blink: 5.4 },
   maine:   { fur: '#ddd0bc', shade: '#8c6958', eyes: 29, glint: [26, 28, 39], blink: 7.6 },
 }
-function setPixelAppearance(breed) {
+function setPixelAppearance(breed, faceCode) {
+  if (breed === 'studio' && faceCode) return FaceRig.mount(faceCode, showPixelBreed)
+  if (typeof FaceRig !== 'undefined' && FaceRig.active) FaceRig.reset()
+  showPixelBreed(breed === 'studio' ? 'golden' : breed)
+}
+
+function showPixelBreed(breed) {
   const wrap = pixelStageWrapper
   if (wrap.dataset.appearance === breed) return
   wrap.dataset.appearance = breed
@@ -184,13 +192,17 @@ function setPixelAppearance(breed) {
     image.setAttribute('height', longHair ? 61 : 64)
   }
   front.setAttribute('class', breed + '-body pixel-awake')
-  front.setAttribute('href', '../bongo-cat/sprites/' + breed + '.png')
-  lids.setAttribute('href', '../bongo-cat/sprites/' + breed + '-rest.png')
+  front.setAttribute('href', typeof studioSprites === 'undefined' ? '../bongo-cat/sprites/' + breed + '.png' : studioSprites[breed])
+  lids.setAttribute('href', typeof studioSprites === 'undefined' ? '../bongo-cat/sprites/' + breed + '-rest.png' : studioSprites[breed+'-rest'])
   document.getElementById('portraitEyeWindows').setAttribute('transform', 'translate(0 ' + (spec.eyes - 27) + ')')
 }
 
 function applyCustomArt(art) {
   if (!art) return
+  const style = document.getElementById('pixelCat').style
+  style.setProperty('--custom-paw', art.paw || '#f6ead6')
+  style.setProperty('--custom-toe', art.toe || '#c8ab91')
+  document.getElementById('customLids').setAttribute('href', art.asleep)
   document.querySelector('.custom-body.pixel-awake').setAttribute('href', art.awake)
   document.querySelector('.custom-body.pixel-asleep').setAttribute('href', art.asleep)
 }

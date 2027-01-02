@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
 <title>Bongo Cat</title>
 <link rel="stylesheet" href="pixel-cat.css">
 <link rel="stylesheet" href="../branding/achievement-icon.css">
@@ -287,7 +289,7 @@ html.cat-only .zzz-bubble { display: none !important; }
 <link rel="stylesheet" href="pet-hud.css">
 </head>
 <body>
-<button id="agentBadge" title="查看 AI 任务" aria-live="polite" hidden></button>
+<button id="agentBadge" title="[[pet.viewAiTasks]]" aria-live="polite" hidden></button>
 <button id="giftBadge" aria-live="polite" hidden></button>
 <div id="coachBubble" class="coach-bubble" role="status" hidden>
   <span class="coach-icon" aria-hidden="true"></span>
@@ -296,11 +298,11 @@ html.cat-only .zzz-bubble { display: none !important; }
 
 
 <div class="pet-controls">
-  <input id="typingPreview" type="text" aria-label="在这里试打字" placeholder="在这里试打字" autocomplete="off" spellcheck="false" hidden>
+  <input id="typingPreview" type="text" aria-label="[[settings.typeHere]]" placeholder="[[settings.typeHere]]" autocomplete="off" spellcheck="false" hidden>
 </div>
-<div class="cats-row" id="catsRow" title="轻点抚摸 · 拖动移动 · 右键设置">
+<div class="cats-row" id="catsRow" title="[[pet.clickPetDragMoveRightClick]]">
   <!-- Friend cats will be inserted here dynamically -->
-  <div class="cat-wrapper" id="catWrapper" data-appearance="golden" tabindex="0" role="button" aria-label="抚摸猫咪">
+  <div class="cat-wrapper" id="catWrapper" data-appearance="golden" tabindex="0" role="button" aria-label="[[pet.petCat]]">
     <div class="zzz-bubble"><span class="zzz-char">Z</span><span class="zzz-char">z</span><span class="zzz-char">z</span></div>
     <template id="pixelStageMount"></template>
     <svg class="cat-svg" id="catSvg" width="220" height="200" viewBox="-20 -10 220 175">
@@ -400,24 +402,24 @@ html.cat-only .zzz-bubble { display: none !important; }
   </div>
 </div>
 
-<section class="pet-hud" aria-label="猫咪状态">
+<section class="pet-hud" aria-label="[[pet.catStatus]]">
 <div class="bottom-bar">
-  <button id="wardrobeQuick" title="打开衣柜" aria-label="打开衣柜"><img src="../branding/items/bag.png" width="21" height="21" alt=""></button>
+  <button id="wardrobeQuick" title="[[pet.openWardrobe]]" aria-label="[[pet.openWardrobe]]"><img src="../branding/items/bag.png" width="21" height="21" alt=""></button>
   <div class="counters">
-    <button class="counter" id="tapDemo" title="试演敲键"><img class="game-icon" src="../branding/items/keyboard.png" width="16" height="16" alt="键盘"><span class="counter-num" id="kbCount">0</span></button>
-    <div class="counter"><img class="game-icon" src="../branding/items/mouse.png" width="16" height="16" alt="鼠标"><span class="counter-num" id="msCount">0</span></div>
+    <button class="counter" id="tapDemo" title="[[pet.previewTyping]]"><img class="game-icon" src="../branding/items/keyboard.png" width="16" height="16" alt="[[common.keyboard]]"><span class="counter-num" id="kbCount">0</span></button>
+    <div class="counter"><img class="game-icon" src="../branding/items/mouse.png" width="16" height="16" alt="[[common.mouse]]"><span class="counter-num" id="msCount">0</span></div>
   </div>
   <div class="energy-wrap">
     <div class="energy-bar-bg"><div class="energy-bar-fill" id="energyFill"></div></div>
     <div class="energy-label" id="energyLabel">0 / 1000</div>
   </div>
   <div class="box-area">
-    <button class="box-btn" id="boxBtn" title="开宝箱" aria-label="开宝箱"><img class="game-icon" src="../branding/items/box-wooden.png" width="24" height="24" alt=""></button>
+    <button class="box-btn" id="boxBtn" title="[[pet.openChest]]" aria-label="[[pet.openChest]]"><img class="game-icon" src="../branding/items/box-wooden.png" width="24" height="24" alt=""></button>
     <span class="box-badge" id="boxBadge" style="display:none">0</span>
     <span class="box-cooldown-label" id="boxCooldown"></span>
   </div>
 </div>
-<button class="level-row" id="progressToggle" aria-expanded="false" aria-controls="petDetails" title="查看宝箱预告和资源" disabled>
+<button class="level-row" id="progressToggle" aria-expanded="false" aria-controls="petDetails" title="[[pet.chestPreviewResources]]" disabled>
   <span class="level-badge" id="levelBadge">Lv.1</span>
   <span class="xp-bar-bg"><span class="xp-bar-fill" id="xpFill" style="display:block"></span></span>
   <span class="xp-label" id="xpLabel">0/100</span>
@@ -430,6 +432,8 @@ html.cat-only .zzz-bubble { display: none !important; }
 <script src="../branding/game-icons.js"></script>
 <script src="../branding/achievement-icon.js"></script>
 <script src="pixel-outfit.js"></script>
+<script src="face-code.js"></script>
+<script src="face-rig.js"></script>
 <script src="pixel-stage.js"></script>
 <script src="../pet-studio/turnaround.js"></script>
 <script src="../pet-studio/engine.js"></script>
@@ -505,8 +509,8 @@ function fmt(n) {
   return String(n)
 }
 
-kbEl.parentElement.title = '本次启动以来的按键次数'
-msEl.parentElement.title = '本次启动以来的鼠标点击次数'
+kbEl.parentElement.title = '[[pet.keysPressedSession]]'
+msEl.parentElement.title = '[[pet.clicksSession]]'
 api.onSessionInput((data) => {
   kbEl.textContent = fmt(data.keyboard)
   msEl.textContent = fmt(data.mouse)
@@ -542,12 +546,12 @@ function updateEnergyUI() {
   boxBtn.classList.remove('ready', 'cooldown')
   if (canOpen > 0) {
     boxBtn.classList.add('ready')
-    boxBtn.title = `开宝箱 (${canOpen})`
+    boxBtn.title = catI18n.msg('pet.openChestCount', { count: canOpen })
   } else if (eBoxes > 0 && openAllowance <= 0) {
     boxBtn.classList.add('cooldown')
-    boxBtn.title = '冷却中...'
+    boxBtn.title = '[[pet.coolingDown]]'
   } else {
-    boxBtn.title = '能量不足'
+    boxBtn.title = '[[pet.lowEnergy]]'
   }
 
   if (eBoxes > 0) {
@@ -612,7 +616,7 @@ let giftTimeout
 api.onGiftReceived(gift => {
   clearTimeout(giftTimeout)
   giftBadge.hidden = false
-  giftBadge.textContent = '带回了' + gift.name + '　试戴 ›'
+  giftBadge.textContent = catI18n.msg('pet.newGift', { item: catI18n.item(gift) })
   giftBadge.onclick = () => {
     giftBadge.hidden = true
     api.openWardrobe(gift.item_id)
@@ -797,13 +801,13 @@ const RARITY_COLORS = {
 }
 
 const RARITY_NAMES = {
-  common: '普通', uncommon: '优秀', rare: '稀有',
-  epic: '史诗', legendary: '传说', mythic: '神话',
+  common: '[[wardrobe.common]]', uncommon: '[[wardrobe.fine]]', rare: '[[wardrobe.rare]]',
+  epic: '[[wardrobe.epic]]', legendary: '[[wardrobe.legendary]]', mythic: '[[wardrobe.mythic]]',
 }
 
 function showBoxResult(result) {
   const items = result.items || [result.item]
-  const boxInfo = result.box_info || { name: '宝箱' }
+  const boxInfo = result.box_info || { name: '[[pet.chest]]' }
   const overlay = document.createElement('div')
   overlay.className = 'box-result-overlay'
 
@@ -812,13 +816,13 @@ function showBoxResult(result) {
     const color = RARITY_COLORS[item.rarity] || '#fff'
     itemsHtml += `<div>
       <div style="font-size:28px;animation:boxReveal 0.5s ease-out">${gameIcon(item.category || item.slot, 32)}</div>
-      <div class="box-result-item-name" style="color:${color}">${esc(item.name)}</div>
+      <div class="box-result-item-name" style="color:${color}">${esc(catI18n.item(item))}</div>
       <span class="box-result-rarity" style="background:${color};color:#000">${RARITY_NAMES[item.rarity] || item.rarity}</span>
     </div>`
   }
 
   overlay.innerHTML = `<div class="box-result-card">
-    <div class="box-result-type">${boxIcon(result.box_type, 20)} ${esc(boxInfo.name)}</div>
+    <div class="box-result-type">${boxIcon(result.box_type, 20)} ${esc(catI18n.entry('box', result.box_type, 'name', boxInfo.name))}</div>
     <div class="box-result-items">${itemsHtml}</div>
   </div>`
   overlay.addEventListener('click', () => overlay.remove())
@@ -845,15 +849,15 @@ async function loadRoadmap() {
       el.className = 'roadmap-box' + (i === 0 ? ' current' : i < 3 ? ' next' : '')
       el.style.background = BOX_COLORS[entry.box_type] || '#555'
       el.innerHTML = boxIcon(entry.box_type, 16)
-      el.title = entry.box_info?.name || entry.box_type
+      el.title = catI18n.entry('box', entry.box_type, 'name', entry.box_info?.name || entry.box_type)
       roadmapRow.appendChild(el)
     })
   } catch {}
 }
 
 const RESOURCE_SHORT = {
-  order_crystal: '秩序', creation_shard: '创造', passion_spark: '激情',
-  info_fragment: '信息', social_spark: '社交',
+  order_crystal: '[[pet.order]]', creation_shard: '[[pet.creation]]', passion_spark: '[[pet.passion]]',
+  info_fragment: '[[pet.info]]', social_spark: '[[pet.social]]',
 }
 
 async function loadResources() {
@@ -1105,7 +1109,7 @@ api.onAchievementUnlocked((data) => {
   const banner = document.createElement('div')
   banner.className = 'achieve-banner'
   banner.innerHTML = achievementIconMarkup(ach.pixel_icon)
-  banner.append(document.createTextNode(ach.name))
+  banner.append(document.createTextNode(catI18n.entry('achievement', ach.id, 'name', ach.name)))
   document.body.appendChild(banner)
   setTimeout(() => banner.remove(), 3200)
 })
@@ -1162,9 +1166,9 @@ api.onLevelUp((data) => {
 
   const banner = document.createElement('div')
   banner.className = 'achieve-banner'
-  banner.textContent = `⬆ 升级！Lv.${data.new_level}`
+  banner.textContent = catI18n.msg('pet.newLevel', { level: data.new_level })
   if (data.skill_points_gained > 0) {
-    banner.textContent += ` (+${data.skill_points_gained} 技能点)`
+    banner.textContent += catI18n.msg('pet.pointsGained', { count: data.skill_points_gained })
   }
   document.body.appendChild(banner)
   setTimeout(() => banner.remove(), 3200)
@@ -1173,9 +1177,9 @@ api.onLevelUp((data) => {
 })
 
 const TAB_LABELS = {
-  inventory: '物品', equipped: '穿戴', catalog: '图鉴',
-  achievements: '成就', resources: '资源', quests: '任务',
-  skills: '技能树', shop: '商店',
+  inventory: '[[wardrobe.items]]', equipped: '[[pet.wear]]', catalog: '[[wardrobe.catalog]]',
+  achievements: '[[achievement.title]]', resources: '[[wardrobe.resources]]', quests: '[[wardrobe.quests]]',
+  skills: '[[wardrobe.skills]]', shop: '[[wardrobe.shop]]',
 }
 
 
@@ -1220,7 +1224,7 @@ api.onWsMessage((msg) => {
           banner.className = 'achieve-banner'
           banner.style.background = 'linear-gradient(135deg, #4fc3f7, #7c4dff)'
           banner.style.color = '#fff'
-          banner.textContent = '\uD83D\uDD13 解锁 「' + label + '」'
+          banner.textContent = catI18n.msg('pet.unlock', { feature: label })
           document.body.appendChild(banner)
           setTimeout(() => banner.remove(), 3500)
         }

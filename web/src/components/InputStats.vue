@@ -7,12 +7,12 @@
         <div class="counter-card">
           <img class="game-icon" :src="gameIcon('keyboard')" width="24" height="24" alt="">
           <span class="counter-value">{{ formatNum(totalKeyboard) }}</span>
-          <span class="counter-label">键盘敲击</span>
+          <span class="counter-label">[[dashboard.keystrokes]]</span>
         </div>
         <div class="counter-card">
           <img class="game-icon" :src="gameIcon('mouse')" width="24" height="24" alt="">
           <span class="counter-value">{{ formatNum(totalMouse) }}</span>
-          <span class="counter-label">鼠标点击</span>
+          <span class="counter-label">[[dashboard.clicks]]</span>
         </div>
       </div>
     </div>
@@ -21,10 +21,11 @@
       <v-chart :option="chartOption" autoresize style="height: 120px" />
     </div>
   </div>
-  <p v-else class="input-empty">这段时间没有键鼠输入记录。</p>
+  <p v-else class="input-empty">[[dashboard.noInputRecordedForPeriod]]</p>
 </template>
 
 <script setup lang="ts">
+import { t } from '../locale'
 import { gameIcon } from '../utils/game-icons'
 import { computed } from 'vue'
 import { chartTheme } from '../utils/chart-theme'
@@ -78,13 +79,13 @@ const chartOption = computed(() => ({
   },
   series: [
     {
-      name: '键盘', type: 'bar', stack: 'total',
+      name: t('common.keyboard'), type: 'bar', stack: 'total',
       data: hourlyData.value.kb,
       itemStyle: { color: chartTheme().sage },
       barMaxWidth: 16,
     },
     {
-      name: '鼠标', type: 'bar', stack: 'total',
+      name: t('common.mouse'), type: 'bar', stack: 'total',
       data: hourlyData.value.ms,
       itemStyle: { color: chartTheme().coral },
       barMaxWidth: 16,

@@ -1,6 +1,6 @@
 <template>
   <div class="leaderboard-view">
-    <p v-if="!userId" class="empty-msg">请输入 User ID 以查看排行</p>
+    <p v-if="!userId" class="empty-msg">[[stats.enterUserIdForRankings]]</p>
 
     <template v-else>
       <div class="toolbar">
@@ -8,19 +8,19 @@
           :class="['tab-btn', { active: mode === 'daily' }]"
           @click="mode = 'daily'"
         >
-          今日排行
+          [[stats.today]]
         </button>
         <button
           :class="['tab-btn', { active: mode === 'weekly' }]"
           @click="mode = 'weekly'"
         >
-          本周排行
+          [[stats.week]]
         </button>
       </div>
 
-      <div class="loading" v-if="loading">加载中…</div>
+      <div class="loading" v-if="loading">[[common.loading]]</div>
       <div class="error" v-else-if="error">{{ error }}</div>
-      <div class="empty" v-else-if="!entries.length">暂无排行数据</div>
+      <div class="empty" v-else-if="!entries.length">[[friends.noRankingsYet]]</div>
 
       <div v-else class="leaderboard-list">
         <div
@@ -31,8 +31,8 @@
           <span :class="['rank', rankClass(idx + 1)]">{{ rankMedal(idx + 1) }}</span>
           <span class="dot" :style="{ background: entry.cat_color || '#666' }"></span>
           <span class="name">{{ entry.display_name || entry.user_id }}</span>
-          <span class="stat"><img class="game-icon" :src="gameIcon('keyboard')" width="16" height="16" alt="键盘"> {{ formatNum(entry.keyboard_count) }}</span>
-          <span class="stat"><img class="game-icon" :src="gameIcon('mouse')" width="16" height="16" alt="鼠标"> {{ formatNum(entry.mouse_count) }}</span>
+          <span class="stat"><img class="game-icon" :src="gameIcon('keyboard')" width="16" height="16" alt="[[common.keyboard]]"> {{ formatNum(entry.keyboard_count) }}</span>
+          <span class="stat"><img class="game-icon" :src="gameIcon('mouse')" width="16" height="16" alt="[[common.mouse]]"> {{ formatNum(entry.mouse_count) }}</span>
           <span class="stat total">{{ formatNum(totalCount(entry)) }}</span>
         </div>
       </div>
@@ -86,7 +86,7 @@ async function load(): Promise<void> {
     }
   } catch (e) {
     console.error(e)
-    error.value = '加载失败，请检查服务器连接'
+    error.value = '[[stats.loadFailedCheckConnection]]'
     entries.value = []
   } finally {
     loading.value = false

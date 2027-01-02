@@ -58,7 +58,7 @@ const APP_NAME_TO_KEY: Record<string, string> = {
   'slack': 'slack',
   'discord': 'discord',
   'wechat': 'wechat',
-  '微信': 'wechat',
+  '微信': 'wechat', // i18n-data: process name alias
   'teams': 'teams',
   'microsoft teams': 'teams',
   'zoom': 'zoom',

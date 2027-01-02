@@ -1,3 +1,4 @@
+import { t } from './language'
 import { versionLabel } from './version'
 import { app, Tray, Menu, nativeImage } from 'electron'
 import { getConfig, scaleOptions, catScaleOptions, type FloatingSettings } from './config-store'
@@ -59,7 +60,7 @@ export function createTray(cb: TrayCallbacks): Tray {
   const icon = branded.isEmpty() ? createHeartIcon() : isMac ? branded : branded.resize({ width: 16, height: 16 })
   if (isMac) icon.setTemplateImage(true)
   tray = new Tray(icon)
-  tray.setToolTip('猫盐 Heartbeat Cat ' + versionLabel())
+  tray.setToolTip(t('app.fullName') + ' ' + versionLabel())
 
   const actions: TrayCallbacks = {
     ...cb,
@@ -78,6 +79,12 @@ export function createTray(cb: TrayCallbacks): Tray {
 
 let quickActions: TrayCallbacks | undefined
 
+export function refreshTray() {
+  if (!tray || !quickActions) return
+  tray.setToolTip(t('app.fullName') + ' ' + versionLabel())
+  tray.setContextMenu(buildTrayMenu(quickActions))
+}
+
 function layoutItems(cb: TrayCallbacks): Electron.MenuItemConstructorOptions[] {
   const layout = getConfig().floating
   const sizes = (key: 'catScale' | 'widgetScale') => (key === 'catScale' ? catScaleOptions : scaleOptions).map(value => ({
@@ -85,14 +92,14 @@ function layoutItems(cb: TrayCallbacks): Electron.MenuItemConstructorOptions[] {
     click: () => cb.onLayout({ [key]: value }),
   }))
   return [
-    { label: '只显示猫咪', type: 'checkbox', checked: layout.catOnly,
+    { label: t('tray.catOnly'), type: 'checkbox', checked: layout.catOnly,
       click: item => cb.onLayout({ catOnly: item.checked }) },
-    { label: '猫咪大小', submenu: sizes('catScale') },
-    { label: process.platform === 'darwin' ? '鼠标穿透（从菜单栏关闭）' : '鼠标穿透（从托盘关闭）', type: 'checkbox', checked: layout.clickThrough,
+    { label: t('tray.catSize'), submenu: sizes('catScale') },
+    { label: t(process.platform === 'darwin' ? '[[tray.clickThroughDisableInMenuBar]]' : '[[tray.clickThroughDisableInTray]]'), type: 'checkbox', checked: layout.clickThrough,
       click: item => cb.onLayout({ clickThrough: item.checked }) },
     { type: 'separator' },
-    { label: '显示／隐藏活动挂件', click: cb.onToggleActivity },
-    { label: '活动挂件大小', submenu: sizes('widgetScale') },
+    { label: t('tray.toggleActivityWidget'), click: cb.onToggleActivity },
+    { label: t('tray.widgetSize'), submenu: sizes('widgetScale') },
   ]
 }
 
@@ -102,18 +109,18 @@ export function showCatMenu(window: Electron.BrowserWindow) {
   Menu.buildFromTemplate([
     { label: versionLabel(), enabled: false },
     { type: 'separator' },
-    { label: '立即出游（预览）', visible: getConfig().developerMode, click: cb.onOuting },
+    { label: t('tray.previewOuting'), visible: getConfig().developerMode, click: cb.onOuting },
     ...layoutItems(cb),
     { type: 'separator' },
-    { label: 'AI 任务与接入…', click: cb.onAgents },
-    { label: '背包 / 衣柜', click: cb.onWardrobe },
-    { label: '每日专注目标…', click: cb.onGoal },
-    { label: '一日回看…', click: cb.onReplay },
-    { label: '采集与隐私…', click: cb.onPrivacy },
-    { label: '设置…', click: cb.onSettings },
-    { label: '隐藏桌宠', click: cb.onToggleBongoCat },
+    { label: t('tray.aiTasksSetup'), click: cb.onAgents },
+    { label: t('tray.wardrobe'), click: cb.onWardrobe },
+    { label: t('tray.dailyFocusGoal'), click: cb.onGoal },
+    { label: t('tray.dayReplay'), click: cb.onReplay },
+    { label: t('tray.activityPrivacy'), click: cb.onPrivacy },
+    { label: t('tray.openSettings'), click: cb.onSettings },
+    { label: t('tray.hideDesktopCat'), click: cb.onToggleBongoCat },
     { type: 'separator' },
-    { label: '退出', click: cb.onQuit },
+    { label: t('common.exit'), click: cb.onQuit },
   ]).popup({ window })
 }
 
@@ -122,16 +129,16 @@ function buildTrayMenu(cb: TrayCallbacks) {
     { label: versionLabel(), enabled: false },
     { type: 'separator' },
     ...layoutItems(cb),
-    { label: '显示／隐藏桌宠', click: cb.onToggleBongoCat },
+    { label: t('tray.toggleDesktopCat'), click: cb.onToggleBongoCat },
     { type: 'separator' },
-    { label: '每日专注目标…', click: cb.onGoal },
-    { label: '一日回看…', click: cb.onReplay },
-    { label: '采集与隐私…', click: cb.onPrivacy },
-    { label: '设置',                click: cb.onSettings },
-    { label: 'AI 任务与接入…', click: cb.onAgents },
-    { label: '背包 / 衣柜',        click: cb.onWardrobe },
-    ...(getConfig().managedLocal ? [] : [{ label: '好友', click: cb.onFriends }]),
+    { label: t('tray.dailyFocusGoal'), click: cb.onGoal },
+    { label: t('tray.dayReplay'), click: cb.onReplay },
+    { label: t('tray.activityPrivacy'), click: cb.onPrivacy },
+    { label: t('settings.title'),                click: cb.onSettings },
+    { label: t('tray.aiTasksSetup'), click: cb.onAgents },
+    { label: t('tray.wardrobe'),        click: cb.onWardrobe },
+    ...(getConfig().managedLocal ? [] : [{ label: t('friends.friends'), click: cb.onFriends }]),
     { type: 'separator' },
-    { label: '退出',                click: cb.onQuit },
+    { label: t('common.exit'),                click: cb.onQuit },
   ])
 }

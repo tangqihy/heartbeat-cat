@@ -1,3 +1,5 @@
+const locale = require('../src/renderer/i18n/language.js')
+const catI18n = { ...locale, t: (key, args) => locale.translate(key, 'zh', args) }
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const {route,sample,times} = require('../src/renderer/outing/journey.js')
@@ -80,7 +82,7 @@ async function playback(breed) {
     const ctx = new Proxy({},{get:()=>()=>{}})
     const canvas = {width:136,height:112,style:{},getContext:()=>ctx}
     vm.runInNewContext(fs.readFileSync(require.resolve('../src/renderer/outing/player.js'),'utf8'),{
-      window:{trip:{start:cb=>startup=cb({gift,x:870,y:560,size:192,breed,scarf:true}),phase:value=>events.push(value)}},
+      catI18n,window:{trip:{start:cb=>startup=cb({gift,x:870,y:560,size:192,breed,scarf:true}),phase:value=>events.push(value)}},
       wardrobeTraveller:async()=>()=>({x:0,y:-16}),outfitIcon:item=>item.item_id,
       document:{getElementById:id=>nodes[id],querySelector:()=>canvas},performance:{now:()=>0},innerWidth:1280,innerHeight:800,
       Journey:require('../src/renderer/outing/journey.js'),requestAnimationFrame:cb=>{play=cb}
@@ -140,6 +142,7 @@ test('interrupting the trip restores the desktop and rejects late or duplicate p
   const modules={
     electron:{screen,BrowserWindow:Window},
     './config-store':{getConfig:()=>({catAppearance:'golden'}),isBuiltinCat:require('../dist/main/config-store').isBuiltinCat},
+    './language':{language:()=>'en'},
     './energy-push':{currentOutfit:()=>[]},
     'node:path':require('node:path'),
   }

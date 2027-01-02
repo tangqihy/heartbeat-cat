@@ -1,3 +1,4 @@
+import { language } from './language'
 import { BrowserWindow, screen } from 'electron'
 import type { OutingGift } from './bongo-api'
 import path from 'node:path'
@@ -10,11 +11,11 @@ export function stopOuting() { cancel?.() }
 
 // A one-shot, non-activating stage. It has no inventory, network or input bridge.
 export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGift; presented:()=>void}) {
-  if (!delivery && !getConfig().developerMode) return '请先开启开发者模式'
-  if (cancel) return '猫咪已在路上'
-  if (!cat || cat.isDestroyed() || !cat.isVisible()) return '请先显示桌宠'
+  if (!delivery && !getConfig().developerMode) return '[[settings.enableDeveloperModeFirst]]'
+  if (cancel) return '[[settings.alreadyOut]]'
+  if (!cat || cat.isDestroyed() || !cat.isVisible()) return '[[settings.showCatFirst]]'
   const breed = getConfig().catAppearance
-  if (!isBuiltinCat(breed)) return '请先切换到内置像素猫'
+  if (breed !== 'studio' && !isBuiltinCat(breed)) return '[[settings.chooseBuiltInCat]]'
   const source = cat
   const area = screen.getDisplayMatching(cat.getBounds()).workArea
   const win = new BrowserWindow({
@@ -52,9 +53,9 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
     win.showInactive()
     win.webContents.send('outing:start', {
       x:bounds.x-stage.x+data.x*zoom, y:bounds.y-stage.y+data.y*zoom,
-      size:data.size*zoom, breed, scarf:!!data.scarf,
+      size:data.size*zoom, breed, faceCode: breed === 'studio' ? getConfig().faceCode : undefined, scarf:!!data.scarf,
       outfit: currentOutfit(),
-      gift: delivery?.gift ?? {item_id:'hat-beret',name:'贝雷帽',category:'hat'},
+      gift: delivery?.gift ?? {item_id:'hat-beret',name:'[[item.hat-beret.name]]',category:'hat'},
       preview: !delivery,
     })
   }
@@ -86,6 +87,6 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
     channel.once('outing:anchor',begin)
     cat.webContents.send('outing:measure')
   })
-  void win.loadFile(path.join(__dirname,'../../src/renderer/outing/index.html')).catch(end)
-  return '猫咪出游中 · 仅预览，不发放物品'
+  void win.loadFile(path.join(__dirname,'../../src/renderer/outing/index.html'), { query: { lang: language() } }).catch(end)
+  return '[[wardrobe.outingPreviewNoRewards]]'
 }

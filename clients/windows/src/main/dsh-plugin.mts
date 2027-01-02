@@ -36,7 +36,7 @@ export function apply(ctx: Host) {
     switch (type) {
       case 'turn/start':
         action = 'start'
-        activity = '分析任务'
+        activity = '[[agents.analyzingTask]]'
         break
       case 'approval/asked':
         current.approvals.add(data.id)
@@ -45,12 +45,12 @@ export function apply(ctx: Host) {
       case 'approval/decided':
         if (!current.approvals.delete(data.id) || current.approvals.size) return
         action = 'work'
-        activity = '继续处理'
+        activity = '[[agents.continuing]]'
         break
       case 'tool/result':
         if (data.turn !== current.turn) return
         action = data.message.isError ? 'retry' : 'step'
-        activity = data.message.isError ? '工具未成功，继续处理' : '使用工具'
+        activity = data.message.isError ? '[[agents.toolFailedContinuing]]' : '[[agents.usingTool]]'
         if (action === 'step') stepId = hash(data.message.toolCallId)
         break
       case 'turn/end':

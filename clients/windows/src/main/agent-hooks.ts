@@ -39,7 +39,7 @@ export function command(p:Provider,groups?:Record<string,any>) {
   const node=runner()
   const embedded=!node||!fs.existsSync(node)
   const quote=(v:string)=>{
-    if(/[\r\n"'$`%!]/.test(v))throw Error('请检查 Node.js 和用户目录路径')
+    if(/[\r\n"'$`%!]/.test(v))throw Error('[[agents.checkNodeJsHomeFolder]]')
     return '"'+v+'"'
   }
   if(p==='cursor' && process.platform==='win32'){
@@ -50,7 +50,7 @@ export function command(p:Provider,groups?:Record<string,any>) {
     return invoke(node!)
   }
   if(embedded || process.platform==='win32' && process.versions.electron){
-    if(!process.versions.electron)throw Error('未找到运行环境')
+    if(!process.versions.electron)throw Error('[[agents.runtimeNotFound]]')
     const prefix=process.platform==='win32'?'set "ELECTRON_RUN_AS_NODE=1" && ':'ELECTRON_RUN_AS_NODE=1 '
     const bundled=prefix+quote(process.execPath)+' '+quote(script)+' '+p
     // Keep the original command (and its trust decision) when Node becomes available.
@@ -66,7 +66,7 @@ export function config(p:Provider){
 }
 function read(file:string){
   if(!fs.existsSync(file))return ''
-  if(!fs.lstatSync(file).isFile())throw Error('配置不是普通文件，请手动检查')
+  if(!fs.lstatSync(file).isFile())throw Error('[[agents.checkConfigurationFileType]]')
   return fs.readFileSync(file,'utf8')
 }
 function matches(p:Provider,cmd:string,g:any) {
@@ -76,11 +76,11 @@ export function configure(p:Provider,enabled?:boolean,file=config(p)){
   const before=read(file)
   const root=JSON.parse(before||'{}')
   const record=(v:unknown)=>v && typeof v==='object'&&!Array.isArray(v)
-  if(!record(root)||('hooks' in root&&!record(root.hooks)))throw Error('配置格式异常，未写入')
-  if(root.disableAllHooks&&enabled)throw Error('工具已全局禁用 Hooks')
+  if(!record(root)||('hooks' in root&&!record(root.hooks)))throw Error('[[agents.invalidFormatNoChangesMade]]')
+  if(root.disableAllHooks&&enabled)throw Error('[[agents.hooksDisabledGlobally]]')
   const addVersion=p==='cursor'&&enabled&&root.version===undefined
   if(p==='cursor' && enabled){
-    if(root.version!==undefined&&root.version!==1)throw Error('暂不支持这个 Cursor Hooks 版本')
+    if(root.version!==undefined&&root.version!==1)throw Error('[[agents.unsupportedCursorHooksVersion]]')
     root.version=1
   }
   const cmd=command(p,root.hooks)
@@ -90,7 +90,7 @@ export function configure(p:Provider,enabled?:boolean,file=config(p)){
   let count=0,changed=false
   for(const name of hooks[p]){
     const list=groups[name]??[]
-    if(!Array.isArray(list))throw Error('事件配置格式异常')
+    if(!Array.isArray(list))throw Error('[[agents.invalidEventSettings]]')
     const found=list.some(own)
     if(found)count++
     if(enabled===undefined||found===enabled)continue
@@ -106,7 +106,7 @@ export function configure(p:Provider,enabled?:boolean,file=config(p)){
     if(read(script)!==source)atomic(script,source)
   }
   if(changed||addVersion){
-    if(read(file)!==before)throw Error('配置刚刚发生变化，请重试')
+    if(read(file)!==before)throw Error('[[agents.settingsChangedRetry]]')
     atomic(file,JSON.stringify(root,null,2)+'\n')
   }
   return enabled??(count>0)

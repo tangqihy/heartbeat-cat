@@ -1,3 +1,5 @@
+import '../../clients/windows/src/renderer/i18n/messages.js'
+import '../../clients/windows/src/renderer/i18n/language.js'
 import '../../clients/windows/src/renderer/branding/game-icons.css'
 import { createApp } from 'vue'
 import App from './App.vue'

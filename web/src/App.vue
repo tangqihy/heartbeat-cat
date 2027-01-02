@@ -1,32 +1,32 @@
 <template>
   <header class="topbar">
     <div class="topbar-inner">
-      <button class="brand" @click="openDay(today)" aria-label="Heartbeat Cat 首页">
+      <button class="brand" @click="openDay(today)" aria-label="[[dashboard.heartbeatCatHome]]">
         <img class="brand-icon" :src="goldenPet" alt="" width="40" height="40" />
         Heartbeat Cat
       </button>
-      <nav v-if="state === 'ready'" class="nav" aria-label="看板视图">
+      <nav v-if="state === 'ready'" class="nav" aria-label="[[dashboard.dashboardViews]]">
         <button v-for="tab in visibleTabs" :key="tab.id" :aria-current="view === tab.id ? 'page' : undefined"
           :aria-label="tab.name" @click="view = tab.id"><img class="game-icon" width="21" height="21" :src="gameIcon(tabIcons[tab.id])" alt=""><span class="full-label">{{ tab.name }}</span><span class="short-label">{{ shortLabels[tab.id] }}</span></button>
       </nav>
-      <button v-if="state === 'ready' && secured" class="secondary" @click="lock">锁定看板</button>
+      <button v-if="state === 'ready' && secured" class="secondary" @click="lock">[[dashboard.lockDashboard]]</button>
     </div>
   </header>
 
   <main class="main">
     <section v-if="state !== 'ready'" class="access panel" :aria-busy="busy">
       <img class="brand-icon" :src="goldenPet" alt="" width="40" height="40" />
-      <h1>{{ state === 'locked' ? '解锁看板' : '连接 Heartbeat Cat' }}</h1>
+      <h1>{{ state === 'locked' ? '[[dashboard.unlockDashboard]]' : '[[dashboard.connectHeartbeatCat]]' }}</h1>
       <form v-if="state === 'locked'" @submit.prevent="loadDevices(accessKey.trim())">
-        <label for="access-key">服务器 API Key</label>
+        <label for="access-key">[[dashboard.serverApiKey]]</label>
         <input id="access-key" v-model="accessKey" type="password" autocomplete="off" required />
         <p v-if="error" role="alert">{{ error }}</p>
-        <button class="primary" :disabled="busy">{{ busy ? '正在验证…' : '解锁' }}</button>
+        <button class="primary" :disabled="busy">{{ busy ? '[[dashboard.verifying]]' : '[[dashboard.unlock]]' }}</button>
       </form>
-      <p v-else-if="state === 'checking'" role="status">{{ local ? '正在读取本机记录…' : '正在连接服务器…' }}</p>
+      <p v-else-if="state === 'checking'" role="status">{{ local ? '[[dashboard.loadingLocalRecords]]' : '[[dashboard.connecting]]' }}</p>
       <template v-else>
         <p role="alert">{{ error }}</p>
-        <button class="primary" @click="loadDevices()">重新连接</button>
+        <button class="primary" @click="loadDevices()">[[wardrobe.reconnect]]</button>
       </template>
     </section>
 
@@ -34,39 +34,39 @@
       <div class="page-header">
         <div>
           <h1>{{ titles[view] }}</h1>
-          <p>{{ devices.length }} 台设备 · {{ timezone }}</p>
+          <p>{{ devices.length === 1 ? msg('dashboard.singleDevice', { zone: timezone }) : msg('dashboard.deviceCount', { count: devices.length, zone: timezone }) }}</p>
         </div>
         <div v-if="devices.length && (view === 'day' || view === 'week')" class="filter-row">
           <div class="filter-control">
-            <label for="device-filter">设备</label>
+            <label for="device-filter">[[dashboard.devices]]</label>
             <select id="device-filter" v-model="deviceId">
-              <option value="all">全部设备</option>
-              <option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option>
+              <option value="all">[[dashboard.allDevices]]</option>
+              <option translate="no" v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option>
             </select>
           </div>
           <div v-if="deviceId === 'all'" class="filter-control">
-            <label for="usage-mode">统计口径</label>
+            <label for="usage-mode">[[dashboard.countingMethod]]</label>
             <select id="usage-mode" v-model="usageMode">
               <option v-for="(label, mode) in USAGE_MODES" :key="mode" :value="mode">{{ label }}</option>
             </select>
           </div>
         </div>
-        <button class="secondary refresh" :disabled="busy" @click="loadDevices()">{{ busy ? '刷新中…' : '刷新' }}</button>
+        <button class="secondary refresh" :disabled="busy" @click="loadDevices()">{{ busy ? '[[dashboard.refreshing]]' : '[[dashboard.refresh]]' }}</button>
       </div>
       <p v-if="error" class="notice" role="alert">{{ error }}</p>
       <DataManagementView v-if="view === 'data'" :devices="devices" :timezone="timezone" @changed="loadDevices()" />
       <section v-else-if="view === 'devices' || !devices.length" class="panel device-panel">
-        <h2>{{ devices.length ? '已接入设备' : '连接第一台设备' }}</h2>
+        <h2>{{ devices.length ? '[[dashboard.connectedDevices]]' : '[[dashboard.connectDevice]]' }}</h2>
         <ul v-if="devices.length" class="device-list">
           <li v-for="device in devices" :key="device.id">
-            <div><strong>{{ device.name }}</strong><small>{{ device.type }}</small></div>
-            <small>{{ device.last_seen ? formatSeen(device.last_seen) : '等待心跳' }}</small>
+            <div><strong translate="no">{{ device.name }}</strong><small>{{ device.type }}</small></div>
+            <small>{{ device.last_seen ? formatSeen(device.last_seen) : '[[dashboard.waitingForHeartbeat]]' }}</small>
           </li>
         </ul>
-        <p v-if="local">{{ devices.length ? '活动记录保存在这台电脑上。' : '切换到其他应用，操作几秒后刷新即可查看本机记录。' }}</p>
-        <p v-else>在客户端中填写服务器地址 <code>{{ serverUrl }}</code>{{ secured ? ' 和相同的 API Key' : '' }}。收到心跳后，这里会显示设备。</p>
+        <p v-if="local">{{ devices.length ? '[[dashboard.activityIsStoredOnComputer]]' : '[[dashboard.useAnotherAppForFewSeconds]]' }}</p>
+        <p v-else>[[dashboard.enterServerUrl]] <code>{{ serverUrl }}</code>{{ secured ? ' [[dashboard.sameApiKey]]' : '' }}[[dashboard.devicesAppearAfterFirstHeartbeat]]</p>
         <div v-if="!local" class="device-links">
-          <a v-for="platform in platforms" :key="platform.file" :href="`${guideBase}${platform.file}`">{{ platform.label }} 接入指南 ↗</a>
+          <a v-for="platform in platforms" :key="platform.file" :href="`${guideBase}${platform.file}`">{{ msg('dashboard.setupGuide', { platform: platform.label }) }}</a>
         </div>
       </section>
       <template v-else-if="view === 'day' || view === 'week'">
@@ -76,9 +76,9 @@
       </template>
       <template v-else-if="profiles.length">
         <div class="filter-row">
-          <label for="profile-filter">猫咪档案</label>
+          <label for="profile-filter">[[dashboard.catProfile]]</label>
           <select id="profile-filter" v-model="userId">
-            <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
+            <option translate="no" v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
           </select>
         </div>
         <StatsView v-if="view === 'stats'" :key="`${userId}:${revision}`" :user-id="userId" />
@@ -86,15 +86,16 @@
         <AchievementView v-else :key="`${userId}:${revision}`" :user-id="userId" />
       </template>
       <section v-else class="panel device-panel">
-        <h2>等待猫咪档案</h2>
-        <p>连接 Windows 或 macOS 桌面客户端后，档案会自动出现在这里。</p>
-        <button class="secondary" @click="view = 'devices'">查看接入方式</button>
+        <h2>[[dashboard.waitingForProfile]]</h2>
+        <p>[[dashboard.connectWindowsOrMacosAppSee]]</p>
+        <button class="secondary" @click="view = 'devices'">[[dashboard.howConnect]]</button>
       </section>
     </template>
   </main>
 </template>
 
 <script setup lang="ts">
+import { msg } from './locale'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, saveAccessKey, type Device, type UsageMode } from './api/client'
 import goldenPet from '../../clients/windows/src/renderer/bongo-cat/sprites/golden.png'
@@ -110,14 +111,14 @@ const AchievementView = defineAsyncComponent(() => import('./views/AchievementVi
 const DataManagementView = defineAsyncComponent(() => import('./views/DataManagementView.vue'))
 
 const tabs = [
-  { id: 'day', name: '日视图' }, { id: 'week', name: '周视图' }, { id: 'stats', name: '统计' },
-  { id: 'leaderboard', name: '排行榜' }, { id: 'achievement', name: '成就' }, { id: 'devices', name: '设备' },
-  { id: 'data', name: '数据管理' },
+  { id: 'day', name: '[[dashboard.day]]' }, { id: 'week', name: '[[dashboard.week]]' }, { id: 'stats', name: '[[dashboard.stats]]' },
+  { id: 'leaderboard', name: '[[friends.rankings]]' }, { id: 'achievement', name: '[[achievement.title]]' }, { id: 'devices', name: '[[dashboard.devices]]' },
+  { id: 'data', name: '[[dashboard.manageData]]' },
 ] as const
 const local = window.location.protocol === 'heartbeat:'
 const visibleTabs = tabs.filter(tab => !local || tab.id !== 'leaderboard')
-const shortLabels = { day: '每日', week: '每周', stats: '统计', leaderboard: '排行', achievement: '成就', devices: '设备', data: '数据' }
-const titles = { day: '每日活动', week: '每周活动', stats: '猫咪统计', leaderboard: '排行榜', achievement: '成就', devices: '设备', data: '数据管理' }
+const shortLabels = { day: '[[dashboard.daily]]', week: '[[dashboard.weekly]]', stats: '[[dashboard.stats]]', leaderboard: '[[dashboard.rank]]', achievement: '[[achievement.title]]', devices: '[[dashboard.devices]]', data: '[[dashboard.data]]' }
+const titles = { day: '[[dashboard.dailyActivity]]', week: '[[dashboard.weeklyActivity]]', stats: '[[dashboard.catStats]]', leaderboard: '[[friends.rankings]]', achievement: '[[achievement.title]]', devices: '[[dashboard.devices]]', data: '[[dashboard.manageData]]' }
 const tabIcons = { day: 'heart', week: 'task', stats: 'paw', leaderboard: 'trophy', achievement: 'box-golden', devices: 'keyboard', data: 'bag' }
 const today = useLocalDay()
 const selectedDate = ref(today.value)
@@ -147,7 +148,7 @@ const deviceId = ref('all')
 const modeKey = 'heartbeat-cat.usage-mode'
 const usageMode = ref<UsageMode>(localStorage.getItem(modeKey) === 'deduplicated' ? 'deduplicated' : 'device_sum')
 const effectiveUsageMode = computed(() => deviceId.value === 'all' ? usageMode.value : 'device_sum')
-const deviceName = computed(() => devices.value.find(device => device.id === deviceId.value)?.name ?? '全部设备')
+const deviceName = computed(() => devices.value.find(device => device.id === deviceId.value)?.name ?? '[[dashboard.allDevices]]')
 watch(usageMode, mode => localStorage.setItem(modeKey, mode))
 const userId = ref('')
 const devices = ref<Device[]>([])
@@ -193,9 +194,9 @@ async function loadDevices(key?: string): Promise<void> {
     if (err instanceof ApiError && err.status === 401) {
       saveAccessKey('')
       state.value = 'locked'
-      if (key) error.value = 'API Key 无效，请检查后重试。'
+      if (key) error.value = '[[dashboard.invalidApiKeyCheckRetry]]'
     } else {
-      error.value = local ? '暂时无法读取本机记录，请稍后重试。' : '无法连接服务器，请稍后重试。'
+      error.value = local ? '[[dashboard.readFailed]]' : '[[dashboard.connectionFailed]]'
       if (state.value === 'checking') state.value = 'error'
     }
   } finally {
@@ -203,7 +204,7 @@ async function loadDevices(key?: string): Promise<void> {
   }
 }
 
-const formatSeen = (ts: number) => new Date(ts * 1000).toLocaleString('zh-CN', {
+const formatSeen = (ts: number) => new Date(ts * 1000).toLocaleString(document.documentElement.lang, {
   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
 })
 

@@ -2,6 +2,7 @@
 node_modules/
 
 # Build output
+clients/windows/src/renderer/i18n/messages.js
 server/dist/
 web/dist/
 clients/windows/dist/

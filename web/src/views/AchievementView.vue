@@ -1,22 +1,22 @@
 <template>
   <div class="achievement-view">
-    <p v-if="!userId" class="empty-msg">请输入 User ID 以查看成就</p>
+    <p v-if="!userId" class="empty-msg">[[achievement.enterUserIdForAchievements]]</p>
 
     <template v-else>
-      <div class="loading" v-if="loading">加载中…</div>
-      <div class="error" v-else-if="error">{{ error }} <button class="secondary" @click="load">重试</button></div>
+      <div class="loading" v-if="loading">[[common.loading]]</div>
+      <div class="error" v-else-if="error">{{ error }} <button class="secondary" @click="load">[[common.retry]]</button></div>
 
       <template v-else>
         <div class="collection panel">
           <div>
-            <h2>已解锁 {{ unlockedCount }} / {{ achievementList.length }}</h2>
-            <progress aria-label="成就收集进度" :value="unlockedCount" :max="achievementList.length || 1"></progress>
+            <h2>{{ msg('achievement.progress', { count: unlockedCount, total: achievementList.length }) }}</h2>
+            <progress aria-label="[[achievement.achievementProgress]]" :value="unlockedCount" :max="achievementList.length || 1"></progress>
           </div>
-          <div role="group" aria-label="按解锁状态筛选">
+          <div role="group" aria-label="[[achievement.filterByStatus]]">
             <button v-for="item in filters" :key="item" class="secondary" :aria-pressed="filter === item" @click="filter = item">{{ item }}</button>
           </div>
         </div>
-        <p v-if="!visible.length" class="empty-msg" role="status">{{ !achievementList.length ? '暂无成就' : filter === '未解锁' ? '全部成就已解锁！' : '还没有解锁成就，去看看下一个目标吧。' }}</p>
+        <p v-if="!visible.length" class="empty-msg" role="status">{{ !achievementList.length ? '[[dashboard.noAchievements]]' : filter === '[[achievement.locked]]' ? '[[dashboard.allUnlocked]]' : '[[dashboard.noAchievementsYetPickNextGoal]]' }}</p>
         <div v-else class="achievement-grid">
           <div
             v-for="ach in visible"
@@ -27,11 +27,11 @@
               <img v-if="ach.pixelIcon" :src="ach.pixelIcon" width="48" height="48" alt="" />
               <span v-else class="icon-fallback" aria-hidden="true"></span>
             </div>
-            <h3 class="name">{{ ach.name }}</h3>
-            <p class="desc">{{ ach.description }}</p>
+            <h3 class="name">{{ entry('achievement', ach.id, 'name', ach.name) }}</h3>
+            <p class="desc">{{ entry('achievement', ach.id, 'description', ach.description) }}</p>
             <span class="badge">{{ categoryLabel(ach.category) }}</span>
             <p v-if="ach.unlocked && ach.unlocked_at" class="unlock-date">
-              解锁于 {{ formatDate(ach.unlocked_at) }}
+              {{ msg('achievement.unlockDate', { date: formatDate(ach.unlocked_at) }) }}
             </p>
             <div v-else-if="ach.target != null && ach.target > 0" class="progress-wrap">
               <div class="progress-bar">
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg, entry } from '../locale'
 import { ref, computed, watch } from 'vue'
 import { getAchievementCatalog, getUserAchievements, getAchievementProgress, type CatalogAchievement, type UserAchievement } from '../api/client'
 
@@ -71,18 +72,18 @@ const userAch = ref<UserAchievement[]>([])
 const progress = ref<Record<string, number>>({})
 
 const CATEGORY_LABELS: Record<string, string> = {
-  milestone: '里程碑',
-  streak: '连续',
-  collection: '收集',
-  social: '社交',
+  milestone: '[[achievement.milestones]]',
+  streak: '[[achievement.streak]]',
+  collection: '[[achievement.collection]]',
+  social: '[[pet.social]]',
 }
 
 function categoryLabel(cat: string): string {
-  return CATEGORY_LABELS[cat] || cat || '成就'
+  return CATEGORY_LABELS[cat] || cat || '[[achievement.title]]'
 }
 
 function formatDate(ts: number): string {
-  return new Date(ts * 1000).toLocaleDateString('zh-CN', {
+  return new Date(ts * 1000).toLocaleDateString(document.documentElement.lang, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -139,12 +140,12 @@ const achievementList = computed(() => {
   })
 })
 
-const filters = ['全部', '已解锁', '未解锁'] as const
-const filter = ref<typeof filters[number]>('全部')
+const filters = ['[[common.all]]', '[[achievement.unlocked]]', '[[achievement.locked]]'] as const
+const filter = ref<typeof filters[number]>('[[common.all]]')
 const unlockedCount = computed(() => achievementList.value.filter(item => item.unlocked).length)
 const visible = computed(() => {
-  if (filter.value === '全部') return achievementList.value
-  const unlocked = filter.value === '已解锁'
+  if (filter.value === '[[common.all]]') return achievementList.value
+  const unlocked = filter.value === '[[achievement.unlocked]]'
   return achievementList.value.filter(item => item.unlocked === unlocked)
     .sort((a, b) => unlocked ? (b.unlocked_at ?? 0) - (a.unlocked_at ?? 0) : progressPct(b) - progressPct(a))
 })
@@ -164,7 +165,7 @@ async function load(): Promise<void> {
     progress.value = prog
   } catch (e) {
     console.error(e)
-    error.value = '加载失败，请稍后重试'
+    error.value = '[[achievement.loadFailedTryAgain]]'
     catalog.value = []
     userAch.value = []
     progress.value = {}

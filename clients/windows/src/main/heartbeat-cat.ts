@@ -12,9 +12,9 @@ heartbeat-cat agent start|running|waiting|done|failed|cancelled --id ID [--provi
 heartbeat-cat watch [--name TITLE] [--project DIR] [--provider NAME] -- COMMAND [ARG ...]`
 const config=path.join(os.homedir(),'.heartbeat-cat','agents','api.json')
 async function request(event?:object){
-  if(!fs.existsSync(config))throw Error('请先启动猫盐')
+  if(!fs.existsSync(config))throw Error('[[agents.startHeartbeatCatFirst]]')
   const {url,token}=JSON.parse(fs.readFileSync(config,'utf8'))
-  if(!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)||!/^[a-f0-9]{64}$/.test(token))throw Error('本地连接信息无效')
+  if(!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)||!/^[a-f0-9]{64}$/.test(token))throw Error('[[agents.invalidLocalConnection]]')
   return new Promise<string>((resolve,reject)=>{
     const req=http.request(url+(event?'/v1/agent/events':'/v1/health'),{
       method:event?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}
@@ -25,7 +25,7 @@ async function request(event?:object){
       res.on('error',reject)
       res.on('end',()=>res.statusCode&&res.statusCode<300?resolve(data):reject(Error(data)))
     })
-    req.setTimeout(1000,()=>req.destroy(Error('连接超时')))
+    req.setTimeout(1000,()=>req.destroy(Error('[[agents.connectionTimedOut]]')))
     req.on('error',reject)
     req.end(event?JSON.stringify(event):undefined)
   })
@@ -53,7 +53,7 @@ async function main([cmd,...args]:string[]){
   let warned=false
   const report=async(status:string)=>{
     try{await request({...event,status})}catch{
-      if(!warned)console.error('heartbeat-cat: 桌宠未接收事件，命令照常执行')
+      if(!warned)console.error('[[cli.deliveryFailed]]')
       warned=true
     }
   }

@@ -7,7 +7,7 @@
     if (!view) return
     applyCustomArt(view.custom)
     setPixelAppearance(view.appearance === 'classic' || (view.appearance === 'custom' && !view.custom)
-      ? 'golden' : view.appearance)
+      ? 'golden' : view.appearance, view.faceCode)
     card.dataset.scarf = String(view.scarf && view.appearance !== 'classic')
     updatePetRest(view.resting)
   }

@@ -1,7 +1,7 @@
 import type { AppClassification, WeeklyComparison, WeeklyEntry } from '../api/client'
 import { shiftDay } from './local-day'
 
-export const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+export const WEEKDAYS = ['[[dashboard.mon]]', '[[dashboard.tue]]', '[[dashboard.wed]]', '[[dashboard.thu]]', '[[dashboard.fri]]', '[[dashboard.sat]]', '[[dashboard.sun]]']
 
 export function monday(now = new Date()): Date {
   return shiftDay(now, -((now.getDay() + 6) % 7))

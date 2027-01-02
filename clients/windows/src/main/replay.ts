@@ -1,3 +1,4 @@
+import { language, t } from './language'
 import { app, BrowserWindow, desktopCapturer, dialog, safeStorage, screen, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,19 +16,19 @@ let settings = defaults
 let root: string
 let panel: BrowserWindow | undefined
 let timer: NodeJS.Timeout | undefined
-let message = '未开启'
+let message = '[[common.off]]'
 let recording = false
 let revision = 0
 
 function validate(s: Settings): Settings {
   if (typeof s.enabled !== 'boolean' || ![10,30,60,120].includes(s.interval) ||
       ![1,3,7,30].includes(s.keep) || typeof s.display !== 'string' ||
-      typeof s.exclude !== 'string') throw Error('记录设置无效')
+      typeof s.exclude !== 'string') throw Error('[[replay.invalidCaptureSettings]]')
   return { enabled: s.enabled, interval: s.interval, keep: s.keep, display: s.display, exclude: s.exclude.trim() }
 }
 
 function dayPath(day: string) {
-  if (!dayPattern.test(day)) throw Error('日期无效')
+  if (!dayPattern.test(day)) throw Error('[[replay.invalidDate]]')
   return path.join(root, day)
 }
 
@@ -60,7 +61,7 @@ async function expire() {
 
 function state() {
   return { settings, message, today: localDateKey(), displays: screen.getAllDisplays().map((d, i) =>
-    ({ id: String(d.id), label: (d.label || '屏幕 ' + (i + 1)) + ' · ' + d.size.width + ' × ' + d.size.height })) }
+    ({ id: String(d.id), label: (d.label || '[[replay.screen]] ' + (i + 1)) + ' · ' + d.size.width + ' × ' + d.size.height })) }
 }
 
 function notify(updated = false) {
@@ -75,16 +76,16 @@ async function sample() {
   const ticket = revision
   try {
     const guard = replayGuard()
-    if (!guard) { message = '已暂停 · 空闲、锁屏或隐私暂停'; return }
+    if (!guard) { message = '[[replay.pausedIdleLockedOrPrivacyPause]]'; return }
     const display = screen.getAllDisplays().find(d => String(d.id) === settings.display)
-    if (!display) { message = '等待所选屏幕重新连接'; return }
-    if (panel?.isFocused()) { message = '查看回放时暂不记录'; return }
+    if (!display) { message = '[[replay.waitingForDisplay]]'; return }
+    if (panel?.isFocused()) { message = '[[replay.pausedDuringReplay]]'; return }
     const current = await getForegroundApp(false)
-    if (!current || isLockScreenApp(current.appName)) { message = '等待前台应用'; return }
+    if (!current || isLockScreenApp(current.appName)) { message = '[[settings.waitingForApp]]'; return }
     const normalize = (name: string) => name.trim().toLowerCase().replace(/\.exe$/, '')
     const excluded = settings.exclude.split(/[,，;；\n]/).map(normalize)
-    if (excluded.includes(normalize(current.appName))) { message = '当前应用已排除'; return }
-    if (!await safeStorage.isAsyncEncryptionAvailable()) { message = '本机加密不可用，未记录'; return }
+    if (excluded.includes(normalize(current.appName))) { message = '[[replay.currentAppExcluded]]'; return }
+    if (!await safeStorage.isAsyncEncryptionAvailable()) { message = '[[replay.localEncryptionUnavailableSkipped]]'; return }
     const { width, height } = display.size
     const scale = Math.min(display.scaleFactor, 1600 / Math.max(width, height))
     const now = new Date(Date.now())
@@ -94,21 +95,21 @@ async function sample() {
     const sources = await desktopCapturer.getSources({ types: ['screen'],
       thumbnailSize: { width: Math.round(width * scale), height: Math.round(height * scale) } })
     const image = sources.find(s => s.display_id === settings.display)?.thumbnail
-    if (!image || image.isEmpty()) { message = '屏幕不可用，请检查录屏权限'; return }
+    if (!image || image.isEmpty()) { message = '[[replay.checkScreenRecordingPermissions]]'; return }
     const after = await getForegroundApp(false)
-    if (after?.appName !== current.appName || panel?.isFocused()) { message = '已跳过窗口切换'; return }
+    if (after?.appName !== current.appName || panel?.isFocused()) { message = '[[replay.windowSwitchSkipped]]'; return }
     const label = Buffer.from(current.appName.slice(0, 40)).toString('base64url')
     const file = path.join(dir, now.getTime() + '_' + label + '.frame')
     const payload = await safeStorage.encryptStringAsync(image.toJPEG(79).toString('base64'))
     const disk = await fs.promises.statfs(root)
-    if (disk.bavail * disk.bsize < 512 * 1024 * 1024) { message = '剩余空间不足 512 MB，已跳过'; return }
+    if (disk.bavail * disk.bsize < 512 * 1024 * 1024) { message = '[[replay.under512MbFreeSkipped]]'; return }
     if (ticket !== revision || guard.aborted || !replayGuard()) return
     fs.mkdirSync(dir, {recursive: true, mode: 0o700})
     fs.writeFileSync(file, payload, {flag:'wx', mode:0o600})
-    message = '上次记录 ' + now.toLocaleTimeString('zh-CN', { hour12: false })
+    message = '[[replay.lastCapture]] ' + now.toLocaleTimeString(language(), { hour12: false })
     notify(true)
   } catch {
-    message = '未能记录，请检查屏幕权限和磁盘空间'
+    message = '[[replay.checkPermissionsDiskSpace]]'
   } finally {
     recording = false
     notify()
@@ -118,7 +119,7 @@ async function sample() {
 function schedule() {
   revision++
   clearInterval(timer)
-  message = settings.enabled ? '等待下一次采样' : '未开启'
+  message = settings.enabled ? '[[replay.waitingForNextCapture]]' : '[[common.off]]'
   if (settings.enabled) timer = setInterval(sample, settings.interval * 1000)
   notify()
 }
@@ -132,8 +133,8 @@ export function initReplay() {
     const file = path.join(root,'settings.json')
     if (fs.existsSync(file)) settings = validate(JSON.parse(fs.readFileSync(file, 'utf8')))
     schedule()
-  } catch { message = '无法读取本机设置' }
-  const purge = () => void expire().catch(() => { message = '清理旧记录失败'; notify() })
+  } catch { message = '[[replay.settingsFailed]]' }
+  const purge = () => void expire().catch(() => { message = '[[replay.cleanupFailed]]'; notify() })
   purge()
   const cleanup = setInterval(purge, 3600_000)
   app.once('before-quit', () => { revision++; clearInterval(timer); clearInterval(cleanup) })
@@ -141,10 +142,10 @@ export function initReplay() {
 
 function videoFile(day: string, fps: number) {
   dayPath(day)
-  if (![5,10,15,30].includes(fps)) throw Error('帧率无效')
+  if (![5,10,15,30].includes(fps)) throw Error('[[replay.invalidFrameRate]]')
   const dir = path.join(root, 'Exports')
   fs.mkdirSync(dir, {recursive: true, mode: 0o700})
-  const target = path.join(dir, '猫盐-' + day + '-' + Date.now() + '.mp4')
+  const target = path.join(dir, t('app.name') + '-' + day + '-' + Date.now() + '.mp4')
   const temp = path.join(dir, randomUUID() + '.part')
   const fd = fs.openSync(temp, 'wx', 0o600)
   const mux = new Muxer({
@@ -167,7 +168,7 @@ function videoFile(day: string, fps: number) {
 export function showReplay() {
   if (panel) { panel.show(); return }
   const win = panel = new BrowserWindow({
-    title: '猫盐 · 一日回看', width:1080, height:810, minWidth:860, minHeight:680, autoHideMenuBar:true,
+    title: t('replay.heartbeatCatDayReplay'), width:1080, height:810, minWidth:860, minHeight:680, autoHideMenuBar:true,
     icon:path.join(app.getAppPath(),'src/renderer/branding/app-icon.png'),
     webPreferences:{ preload:path.join(__dirname,'../preload/replay.js'), partition:'replay-local',
       sandbox:true, contextIsolation:true, nodeIntegration:false, devTools:false },
@@ -181,7 +182,7 @@ export function showReplay() {
   ipc.handle('replay-info', async () => ({...state(), dates: await dates()}))
   ipc.handle('replay-settings', async (_, value: Settings) => {
     const next = validate(value)
-    if (next.enabled && !next.display) throw Error('请选择屏幕')
+    if (next.enabled && !next.display) throw Error('[[replay.chooseScreen]]')
     const file = path.join(root,'settings.json')
     fs.writeFileSync(file+'.tmp', JSON.stringify(next), {mode:0o600})
     fs.renameSync(file+'.tmp',file)
@@ -192,13 +193,13 @@ export function showReplay() {
   })
   ipc.handle('replay-day', (_, day:string) => frames(day))
   ipc.handle('replay-image', async (_, day:string, id:string) => {
-    if (!framePattern.test(id)) throw Error('记录无效')
+    if (!framePattern.test(id)) throw Error('[[replay.invalidRecord]]')
     const bytes = await fs.promises.readFile(path.join(dayPath(day),id))
     return Buffer.from((await safeStorage.decryptStringAsync(bytes)).result,'base64')
   })
   ipc.handle('replay-delete', async (_,day:string) => {
-    const choice = await dialog.showMessageBox(win,{type:'warning',message:'删除 '+day+' 的全部记录？',
-      detail:'无法撤销。已导出的 MP4 文件会保留。',buttons:['取消','删除当天'],defaultId:0,cancelId:0})
+    const choice = await dialog.showMessageBox(win,{type:'warning',message:t('replay.confirmDelete', { date: day }),
+      detail:t('replay.deleteWarning'),buttons:[t('common.cancel'),t('replay.deleteDay')],defaultId:0,cancelId:0})
     if (choice.response !== 1) return false
     await deleteDay(day)
     return true
@@ -209,11 +210,11 @@ export function showReplay() {
   screen.on('display-added',displaysChanged)
   screen.on('display-removed',displaysChanged)
   ipc.handle('video-start', (_,day:string,fps:number) => {
-    if (video) throw Error('已有视频正在导出')
+    if (video) throw Error('[[replay.exportAlreadyInProgress]]')
     video = videoFile(day,fps)
   })
   ipc.handle('video-chunk', (_, ...args: Parameters<Muxer<StreamTarget>['addVideoChunkRaw']>) => {
-    if (!video) throw Error('没有正在导出的视频')
+    if (!video) throw Error('[[replay.noExportInProgress]]')
     video.mux.addVideoChunkRaw(...args)
   })
   ipc.handle('video-finish', (_,save:boolean) => {
@@ -231,5 +232,5 @@ export function showReplay() {
     panel=undefined
     video?.close(false)
   })
-  win.loadFile(path.join(app.getAppPath(),'src/renderer/replay/index.html'))
+  win.loadFile(path.join(app.getAppPath(),'src/renderer/replay/index.html'), { query: { lang: language() } })
 }

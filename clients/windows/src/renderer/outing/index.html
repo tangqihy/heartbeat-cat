@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
 <link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
-<title>猫咪出游</title>
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
+<title>[[outing.catOuting]]</title>
 <style>
 html,body { margin:0; overflow:hidden; pointer-events:none; background:transparent; }
 canvas,#gift,#note { position:absolute; top:0; left:0; image-rendering:pixelated; }
@@ -21,6 +23,8 @@ canvas,#gift,#note { position:absolute; top:0; left:0; image-rendering:pixelated
 <body><canvas width="136" height="112"></canvas>
 <div id="catWrapper" class="cat-wrapper" hidden><template id="pixelStageMount"></template></div>
 <div id="gift" hidden></div><div id="note" hidden></div>
+<script src="../bongo-cat/face-code.js"></script>
+<script src="../bongo-cat/face-rig.js"></script>
 <script src="../bongo-cat/pixel-stage.js"></script>
 <script src="../bongo-cat/pixel-outfit.js"></script>
 <script src="../bongo-cat/outfit-icon.js"></script>

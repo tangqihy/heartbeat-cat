@@ -9,3 +9,7 @@ contextBridge.exposeInMainWorld('agents',{
   change:(p:string,value:boolean)=>ipcRenderer.invoke('agents:control',p,value),
   listen:(cb:(s:unknown)=>void)=>ipcRenderer.on('agents:state',(_,s)=>cb(s))
 })
+
+contextBridge.exposeInMainWorld('onCatLanguage', (apply: (lang: string) => void) => {
+  ipcRenderer.on('cat-language', (_, lang) => apply(lang))
+})

@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     ipcRenderer.on('developer-mode-updated', (_event, enabled) => callback(enabled))
   },
   openReplay: () => ipcRenderer.send('replay:open'),
+  setLanguage: (lang: string) => ipcRenderer.invoke('set-language', lang),
   getConfig:  ()                              => ipcRenderer.invoke('get-config'),
   saveConfig: (cfg: Record<string, unknown>)  => ipcRenderer.invoke('save-config', cfg),
 
@@ -89,7 +90,7 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     ipcRenderer.on('cat-appearance-updated', (_event, appearance) => callback(appearance))
   },
   catArt: () => ipcRenderer.invoke('cat-art'),
-  createCustomPet: () => ipcRenderer.invoke('create-custom-pet'),
+  createCustomPet: (source: 'photo' | 'png') => ipcRenderer.invoke('create-custom-pet', source),
   onCustomPetProgress: (callback: (status: string) => void) => {
     ipcRenderer.on('custom-pet-progress', (_event, status) => callback(status))
   },
@@ -103,7 +104,7 @@ contextBridge.exposeInMainWorld('heartbeatAPI', {
     ipcRenderer.on('cat:focus-state', (_event, run) => callback(run))
   },
   wardrobePet: () => ipcRenderer.invoke('wardrobe-pet'),
-  saveOutfit: (userId: string, changes: Array<{ slot: string; item_id: string | null }>, pet: { appearance?: string; scarf?: boolean; newArt?: boolean }) =>
+  saveOutfit: (userId: string, changes: Array<{ slot: string; item_id: string | null }>, pet: { appearance?: string; scarf?: boolean; newArt?: boolean; faceCode?: string }) =>
     ipcRenderer.invoke('wardrobe-save', userId, changes, pet),
   onCatRest: (callback: (resting: boolean) => void) => {
     ipcRenderer.on('cat:rest-state', (_event, resting) => callback(resting))
@@ -235,4 +236,8 @@ ipcRenderer.on('outing:measure', () => {
     x:rect.x+rect.width/2, y:rect.y+rect.height*57/64, size:rect.width,
     scarf: mount?.dataset.scarf === 'true',
   } : null)
+})
+
+contextBridge.exposeInMainWorld('onCatLanguage', (apply: (lang: string) => void) => {
+  ipcRenderer.on('cat-language', (_, lang) => apply(lang))
 })

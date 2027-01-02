@@ -2,7 +2,7 @@
   <div class="chart-wrap" v-if="props.items.length">
     <v-chart :option="option" autoresize style="height: 100%" />
   </div>
-  <div class="empty" v-else>暂无数据</div>
+  <div class="empty" v-else>[[dashboard.noData]]</div>
 </template>
 
 <script setup lang="ts">

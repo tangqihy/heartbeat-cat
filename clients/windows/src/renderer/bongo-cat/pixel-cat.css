@@ -44,6 +44,11 @@
   --paw-shade: #c8ab91;
 }
 
+[data-appearance="custom"] #pixelCat {
+  --paw-fur: var(--custom-paw);
+  --paw-shade: var(--custom-toe);
+}
+
 .pixel-paw-shape { fill: var(--paw-fur); stroke: #2d241f; stroke-width: 1; }
 .pixel-paw-toes { fill: var(--paw-shade); }
 .pixel-key-light { opacity: 0; }
@@ -182,7 +187,7 @@
 .cat-wrapper #pixelCat[data-collar^="scarf-"] g.pixel-scarf { display: inline; }
 .cat-wrapper #pixelCat:is([data-collar="scarf-tie"], [data-collar="scarf-bowtie"]) g.pixel-scarf { display: none; }
 #pixelBlink, #pixelDoze, #pixelPlant { opacity: 0; }
-#catWrapper:not([data-rest=true], [data-waking], [data-coaching], [data-pixel-active], [data-appearance=custom]) #pixelBlink {
+#catWrapper:not([data-rest=true], [data-waking], [data-coaching], [data-pixel-active]) #pixelBlink {
   animation: catBlink 6.8s steps(1) infinite;
 }
 #catWrapper[data-appearance=bobtail]:not([data-rest=true], [data-waking], [data-coaching]) #pixelBlink { animation-duration: 5.1s; }
@@ -240,7 +245,7 @@
 #catWrapper[data-portrait][data-rest=true] #pixelBlink { opacity: 1; }
 #catWrapper[data-portrait][data-waking] #pixelBlink { animation: portraitWake .9s steps(1); }
 @keyframes portraitWake { 0% { opacity: 1 } 28%,100% { opacity: 0 } }
-#catWrapper[data-petted=happy]:not([data-rest=true], [data-appearance=custom]) #pixelBlink {
+#catWrapper[data-petted=happy]:not([data-rest=true]) #pixelBlink {
   animation: none !important; opacity: 1 !important;
 }
 #pixelBlush { opacity: 0; }

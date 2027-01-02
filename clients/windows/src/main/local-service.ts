@@ -12,7 +12,7 @@ const pending = new Map<number, (result: Response | Error) => void>()
 export function localRequest(url: string, init: RequestInit = {}): Promise<Response> {
   return new Promise((resolve, reject) => {
     const { method = 'GET', signal, body } = init
-    if (!worker) return reject(new Error('本地存储尚未就绪'))
+    if (!worker) return reject(new Error('[[settings.storageNotReady]]'))
     signal?.throwIfAborted()
     const headers: Record<string, string> = {}
     const input = new Headers(init.headers)
@@ -52,7 +52,7 @@ export async function startLocalService(onChange: () => void, onEvent: (message:
       current.once('exit', () => {
         clearTimeout(timeout)
         worker = undefined
-        for (const finish of pending.values()) finish(new Error('本地存储已断开'))
+        for (const finish of pending.values()) finish(new Error('[[settings.storageDisconnected]]'))
         if (!quitting) {
           if (!initial) onChange()
           retry = setTimeout(launch, 10_000)

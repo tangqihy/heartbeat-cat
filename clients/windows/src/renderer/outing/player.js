@@ -93,7 +93,7 @@ if (window.trip) window.trip.start(async home => {
     character=await wardrobeTraveller(home)
     // The same local SVG generator is used by the wardrobe; names remain plain text.
     giftNode.innerHTML=outfitIcon(home.gift)
-    note.textContent=(home.preview?'出游预览 · ':'已收入衣柜 · ')+home.gift.name
+    note.textContent=catI18n.t(home.preview?'[[outing.outingPreview]]':'[[outing.addedWardrobe]]')+' · '+catI18n.t(catI18n.item(home.gift))
   } catch {
     window.trip.phase('end')
     return

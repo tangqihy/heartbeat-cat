@@ -3,22 +3,22 @@ const PetEngine = (() => {
   const breeds = ['golden', 'bobtail']
   const limits = { left: [15, 25], right: [39, 49], floor: [51, 54], depth: [1, 4], recovery: [90, 260] }
   function preset(breed = 'golden') {
-    if (!breeds.includes(breed)) throw Error('未知角色模板')
+    if (!breeds.includes(breed)) throw Error('[[workshop.unknownBase]]')
     const gold = breed === 'golden'
     return { version: 1, breed, left: gold ? 20 : 21, right: gold ? 44 : 43, floor: 52,
       depth: 3, recovery: gold ? 180 : 140, coat: gold ? '#da944c' : '#996948',
       pad: gold ? '#74b4a2' : '#da897a', eyes: gold ? '#939c69' : '#b1a751' }
   }
   function validate(input) {
-    if (!input || input.version !== 1 || !breeds.includes(input.breed)) throw Error('需要 Pet Studio v1 角色文件')
+    if (!input || input.version !== 1 || !breeds.includes(input.breed)) throw Error('[[workshop.requiresPetStudioV1File]]')
     const model = preset(input.breed)
     for (const [key, [min, max]] of Object.entries(limits)) {
       const value = input[key]
-      if (!Number.isInteger(value) || value < min || value > max) throw Error(key + ' 超出范围 ' + min + '–' + max)
+      if (!Number.isInteger(value) || value < min || value > max) throw Error(key + ' [[workshop.outRange]] ' + min + '–' + max)
       model[key] = value
     }
     for (const key of ['coat', 'pad', 'eyes']) {
-      if (typeof input[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(input[key])) throw Error('颜色格式有误')
+      if (typeof input[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(input[key])) throw Error('[[workshop.invalidColor]]')
       model[key] = input[key]
     }
     return model

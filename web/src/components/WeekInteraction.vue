@@ -2,27 +2,27 @@
   <section class="panel interaction" aria-labelledby="week-interaction-title">
     <header>
       <div>
-        <h3 id="week-interaction-title">交互时长</h3>
+        <h3 id="week-interaction-title">[[dashboard.interactionTime]]</h3>
         <p>{{ description }}</p>
       </div>
-      <button class="secondary" :disabled="!hasData" @click="$emit('export')">导出交互 CSV</button>
+      <button class="secondary" :disabled="!hasData" @click="$emit('export')">[[dashboard.exportInputCsv]]</button>
     </header>
     <template v-if="hasData">
       <div class="interaction-totals">
         <div><span>{{ currentLabel }}</span><strong data-testid="current-interaction">{{ amount(current) }}</strong></div>
-        <div><span>前一周</span><strong data-testid="previous-interaction">{{ amount(previous) }}</strong></div>
+        <div><span>[[dashboard.previousWeek]]</span><strong data-testid="previous-interaction">{{ amount(previous) }}</strong></div>
       </div>
       <table>
-        <thead><tr><th scope="col">星期</th><th scope="col">{{ currentLabel }}</th><th scope="col">前一周</th></tr></thead>
+        <thead><tr><th scope="col">[[dashboard.weekday]]</th><th scope="col">{{ currentLabel }}</th><th scope="col">[[dashboard.previousWeek]]</th></tr></thead>
         <tbody>
           <tr v-for="day in days" :key="day.name">
             <th scope="row">{{ day.name }}</th><td>{{ amount(day.current) }}</td><td>{{ amount(day.previous) }}</td>
           </tr>
         </tbody>
       </table>
-      <p v-if="hasMissing">暂无记录的日期未收到分钟级数据。</p>
+      <p v-if="hasMissing">[[dashboard.missingDatesHaveNoMinuteLevel]]</p>
     </template>
-    <p v-else data-testid="week-interaction-empty">这两个统计时段暂无分钟级记录。</p>
+    <p v-else data-testid="week-interaction-empty">[[dashboard.noMinuteDataForEitherPeriod]]</p>
   </section>
 </template>
 
@@ -45,7 +45,7 @@ const current = computed(() => total('current'))
 const previous = computed(() => total('previous'))
 const hasData = computed(() => current.value !== null || previous.value !== null)
 const hasMissing = computed(() => props.days.some(day => day.current === null || day.previous === null))
-const amount = (minutes: number | null) => minutes === null ? '暂无记录' : `${minutes} 分钟`
+const amount = (minutes: number | null) => minutes === null ? '[[widget.noData]]' : `${minutes} [[focus.min]]`
 </script>
 
 <style scoped>

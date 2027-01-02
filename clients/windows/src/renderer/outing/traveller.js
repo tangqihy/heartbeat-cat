@@ -4,11 +4,12 @@ async function wardrobeTraveller(home) {
   const mount = document.getElementById('catWrapper')
   const body = document.getElementById('pixelPosture')
   const paws = [document.getElementById('pixelPawLeft'), document.getElementById('pixelPawRight')]
-  setPixelAppearance(home.breed)
+  await setPixelAppearance(home.breed, home.faceCode)
+  const breed = mount.dataset.appearance
   mount.dataset.scarf = String(home.scarf)
   mount.style.width = mount.style.height = home.size + 'px'
   drawPixelOutfit(home.outfit || [])
-  const sprite = body.querySelector('image.' + home.breed + '-body.pixel-awake')
+  const sprite = body.querySelector('image.' + breed + '-body.pixel-awake')
   await sprite.decode()
   const unit = home.size / 64
   return s => {
@@ -33,6 +34,6 @@ async function wardrobeTraveller(home) {
       paw.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')')
     })
     // Local mouth coordinates for the same face used in the dressing room.
-    return { x: direction * x, y: y - (home.breed === 'golden' ? 16 : home.breed === 'bobtail' ? 18 : 21) }
+    return { x: direction * x, y: y - (breed === 'golden' ? 16 : breed === 'bobtail' ? 18 : 21) }
   }
 }

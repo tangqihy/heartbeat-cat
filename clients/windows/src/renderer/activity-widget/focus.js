@@ -3,8 +3,7 @@ const focusButton = byId('focus-entry')
 const focusBack = byId('focus-back')
 const focusError = byId('focus-error')
 const focusCapture = byId('focus-capture')
-const focusTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' })
-const focusTimeWithSeconds = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+window.addEventListener('cat-locale-changed', refreshFocusReport)
 let focusState = {}
 let isFocusOpen = false
 let focusStage = 'start'
@@ -26,12 +25,12 @@ function focusClockText(seconds) {
 function showFocusCapture(state = captureState) {
   if (!state) return
   const descriptions = {
-    tracking: '采集中的应用会出现在本次回顾。',
-    paused: '隐私暂停中，计时继续。',
-    idle: '电脑空闲，计时继续。',
-    locked: '锁屏期间暂停采集，计时继续。',
-    suspended: '休眠期间暂停采集，计时继续。',
-    'no-foreground': '等待前台应用，计时继续。',
+    tracking: '[[focus.trackedAppsAppearInRecap]]',
+    paused: '[[focus.privacyPauseTimerRunning]]',
+    idle: '[[focus.idleTimerRunning]]',
+    locked: '[[focus.lockedTrackingPausedTimerRunning]]',
+    suspended: '[[focus.asleepTrackingPausedTimerRunning]]',
+    'no-foreground': '[[focus.waitingForAppTimerRunning]]',
   }
   focusCapture.textContent = descriptions[state.status] || ''
 }
@@ -40,7 +39,7 @@ function setFocusStage(stage) {
   if (isFocusOpen && stage !== focusStage) void api.setFocusPanel(stage).catch(() => {})
   focusStage = stage
   for (const name of ['start', 'running', 'review', 'goal', 'rest']) byId('focus-' + name).hidden = name !== stage
-  byId('focus-heading').textContent = stage === 'goal' ? '每日目标' : stage === 'rest' ? '休息' : '专注'
+  byId('focus-heading').textContent = stage === 'goal' ? '[[focus.dailyGoal]]' : stage === 'rest' ? '[[focus.break]]' : '[[focus.focus]]'
   byId('focus-previous').hidden = !focusState.latest
   if (stage !== 'review') focusReportRequest++
   if (stage === 'running') showFocusCapture()
@@ -48,7 +47,7 @@ function setFocusStage(stage) {
 
 function showFocusTime() {
   const run = focusState.active
-  let label = '开始专注'
+  let label = '[[focus.start]]'
   if (run) {
     const duration = run.endsAt - run.startedAt
     const left = Math.max(0, Math.min(duration, run.endsAt - Date.now()))
@@ -58,23 +57,23 @@ function showFocusTime() {
     byId('focus-progress').value = 100 * progress
     const stage = Math.min(3, Math.floor(progress * 4))
     const messages = byId('catWrapper').dataset.appearance === 'bobtail'
-      ? ['我守着键盘，你来开个头。', '长出新叶啦，继续按你的节奏来。', '过半了，松松肩膀再继续。', '花开啦，给收尾留点时间。']
-      : ['我在旁边趴一会儿，陪你开始。', '小苗长高了，慢慢来。', '已经过半，眼睛也歇一歇。', '花开了，我们一起收个尾吧。']
+      ? ['[[focus.iLlGuardKeyboardYouStart]]', '[[focus.newLeavesKeepPace]]', '[[focus.halfwayRelaxShoulders]]', '[[focus.sBloomingTimeWrapUp]]']
+      : ['[[focus.iLlCurlUpHereWhile]]', '[[focus.sGrowingTakeTime]]', '[[focus.halfwayRestEyesLittle]]', '[[focus.flowerFinish]]']
     const companion = byId('focus-companion')
     if (companion.textContent !== messages[stage]) companion.textContent = messages[stage]
-    label = '专注 ' + clock
+    label = '[[focus.focus]] ' + clock
     if (!left && !focusBusy) void changeFocus(() => api.getFocus())
   } else if (focusState.rest) {
     const left = Math.max(0, focusState.rest.endsAt - Date.now())
     const clock = focusClockText(Math.ceil(left / 1000))
     byId('rest-clock').textContent = clock
-    label = '休息 ' + clock
+    label = '[[focus.break]] ' + clock
     if (!left && !focusBusy) void changeFocus(() => api.getFocus())
   } else if (focusState.latest) {
-    label = '专注回顾'
+    label = '[[focus.focusRecap]]'
   }
   if (focusButton.textContent !== label) focusButton.textContent = label
-  focusButton.setAttribute('aria-label', run ? '查看专注计时' : focusState.rest ? '查看休息计时' : label)
+  focusButton.setAttribute('aria-label', run ? '[[focus.focusTimer]]' : focusState.rest ? '[[focus.breakTimer]]' : label)
   focusButton.dataset.running = String(Boolean(run))
   focusButton.dataset.rest = String(Boolean(focusState.rest))
 }
@@ -108,7 +107,7 @@ async function changeFocus(action) {
   try {
     showFocus(await action())
   } catch {
-    showFocusError('暂时无法保存，请重试。')
+    showFocusError('[[focus.saveFailed]]')
   } finally {
     focusBusy = false
     launch.disabled = stop.disabled = false
@@ -124,7 +123,7 @@ async function refreshFocusReport() {
   const button = byId('focus-retry')
   button.disabled = true
   const elapsed = Math.floor((latest.finishedAt - latest.startedAt) / 1000)
-  const format = elapsed < 60 ? focusTimeWithSeconds : focusTime
+  const format = new Intl.DateTimeFormat(document.documentElement.lang, { hour: '2-digit', minute: '2-digit', second: elapsed < 60 ? '2-digit' : undefined })
   const from = new Date(latest.startedAt)
   const to = new Date(latest.finishedAt)
   const endDate = from.toDateString() === to.toDateString() ? '' : date.format(to) + ' '
@@ -132,7 +131,7 @@ async function refreshFocusReport() {
   byId('focus-elapsed').textContent = describeTime(elapsed)
   byId('focus-recorded').textContent = '—'
   list.replaceChildren()
-  status.textContent = '正在读取已同步的记录…'
+  status.textContent = '[[focus.loadingSyncedRecords]]'
 
   let report
   try { report = await api.getFocusReport(latest.startedAt) } catch {}
@@ -140,10 +139,10 @@ async function refreshFocusReport() {
   button.disabled = false
   if (report?.status !== 'ready') {
     const messages = {
-      'source-changed': '这段专注对应另一台设备或服务器，请切回原来的连接。',
-      unauthorized: '当前密钥无法读取记录，请在设置中检查密钥。',
+      'source-changed': '[[focus.switchBackOriginalDeviceOrServer]]',
+      unauthorized: '[[focus.checkKeyInSettings]]',
     }
-    status.textContent = messages[report?.status] ?? '暂时无法读取记录，连接恢复后可重试。'
+    status.textContent = messages[report?.status] ?? '[[focus.reconnectTryAgain]]'
     return
   }
   byId('focus-recorded').textContent = describeTime(report.seconds)
@@ -157,8 +156,8 @@ async function refreshFocusReport() {
     list.append(row)
   }
   status.textContent = report.seconds
-    ? '仅统计已同步记录，补传完成后可刷新。'
-    : '这段时间暂无已同步记录。隐私暂停期间不会采集应用。'
+    ? '[[focus.syncedRecordsOnlyRefreshAfterSync]]'
+    : '[[focus.noSyncedActivityTrackingStopsDuring]]'
 }
 
 async function toggleFocusPanel(open, goal = false) {
@@ -184,7 +183,7 @@ async function toggleFocusPanel(open, goal = false) {
       returnTo.focus()
     }
   } catch {
-    showFocusError('暂时无法切换专注面板。')
+    showFocusError('[[focus.panelFailed]]')
   } finally {
     focusPanelBusy = false
   }
@@ -210,16 +209,16 @@ function renderGoal() {
   if (!goal) return
   const reached = goal.minutes !== null && goal.focused >= goal.minutes
   byId('goal-total').textContent = goal.minutes === null
-    ? goal.focused + ' 分钟' : `${goal.focused} / ${goal.minutes} 分钟`
+    ? goal.focused + ' [[focus.min]]' : `${goal.focused} / ${goal.minutes} [[focus.min]]`
   const bar = byId('goal-progress')
   bar.hidden = goal.minutes === null
   bar.value = goal.minutes ? Math.min(100, goal.focused * 100 / goal.minutes) : 0
-  byId('goal-hint').textContent = reached ? '今日目标达成。' : '本机专注计时按当地午夜换日。'
+  byId('goal-hint').textContent = reached ? '[[focus.goalReachedToday]]' : '[[focus.resetsAtLocalMidnight]]'
   byId('goal-clear').disabled = goal.minutes === null
   const entry = byId('goal-entry')
   entry.dataset.achieved = String(reached)
-  entry.textContent = goal.minutes === null ? '每日目标' : reached ? '目标达成' : `${goal.focused}/${goal.minutes} 分`
-  entry.title = '每日目标 · ' + byId('goal-total').textContent
+  entry.textContent = goal.minutes === null ? '[[focus.dailyGoal]]' : reached ? '[[focus.goalMet]]' : `${goal.focused}/${goal.minutes} [[widget.min]]`
+  entry.title = '[[focus.dailyGoal]]' + ' · ' + byId('goal-total').textContent
   entry.setAttribute('aria-label', entry.title)
   entry.style.setProperty('--progress', bar.value + '%')
 }

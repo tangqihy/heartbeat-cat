@@ -1,3 +1,4 @@
+import { language, t } from './language'
 import { bindOutfitWindow, pushEquipUpdate } from './energy-push'
 import { petAppearanceView } from './custom-pet'
 import { app, BrowserWindow, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron'
@@ -68,7 +69,7 @@ export function showActivityWidget(): void {
 
   const win = new BrowserWindow({
     ...windowBounds(),
-    title: 'Heartbeat Cat · 活动挂件',
+    title: t('tray.heartbeatCatActivity'),
     frame: false,
     transparent: true,
     hasShadow: true,
@@ -122,7 +123,7 @@ export function showActivityWidget(): void {
   })
 
   void win.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'activity-widget', 'index.html'), {
-    query: { compact: String(getConfig().activityWidget.compact) },
+    query: { lang: language(), compact: String(getConfig().activityWidget.compact) },
   }).catch(error => {
     console.error('[activity-widget] could not load:', error)
     if (!win.isDestroyed()) win.close()
@@ -151,10 +152,10 @@ export function showPrivacyMenu(): void {
   const state = getCaptureState()
   const paused = state.pauseUntil === 'manual' || typeof state.pauseUntil === 'number' && state.pauseUntil > Date.now()
   Menu.buildFromTemplate([
-    { label: '暂停采集 30 分钟', click: () => setPrivacyPause('half-hour') },
-    { label: '暂停至手动恢复', click: () => setPrivacyPause('manual') },
+    { label: t('tray.pauseTrackingFor30Min'), click: () => setPrivacyPause('half-hour') },
+    { label: t('tray.pauseUntilResumed'), click: () => setPrivacyPause('manual') },
     { type: 'separator' },
-    { label: '恢复采集', enabled: paused, click: () => setPrivacyPause('resume') },
+    { label: t('tray.resumeTracking'), enabled: paused, click: () => setPrivacyPause('resume') },
   ]).popup({ window: widget ?? undefined })
 }
 

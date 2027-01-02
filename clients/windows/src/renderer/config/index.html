@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>猫盐 · Heartbeat Cat 设置</title>
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
+<title>[[settings.windowTitle]]</title>
 <link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
 <link rel="stylesheet" href="../branding/theme.css">
 <style>
@@ -11,12 +13,14 @@
 body {
   background: var(--bg); color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px; padding: 24px;
+  font-size: 13px; padding: 24px 24px 86px;
 }
 header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 h1 { font-size: 18px; color: var(--ink); }
 #appVersion { font: 12px 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; padding: 4px 8px; color: var(--muted); }
 #appVersion:hover, #appVersion:focus-visible { color: var(--action); border-color: currentColor; }
+.language { display:flex; align-items:center; gap:8px; margin-bottom:16px }
+.language select { margin-left:auto; width: 170px; font: inherit; color:var(--ink); padding:5px; background:var(--bg) }
 .group { margin-bottom: 18px; }
 .group label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
 .group input, .group select {
@@ -73,7 +77,7 @@ html { scroll-padding-bottom: 80px; }
 .btn:hover { filter: brightness(1.1); }
 .btn:disabled { opacity: .65; cursor: wait; }
 :is(button,select,input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.save-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 12px; margin-bottom: -12px; }
+.save-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; position: fixed; inset: auto 0 0; z-index: 1; background: var(--surface); border-top: 1px solid var(--line); padding: 12px 24px; }
 .save-row .btn { width: auto; padding-inline: 20px; flex-shrink: 0; }
 .status { text-align: left; margin: 0; overflow-wrap: anywhere; }
 .status[data-pending=true] { color: var(--accent); }
@@ -81,150 +85,166 @@ html { scroll-padding-bottom: 80px; }
 </head>
 <body>
   <header>
-    <h1>猫盐 · Heartbeat Cat 设置</h1>
-    <button class="check" id="appVersion" type="button" title="点击复制版本信息" aria-live="polite" hidden></button>
+    <h1>[[settings.windowTitle]]</h1>
+    <button class="check" id="appVersion" type="button" title="[[settings.copyVersion]]" aria-live="polite" hidden></button>
   </header>
+  <label class="language">🌐 <span>[[settings.language]]</span>
+    <select id="language">
+      <option value="system">[[settings.systemLanguage]]</option>
+      <option value="zh">[[language.zh]]</option>
+      <option value="en">[[language.en]]</option>
+      <option value="ja">[[language.ja]]</option>
+      <option value="ko">[[language.ko]]</option>
+    </select>
+  </label>
 
   <section class="diagnostic setup" aria-labelledby="setupHeading">
-    <h2 id="setupHeading">设置桌宠</h2>
+    <h2 id="setupHeading">[[settings.desktopCat]]</h2>
     <div class="pet-preview">
       <div id="catWrapper" class="cat-wrapper" data-appearance="golden" aria-hidden="true"><div id="pixelStageMount"></div></div>
       <div class="group">
-        <label for="setupCat">桌宠外观</label>
+        <label for="setupCat">[[settings.appearance]]</label>
         <select id="setupCat" disabled>
-          <option value="golden">金渐层</option>
-          <option value="bobtail">短尾狸花</option>
-          <option value="ragdoll">布偶猫</option><option value="british">英短蓝猫</option>
-          <option value="luna">三花猫 Luna</option><option value="maine">缅因猫</option>
-          <option value="classic" hidden>经典版</option>
-          <option value="custom" hidden>自定义猫咪</option>
+          <option value="golden">[[cat.golden]]</option>
+          <option value="bobtail">[[cat.bobtail]]</option>
+          <option value="ragdoll">[[cat.ragdoll]]</option><option value="british">[[cat.british]]</option>
+          <option value="luna">[[cat.luna]]</option><option value="maine">[[cat.maine]]</option>
+          <option value="classic" hidden>[[cat.classic]]</option>
+          <option value="studio" hidden>[[cat.studio]]</option>
+          <option value="custom" hidden>[[cat.custom]]</option>
         </select>
-        <input id="setupTyping" type="text" aria-label="试打字预览" placeholder="在这里试打字" autocomplete="off" spellcheck="false">
+        <input id="setupTyping" type="text" aria-label="[[settings.typingPreview]]" placeholder="[[settings.typeHere]]" autocomplete="off" spellcheck="false">
       </div>
     </div>
-    <details><summary>猫咪原照与授权</summary>
-      <p>英短蓝猫根据 Tomasz Baranowski 的 Cat portrait 改编为睁眼、闭眼像素形象。<br>
+    <details><summary>[[settings.photoCreditsLicenses]]</summary>
+      <p>[[settings.britishBlueSpritesWithOpenClosed]]<br>
       https://commons.wikimedia.org/wiki/File:Cat_portrait_(29484396147).jpg<br>
       CC BY 2.0 · https://creativecommons.org/licenses/by/2.0/</p>
-      <p>布偶猫、三花猫 Luna、缅因猫原照分别来自 Anne Lowe、Rodeodrives、Beatrice Rescazzi（CC0）。</p>
+      <p>[[settings.ragdollLunaMaineCoonPhotosBy]]</p>
     </details>
-    <p id="petSetupHint" role="status">试打字预览猫咪动作。开启键鼠采集后，到其他应用里打字，再回来查看采集状态。</p>
+    <p id="petSetupHint" role="status">[[settings.typePreviewOnceInputTrackingIs]]</p>
   </section>
 
   <section class="diagnostic" id="steamStatus" hidden>
     <h2>Steam · <span id="steamAccount"></span></h2>
     <p id="steamCloud"></p>
-    <p class="diagnostic-note">云存档仅包含外观、窗口布局、每日目标和解锁进度。活动记录、截图、密钥及自定义猫图不进入 Steam 云存档。</p>
+    <p class="diagnostic-note">[[settings.steamCloudSavesOnlyAppearanceLayout]]</p>
   </section>
 
   <section class="diagnostic permissions" id="inputPermissions" aria-labelledby="permissionsHeading" hidden>
-    <h2 id="permissionsHeading">键鼠权限</h2>
+    <h2 id="permissionsHeading">[[settings.inputAccess]]</h2>
     <p id="permissionState" aria-live="polite"></p>
-    <button class="check" id="permissionBtn" type="button">设置键鼠权限</button>
+    <button class="check" id="permissionBtn" type="button">[[settings.setInputAccess]]</button>
     <p id="permissionHint" aria-live="polite" hidden></p>
   </section>
 
   <section class="diagnostic permissions" aria-labelledby="diagnosticHeading">
-    <h2 id="diagnosticHeading">采集与同步</h2>
+    <h2 id="diagnosticHeading">[[settings.activitySync]]</h2>
     <dl class="sync-details">
-      <dt>采集状态</dt><dd id="captureState">正在读取…</dd>
-      <dt>键鼠活动</dt><dd id="inputActivity">正在读取…</dd>
-      <dt>最近同步</dt><dd id="lastSync">—</dd>
-      <dt>待补传</dt><dd id="pendingSync">—</dd>
+      <dt>[[settings.status]]</dt><dd id="captureState">[[settings.loading]]</dd>
+      <dt>[[settings.inputActivity]]</dt><dd id="inputActivity">[[settings.loading]]</dd>
+      <dt>[[settings.lastSync]]</dt><dd id="lastSync">—</dd>
+      <dt>[[settings.pending]]</dt><dd id="pendingSync">—</dd>
     </dl>
     <p class="diagnostic-note" id="queueLimit"></p>
     <p class="diagnostic-note warning" id="queueWarning" hidden></p>
     <ul id="checkResults" aria-live="polite"></ul>
     <div class="setup-actions">
-      <button class="check" id="checkBtn" type="button">检查连接</button>
-      <button class="check developer-only" id="copyDiagnostics" type="button">复制诊断</button>
-      <button class="check" id="openDashboard" type="button" disabled>打开今日看板</button>
+      <button class="check" id="checkBtn" type="button">[[settings.checkConnection]]</button>
+      <button class="check developer-only" id="copyDiagnostics" type="button">[[settings.copyDiagnostics]]</button>
+      <button class="check" id="openDashboard" type="button" disabled>[[settings.todaySDashboard]]</button>
     </div>
     <p class="diagnostic-note" id="diagnosticStatus" role="status" hidden></p>
   </section>
 
   <section class="diagnostic" id="connection">
-  <h2>连接与隐私</h2>
+  <h2>[[settings.connectionPrivacy]]</h2>
   <div class="row">
     <div class="group developer-only">
-      <label for="deviceId">设备 ID</label>
+      <label for="deviceId">[[settings.deviceId]]</label>
       <input id="deviceId" placeholder="windows-pc">
     </div>
     <div class="group">
-      <label for="deviceName">设备名称</label>
-      <input id="deviceName" placeholder="Windows PC">
+      <label for="deviceName">[[settings.deviceName]]</label>
+      <input id="deviceName" placeholder="[[settings.deviceNameExample]]">
     </div>
   </div>
 
-  <p class="privacy-note" id="localService" hidden>本机模式 · 活动记录和衣柜保存在这台电脑上。看板在应用内打开，无需联网。</p>
+  <p class="privacy-note" id="localService" hidden>[[settings.localModeActivityOutfitsStayOn]]</p>
   <div class="group">
-    <label for="serverUrl">服务器地址</label>
+    <label for="serverUrl">[[settings.serverUrl]]</label>
     <input id="serverUrl" placeholder="http://localhost:3000">
   </div>
 
   <div class="group">
     <label for="apiKey">API Key</label>
-    <input id="apiKey" type="password" placeholder="与服务端一致">
+    <input id="apiKey" type="password" placeholder="[[settings.matchServer]]">
   </div>
 
   <div class="group developer-only">
-    <label for="heartbeatInterval">心跳间隔（秒）</label>
+    <label for="heartbeatInterval">[[settings.heartbeatIntervalS]]</label>
     <input id="heartbeatInterval" type="number" min="2" max="20" value="10">
   </div>
 
   <div class="check-row">
     <input type="checkbox" id="showBongoCat">
-    <label for="showBongoCat">显示桌宠悬浮窗</label>
+    <label for="showBongoCat">[[settings.showDesktopCat]]</label>
   </div>
 
   <div class="check-row">
     <input type="checkbox" id="includeWindowTitle" aria-describedby="titleUpload">
-    <label for="includeWindowTitle">上报窗口标题</label>
+    <label for="includeWindowTitle">[[settings.sendWindowTitles]]</label>
   </div>
-  <p class="privacy-note" id="titleUpload">默认关闭。启用后，前台窗口标题会随心跳发送到上方填写的 Heartbeat Cat 服务器，并保存在活动记录里。关闭后仍会统计前台应用名和时长。</p>
+  <p class="privacy-note" id="titleUpload">[[settings.offByDefaultWhenOnActive]]</p>
 
   <hr class="divider">
 
-  <button type="button" class="check" id="openReplay">一日回看　›</button>
-  <p class="privacy-note">定时记录选定屏幕，回放一天或导出延时视频。默认关闭，截图仅保存在本机。</p>
+  <button type="button" class="check" id="openReplay">[[settings.dayReplay]]</button>
+  <p class="privacy-note">[[settings.captureScreenAtIntervalsReplayOr]]</p>
 
   <div class="save-row">
     <div class="status" id="status" role="status"></div>
-    <button class="btn" id="saveBtn">保存设置</button>
+    <button class="btn" id="saveBtn">[[settings.save]]</button>
   </div>
   </section>
   <section class="diagnostic" aria-labelledby="developerHeading">
-    <h2 id="developerHeading">高级设置</h2>
+    <h2 id="developerHeading">[[settings.advanced]]</h2>
     <div class="setup-actions">
-      <label><input type="checkbox" id="developerMode" disabled> 开发者模式</label>
-      <button class="check developer-only" id="outing" type="button" title="仅演示动画，不会发放道具">立即出游</button>
+      <label><input type="checkbox" id="developerMode" disabled> [[settings.developerMode]]</label>
+      <button class="check developer-only" id="outing" type="button" title="[[settings.animationOnlyNoItemsAwarded]]">[[settings.goOutNow]]</button>
       <button class="check developer-only" id="openStudio" type="button">Pet Studio</button>
-      <button class="check developer-only" id="openDevTools" type="button">打开开发者工具</button>
+      <button class="check developer-only" id="openDevTools" type="button">[[settings.developerTools]]</button>
     </div>
     <p id="developerStatus" class="diagnostic-note" role="status" hidden></p>
   </section>
 
 
 <script src="../bongo-cat/pixel-outfit.js"></script>
+<script src="../bongo-cat/face-code.js"></script>
+<script src="../bongo-cat/face-rig.js"></script>
 <script src="../bongo-cat/pixel-stage.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 const api = window.heartbeatAPI
 
-void api.appVersion().then(label => {
+$('language').onchange = () => api.setLanguage($('language').value)
+window.addEventListener('cat-locale-changed', showVersion)
+showVersion()
+async function showVersion() {
+  const label = await api.appVersion()
   const badge = $('appVersion')
   badge.textContent = label
   badge.hidden = false
   badge.onclick = async () => {
     await api.appVersion(true)
-    badge.textContent = '已复制版本信息'
+    badge.textContent = '[[settings.versionCopied]]'
     setTimeout(() => { badge.textContent = label }, 1400)
   }
-})
+}
 
 $('outing').onclick = async () => {
   const status = $('developerStatus')
-  status.textContent = await api.previewOuting().catch(() => '无法开始出游，请重试')
+  status.textContent = await api.previewOuting().catch(() => '[[settings.couldnTStartTripTryAgain]]')
   status.hidden = false
   clearTimeout(status.outingTimer)
   status.outingTimer = setTimeout(() => { status.hidden = true }, 12000)
@@ -243,14 +263,14 @@ $('developerMode').addEventListener('change', async () => {
     applyDeveloperMode(await api.developerMode(toggle.checked))
   } catch {
     toggle.checked = !toggle.checked
-    $('developerStatus').textContent = '无法保存开发者模式，请重试。'
+    $('developerStatus').textContent = '[[settings.saveDeveloperModeFailed]]'
     $('developerStatus').hidden = false
   } finally {
     toggle.disabled = false
   }
 })
 $('openDevTools').addEventListener('click', () => void api.openDeveloperTools().catch(() => {
-  $('developerStatus').textContent = '暂时无法打开开发者工具。'
+  $('developerStatus').textContent = '[[settings.developerToolsUnavailable]]'
   $('developerStatus').hidden = false
 }))
 
@@ -265,17 +285,19 @@ let lastConnectionCheck = 0
 const readConnection = () => Object.fromEntries(connectionFields.map(field => [field, $(field).value.trim()]))
 const sameConnection = (a, b) => Boolean(a && b && connectionFields.every(field => a[field] === b[field]))
 
+let setupFaceCode
 function updateSetupCat(appearance) {
   if (!appearance) return
   const picker = $('setupCat')
   picker.querySelector(`[value="${appearance}"]`).hidden = false
   picker.value = appearance
-  setPixelAppearance(appearance)
+  setPixelAppearance(appearance, setupFaceCode)
   $('catWrapper').hidden = appearance === 'classic'
 }
 
 api.onCatAppearance(async appearance => {
   const art = await api.catArt()
+  setupFaceCode = art?.faceCode
   applyCustomArt(art?.custom)
   $('catWrapper').dataset.scarf = String(art?.scarf)
   updateSetupCat(appearance)
@@ -287,7 +309,7 @@ $('setupCat').addEventListener('change', async () => {
     updateSetupCat(await api.catAppearance(picker.value))
   } catch {
     picker.value = $('catWrapper').dataset.appearance
-    $('petSetupHint').textContent = '无法保存桌宠外观，请重试。'
+    $('petSetupHint').textContent = '[[settings.saveAppearanceFailed]]'
   } finally {
     picker.disabled = false
   }
@@ -300,17 +322,18 @@ $('setupTyping').addEventListener('keydown', event => {
     animatePixelTap(nextPaw)
     nextPaw = nextPaw === 'left' ? 'right' : 'left'
   }
-  const hint = '已试打。切换到其他应用输入，再回来查看「键鼠活动」。'
-  if ($('petSetupHint').textContent !== hint) $('petSetupHint').textContent = hint
+  const hint = '[[settings.tryTypingInAnotherAppThen]]'
+  if ($('petSetupHint').textContent !== catI18n.t(hint)) $('petSetupHint').textContent = hint
 })
 
 async function load() {
   const cfg = await api.getConfig()
+  $('language').value = cfg.language || 'system'
   $('localService').hidden = !cfg.managedLocal
   if (cfg.managedLocal) {
-    $('checkBtn').textContent = '检查本机存储'
-    $('petSetupHint').textContent = '在其他应用打字或点击，猫咪也会回应。只统计按键和点击次数，不记录输入内容。活动记录保存在本机，一日回看默认关闭。'
-    $('titleUpload').textContent = '默认关闭。启用后，前台窗口标题会存入本机活动记录。关闭后仍统计应用名称和前台时长。'
+    $('checkBtn').textContent = '[[settings.checkStorage]]'
+    $('petSetupHint').textContent = '[[settings.catReactsAcrossAppsOnlyKeystroke]]'
+    $('titleUpload').textContent = '[[settings.offByDefaultSaveActiveWindow]]'
   }
   for (const field of ['serverUrl','apiKey']) $(field).parentElement.hidden = !!cfg.managedLocal
   applyDeveloperMode(cfg.developerMode)
@@ -321,6 +344,8 @@ async function load() {
   savedConnection = readConnection()
   const art = await api.catArt().catch(() => null)
   $('catWrapper').dataset.scarf = String(art?.scarf)
+  setupFaceCode = art?.faceCode
+  if (setupFaceCode) $('setupCat').querySelector('[value="studio"]').hidden = false
   if (art?.custom) {
     applyCustomArt(art.custom)
     $('setupCat').querySelector('[value="custom"]').hidden = false
@@ -335,11 +360,11 @@ let editRevision = 0
 $('connection').addEventListener('input', () => {
   editRevision++
   $('status').dataset.pending = 'true'
-  $('status').textContent = '有未保存的更改'
+  $('status').textContent = '[[settings.unsavedChanges]]'
 })
 $('saveBtn').addEventListener('click', async () => {
   const revision = editRevision
-  $('status').textContent = '正在保存…'
+  $('status').textContent = '[[settings.saving]]'
   const submittedConnection = readConnection()
   const data = {}
   fields.forEach(f => {
@@ -358,7 +383,7 @@ $('saveBtn').addEventListener('click', async () => {
     }
     if (revision === editRevision) {
       $('status').dataset.pending = 'false'
-      $('status').textContent = '已保存'
+      $('status').textContent = '[[common.saved]]'
     }
     void checkSetup()
     void updateDiagnostics()
@@ -381,28 +406,28 @@ async function checkSetup(automatic = false) {
   lastConnectionCheck = Date.now()
   $('checkBtn').disabled = true
   const list = $('checkResults')
-  if (!automatic) list.textContent = '正在检查…'
+  if (!automatic) list.textContent = '[[settings.checking]]'
   try {
     const result = await api.checkSetup(connection)
     if (revision !== checkRevision || !sameConnection(connection, readConnection())) return
     checkedConnection = connection
     connectionResult = result
     const server = {
-      'invalid-url': '请填写完整的 HTTP 或 HTTPS 服务器地址。',
-      offline: '未连接到服务器，请检查地址或服务器是否已启动。',
-      unexpected: '此地址未返回 Heartbeat Cat 的服务响应。',
-      'invalid-key': '服务器可达。请检查 API Key 是否正确。',
-      ready: '服务器与 API Key 验证通过。',
+      'invalid-url': '[[settings.enterFullHttpOrHttpsUrl]]',
+      offline: '[[settings.connectionFailed]]',
+      unexpected: '[[settings.noHeartbeatCatResponseAtAddress]]',
+      'invalid-key': '[[settings.serverReachableCheckApiKey]]',
+      ready: '[[settings.serverApiKeyVerified]]',
     }
     const local = !$('localService').hidden
-    const entries = [local ? (result.server === 'ready' ? '本机存储正常。' : '本机存储暂时不可用，稍后会自动重试。') : server[result.server]]
+    const entries = [local ? (result.server === 'ready' ? '[[settings.localStorageIsWorking]]' : '[[settings.storageUnavailableRetryingLater]]') : server[result.server]]
     if (result.server === 'ready') {
-      entries.push(!sameConnection(connection, savedConnection) ? '保存后，客户端将使用这个连接。'
-        : result.lastSeen ? (local ? '已保存这台设备的活动记录。' : '服务器已收到这台设备的心跳。')
-        : '等待首条心跳。切换到另一个应用并操作几秒，状态会自动更新。')
+      entries.push(!sameConnection(connection, savedConnection) ? '[[settings.connectionWillBeUsedAfterSaving]]'
+        : result.lastSeen ? (local ? '[[settings.activitySavedOnDevice]]' : '[[settings.heartbeatReceivedByServer]]')
+        : '[[settings.waitingForHeartbeatUseAnotherApp]]')
     }
     if (automatic && list.childElementCount === entries.length &&
-        entries.every((message, index) => list.children[index].textContent === message)) return
+        entries.every((message, index) => list.children[index].textContent === catI18n.t(message))) return
     list.replaceChildren(...entries.map(message => {
       const row = document.createElement('li')
       row.textContent = message
@@ -411,7 +436,7 @@ async function checkSetup(automatic = false) {
   } catch {
     if (revision === checkRevision) {
       connectionResult = undefined
-      list.textContent = '检查未完成，请重试。'
+      list.textContent = '[[settings.checkFailedTryAgain]]'
     }
   } finally {
     if (revision === checkRevision) {
@@ -434,39 +459,39 @@ async function updateDiagnostics() {
       $('steamCloud').textContent = status.steam.cloud
     }
     const capture = {
-      tracking: '采集中', paused: '隐私暂停', locked: '屏幕已锁定', suspended: '系统休眠',
-      idle: '空闲，等待活动', 'no-foreground': '等待前台应用',
+      tracking: '[[settings.recording]]', paused: '[[settings.privacyPause]]', locked: '[[settings.screenLocked]]', suspended: '[[settings.asleep]]',
+      idle: '[[settings.idle]]', 'no-foreground': '[[settings.waitingForApp]]',
     }
     $('captureState').textContent = capture[status.capture]
-    let inputActivity = '键鼠监听未就绪'
-    if (status.macPermissions?.inputMonitoring === false) inputActivity = '未授权输入监控'
+    let inputActivity = '[[settings.inputTrackingUnavailable]]'
+    if (status.macPermissions?.inputMonitoring === false) inputActivity = '[[settings.inputAccessDenied]]'
     else if (status.inputReady) inputActivity = status.lastInputAt
-      ? '本次启动最近输入 · ' + new Date(status.lastInputAt).toLocaleTimeString()
-      : '键鼠监听已就绪，本次启动尚无输入记录'
+      ? '[[settings.lastInputSession]] ' + new Date(status.lastInputAt).toLocaleTimeString(document.documentElement.lang)
+      : '[[settings.readyNoInputSession]]'
     $('inputActivity').textContent = inputActivity
 
     const serverSeen = sameConnection(checkedConnection, savedConnection) ? connectionResult?.lastSeen : 0
     const syncTime = status.lastSync || (serverSeen || 0) * 1000
-    $('lastSync').textContent = syncTime ? new Date(syncTime).toLocaleString() : '等待首条心跳'
-    $('pendingSync').textContent = `${status.pending} 条`
+    $('lastSync').textContent = syncTime ? new Date(syncTime).toLocaleString(document.documentElement.lang) : '[[settings.firstHeartbeatPending]]'
+    $('pendingSync').textContent = catI18n.msg('settings.pendingCount', { count: status.pending })
     $('queueLimit').textContent = status.oldestTimestamp
-      ? '最早待补传 · ' + new Date(status.oldestTimestamp * 1000).toLocaleString()
-      : $('localService').hidden ? '待补传记录存放在本机，按采集顺序发送。' : '待写入的记录保存在本机队列中。'
+      ? '[[settings.oldestPending]] ' + new Date(status.oldestTimestamp * 1000).toLocaleString(document.documentElement.lang)
+      : $('localService').hidden ? '[[settings.pendingRecordsAreStoredLocallySent]]' : '[[settings.pendingRecordsAreQueuedLocally]]'
     const warnings = []
     const syncWarning = {
-      registering: '正在连接设备档案。记录已留在本机，连接成功后会自动补传。',
-      unauthorized: '服务器拒绝了授权。请检查 API Key，待补传记录仍保存在本机。',
-      unexpected: '服务器未返回新版心跳回执。请检查服务器地址或升级服务端，待补传记录仍保存在本机。',
-      retry: '暂时无法同步，客户端会稍后重试。',
+      registering: '[[settings.connectingDeviceLocalRecordsWillSync]]',
+      unauthorized: '[[settings.accessDeniedCheckApiKeyPending]]',
+      unexpected: '[[settings.noCompatibleReceiptCheckAddressOr]]',
+      retry: '[[settings.syncFailedRetryingLater]]',
     }[status.syncProblem]
-    if (status.pending && syncWarning) warnings.push($('localService').hidden ? syncWarning : '记录已留在本机队列，稍后会自动写入。')
-    if (status.rejected) warnings.push(`有 ${status.rejected} 条记录暂无法入账，已单独保存在本机。`)
-    if (status.discarded) warnings.push(`旧版队列曾累计丢弃 ${status.discarded} 条心跳。`)
-    if (status.storageError) warnings.push('本机队列读取或写入失败。请检查剩余磁盘空间，暂勿退出客户端。')
+    if (status.pending && syncWarning) warnings.push($('localService').hidden ? syncWarning : '[[settings.queuedLocallyWillSaveAutomatically]]')
+    if (status.rejected) warnings.push(catI18n.msg('settings.rejectedCount', { count: status.rejected }))
+    if (status.discarded) warnings.push(catI18n.msg('settings.discardedCount', { count: status.discarded }))
+    if (status.storageError) warnings.push('[[settings.queueErrorCheckDiskSpaceKeep]]')
     $('queueWarning').textContent = warnings.join(' ')
     $('queueWarning').hidden = !warnings.length
   } catch {
-    $('captureState').textContent = '暂时无法读取本机采集状态'
+    $('captureState').textContent = '[[settings.activityStatusUnavailable]]'
   } finally {
     diagnosticsPending = false
   }
@@ -480,21 +505,21 @@ function showDiagnosticStatus(message) {
 $('copyDiagnostics').addEventListener('click', async () => {
   try {
     if (!(await api.copyDiagnostics())) throw new Error()
-    showDiagnosticStatus('已复制诊断信息。')
+    showDiagnosticStatus('[[settings.diagnosticsCopied]]')
   } catch {
-    showDiagnosticStatus('无法复制诊断信息，请重试。')
+    showDiagnosticStatus('[[settings.copyDiagnosticsFailed]]')
   }
 })
 $('openDashboard').addEventListener('click', async () => {
   try {
     if (!(await api.openSetupDashboard())) throw new Error()
   } catch {
-    showDiagnosticStatus($('localService').hidden ? '无法打开看板，请检查服务器地址。' : '无法打开本机看板，请稍后重试。')
+    showDiagnosticStatus($('localService').hidden ? '[[settings.dashboardFailed]]' : '[[settings.localDashboardFailed]]')
   }
 })
 for (const field of connectionFields) {
   $(field).addEventListener('input', () => {
-    $('checkResults').textContent = '连接设置有改动。保存后，新地址会用于采集和补传。'
+    $('checkResults').textContent = '[[settings.saveUseNewAddressForActivity]]'
     updateDashboardLink()
   })
 }
@@ -514,21 +539,21 @@ async function updateInputPermissions(request = false) {
 
     const { inputMonitoring } = result.mac
     const needsPermission = inputMonitoring !== true
-    const inputStatus = inputMonitoring === null ? '无法检查' : inputMonitoring ? '已开启' : '待开启'
+    const inputStatus = inputMonitoring === null ? '[[settings.unavailable]]' : inputMonitoring ? '[[common.on]]' : '[[settings.off]]'
     const state = $('permissionState')
-    const permissions = `输入监控${inputStatus}。`
-    state.textContent = permissions + (needsPermission ? '' : result.ready ? '键鼠采集已就绪。' : '键鼠采集启动失败，请重新打开客户端。')
+    const permissions = catI18n.msg('settings.inputMonitoring', { state: inputStatus })
+    state.textContent = permissions + ' ' + (needsPermission ? '' : result.ready ? '[[settings.inputTrackingIsReady]]' : '[[settings.inputTrackingFailedRestartApp]]')
     $('inputPermissions').hidden = false
-    button.textContent = needsPermission ? '开启输入监控' : '重试键鼠监听'
+    button.textContent = needsPermission ? '[[settings.enableInputMonitoring]]' : '[[settings.retryInputTracking]]'
     button.hidden = !needsPermission && result.ready
     permissionActionTaken ||= request
     hint.hidden = !permissionActionTaken || !needsPermission
     if (!hint.hidden) {
-      hint.textContent = '在系统设置中开启 My Heartbeat。若列表中没有，点 + 添加。返回此窗口后会自动复查。'
+      hint.textContent = '[[settings.enableMyHeartbeatInSystemSettings]]'
     }
   } catch {
     hint.hidden = false
-    hint.textContent = '无法打开权限设置，请重试。'
+    hint.textContent = '[[settings.permissionsFailed]]'
   } finally {
     checkingPermissions = false
     button.disabled = false
@@ -540,7 +565,7 @@ $('permissionBtn').addEventListener('click', () => void updateInputPermissions(t
 window.addEventListener('focus', () => void updateInputPermissions())
 $('checkBtn').addEventListener('click', () => void checkSetup())
 void updateInputPermissions()
-void load().then(() => checkSetup()).catch(() => showDiagnosticStatus('无法读取客户端设置。'))
+void load().then(() => checkSetup()).catch(() => showDiagnosticStatus('[[settings.loadFailed]]'))
 setInterval(() => {
   if (document.hidden) return
   void updateDiagnostics()

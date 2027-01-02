@@ -1,3 +1,4 @@
+import { language, t } from './language'
 import { initReplay, showReplay } from './replay'
 import { request } from './transport'
 import { agentHub } from './agents'
@@ -7,9 +8,9 @@ import { startOuting, stopOuting, outingBusy } from './outing'
 import { createCustomPet, petAppearanceView, saveCustomPet, type CatArt } from './custom-pet'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, protocol, screen, type IpcMainInvokeEvent } from 'electron'
 import path from 'path'
-import { loadConfig, saveConfig, getConfig, isCatAppearance, isBuiltinCat } from './config-store'
+import { loadConfig, saveConfig, getConfig, isCatAppearance, isBuiltinCat, checkedFaceCode } from './config-store'
 import { localDateKey } from './activity-snapshot'
-import { createTray, showCatMenu } from './tray'
+import { refreshTray, createTray, showCatMenu } from './tray'
 import { resizeActivityWidget, registerActivityWidget, showActivityWidget, toggleActivityWidget, refreshActivityWidget, refreshWidgetControls, showPrivacyMenu, refreshWidgetRoutine, refreshWidgetPet, sendWidgetPetInput, showWidgetFeedback, showGoalSettings, openDashboard } from './activity-widget'
 import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture, getCaptureState, getHeartbeatSyncStatus, saveCaptureSettings, syncAfterRegistration } from './heartbeat-loop'
 import { stopInputHook, setInputCallback } from './input'
@@ -79,7 +80,7 @@ function showConfigWindow(): void {
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
   })
 
-  configWindow.loadFile(rendererPath('config/index.html'))
+  configWindow.loadFile(rendererPath('config/index.html'), { query: { lang: language() } })
   configWindow.on('closed', () => { configWindow = null })
 }
 
@@ -177,7 +178,7 @@ function showBongoCat(): void {
     bongoCatWindow?.webContents.send('cat:focus-state', getConfig().focus.active)
     void pushEquipUpdate()
   })
-  bongoCatWindow.loadFile(rendererPath('bongo-cat/index.html'))
+  bongoCatWindow.loadFile(rendererPath('bongo-cat/index.html'), { query: { lang: language() } })
   setBongoCatWindowRef(bongoCatWindow)
   setWsBongoCatRef(bongoCatWindow)
   win.on('closed', () => {
@@ -204,7 +205,7 @@ function showCatFeedback(event: CatFeedback): void {
   if (bongoCatWindow?.isVisible() && !bongoCatWindow.webContents.isLoadingMainFrame()) {
     bongoCatWindow.webContents.send('cat:feedback', { ...message, event })
   } else if (!widgetVisible && Notification.isSupported()) {
-    new Notification({ title: message.title, body: message.body, silent: true }).show()
+    new Notification({ title: t(message.title), body: t(message.body), silent: true }).show()
   }
 }
 
@@ -229,7 +230,7 @@ function showWardrobeWindow(): BrowserWindow {
   })
 
   bindOutfitWindow(wardrobeWindow)
-  wardrobeWindow.loadFile(rendererPath('wardrobe/index.html'))
+  wardrobeWindow.loadFile(rendererPath('wardrobe/index.html'), { query: { lang: language() } })
   wardrobeWindow.once('ready-to-show', () => wardrobeWindow?.show())
   wardrobeWindow.on('closed', () => { wardrobeWindow = null; customPreview = undefined })
   return wardrobeWindow
@@ -249,7 +250,7 @@ function showFriendsWindow(): void {
     show: false,
   })
 
-  friendsWindow.loadFile(rendererPath('friends/index.html'))
+  friendsWindow.loadFile(rendererPath('friends/index.html'), { query: { lang: language() } })
   friendsWindow.once('ready-to-show', () => friendsWindow?.show())
   friendsWindow.on('closed', () => { friendsWindow = null })
 }
@@ -286,7 +287,7 @@ async function ensureUserRegistered(): Promise<void> {
   try {
     const result = await bongoApi.registerUser(cfg.deviceId, cfg.deviceName, cfg.userId)
     if (key !== registrationKey(getConfig())) return
-    if (!result.user?.id) throw new Error('未收到有效的设备档案')
+    if (!result.user?.id) throw new Error('[[settings.invalidDeviceProfile]]')
     const updated = saveConfig({ userId: result.user.id, friendCode: result.user.friend_code })
     refreshOutfitOwner(cfg)
     registeredKey = registrationKey(updated)
@@ -390,11 +391,17 @@ else app.whenReady().then(async () => {
     win.webContents.on('did-start-loading', stop)
     win.webContents.on('render-process-gone', stop)
     win.once('closed', () => { studio = null; stop() })
-    void win.loadFile(rendererPath('pet-studio/index.html'))
+    void win.loadFile(rendererPath('pet-studio/index.html'), { query: { lang: language() } })
     return true
   })
 
   // IPC: config
+  ipcMain.handle('set-language', (event, choice) => {
+    if (!isSettingsSender(event) || !['system', 'zh', 'en', 'ja', 'ko'].includes(choice)) return
+    saveConfig({ language: choice })
+    refreshTray()
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('cat-language', language())
+  })
   ipcMain.handle('get-config', () => getConfig())
   ipcMain.handle('developer-mode', (event, enabled: unknown) => {
     if (enabled === undefined && (isSettingsSender(event) || isCatSender(event))) return getConfig().developerMode
@@ -418,7 +425,7 @@ else app.whenReady().then(async () => {
   ipcMain.handle('setup-version', (event, copy) => {
     if (!isSettingsSender(event)) return
     const label = versionLabel()
-    if (copy) clipboard.writeText('猫盐 Heartbeat Cat ' + label)
+    if (copy) clipboard.writeText(t('app.fullName') + ' ' + label)
     return label
   })
   ipcMain.handle('setup-diagnostics', event => isSettingsSender(event) ? setupDiagnostics() : null)
@@ -427,7 +434,7 @@ else app.whenReady().then(async () => {
     const { capture, inputReady, macPermissions, lastInputAt, lastSync, pending, syncProblem, discarded, rejected, storageError } = setupDiagnostics()
     const permission = macPermissions?.inputMonitoring
     clipboard.writeText([
-      `猫盐 Heartbeat Cat ${versionLabel()} (${process.platform} ${process.arch})`,
+      `${t('app.fullName')} ${versionLabel()} (${process.platform} ${process.arch})`,
       `Capture: ${capture}`,
       `Input hook: ${inputReady ? 'ready' : 'not ready'}`,
       `Input Monitoring: ${permission === true ? 'granted' : permission === false ? 'not granted' : permission === null ? 'unknown' : 'not applicable'}`,
@@ -456,9 +463,11 @@ else app.whenReady().then(async () => {
     if (!isSettingsSender(event) || !partial || typeof partial !== 'object') return
     const previous = getConfig()
     // The developer switch has its own IPC and is not changed by the general settings form.
+    delete partial.language
     delete partial.floating
     delete partial.developerMode
     delete partial.managedLocal
+    delete partial.faceCode
     if (previous.managedLocal) {
       partial.serverUrl = previous.serverUrl
       partial.apiKey = ''
@@ -469,17 +478,17 @@ else app.whenReady().then(async () => {
     }
     const url = new URL(String(partial.serverUrl).trim())
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-      throw new Error('服务器地址必须是 HTTP 或 HTTPS 地址')
+      throw new Error('[[settings.useHttpOrHttpsUrl]]')
     }
     partial.serverUrl = url.href.replace(/\/$/, '')
     partial.deviceId = String(partial.deviceId).trim()
     partial.deviceName = String(partial.deviceName).trim()
     partial.apiKey = String(partial.apiKey ?? '').trim()
     if (!partial.deviceId || !partial.deviceName || partial.deviceId.length > 200 || partial.deviceName.length > 200) {
-      throw new Error('设备 ID 和名称需要填写，最长 200 个字符')
+      throw new Error('[[settings.deviceIdNameRequiredUp200]]')
     }
     if (!Number.isInteger(partial.heartbeatInterval) || partial.heartbeatInterval < 2 || partial.heartbeatInterval > 20) {
-      throw new Error('心跳间隔须为 2 至 20 秒')
+      throw new Error('[[settings.invalidInterval]]')
     }
     if (previous.serverUrl !== partial.serverUrl || previous.deviceId !== partial.deviceId) {
       partial.userId = ''
@@ -507,7 +516,7 @@ else app.whenReady().then(async () => {
   ipcMain.handle('cat-appearance', (event, appearance: unknown) => {
     if (!isSettingsSender(event)) return
     if (appearance === undefined) return getConfig().catAppearance
-    if (!isCatAppearance(appearance)) throw new Error('无效的桌宠外观')
+    if (!isCatAppearance(appearance) || (appearance === 'studio' && !getConfig().faceCode)) throw new Error('[[settings.invalidAppearance]]')
     if (appearance !== getConfig().catAppearance) stopOuting()
     saveConfig({ catAppearance: appearance })
     publishAppearance()
@@ -517,10 +526,11 @@ else app.whenReady().then(async () => {
   ipcMain.handle('cat-art', event =>
     isSettingsSender(event) || isCatSender(event)
       ? petAppearanceView() : null)
-  ipcMain.handle('create-custom-pet', async event => {
+  ipcMain.handle('create-custom-pet', async (event, source: unknown) => {
+    if (source !== 'photo' && source !== 'png') return null
     const win = wardrobeWindow
     if (!win || win.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return null
-    const created = await createCustomPet(win, status => {
+    const created = await createCustomPet(win, source, status => {
       if (!win.isDestroyed()) win.webContents.send('custom-pet-progress', status)
     })
     if (!created || win !== wardrobeWindow) return null
@@ -586,12 +596,14 @@ else app.whenReady().then(async () => {
   })
   ipcMain.handle('wardrobe-pet', event => isWardrobeSender(event) ? petAppearanceView() : null)
   ipcMain.handle('wardrobe-save', async (event, userId: string, changes: bongoApi.OutfitChange[],
-    pet: { appearance?: string; scarf?: boolean; newArt?: boolean }) => {
+    pet: { appearance?: string; scarf?: boolean; newArt?: boolean; faceCode?: string }) => {
     if (!isWardrobeSender(event)) return null
     const cfg = getConfig()
     const appearance = pet.appearance ?? cfg.catAppearance
+    const faceCode = appearance === 'studio' ? checkedFaceCode(pet.faceCode ?? cfg.faceCode) : cfg.faceCode
+    if (appearance === 'studio' && !faceCode) throw new Error('[[settings.invalidCode]]')
     const scarf = pet.scarf ?? cfg.pixelScarf
-    if (!isCatAppearance(appearance) || typeof scarf !== 'boolean') throw new Error('无效的搭配')
+    if (!isCatAppearance(appearance) || typeof scarf !== 'boolean') throw new Error('[[settings.invalidOutfit]]')
     if (changes.length && (!cfg.userId || cfg.userId !== userId)) return null
     // A rejected inventory change must leave the local appearance untouched.
     const result = changes.length ? await bongoApi.saveOutfit(userId, changes) : null
@@ -603,7 +615,7 @@ else app.whenReady().then(async () => {
       customPreview = undefined
     }
     if (pet.appearance !== undefined || pet.scarf !== undefined) {
-      saveConfig({ catAppearance: appearance, pixelScarf: scarf })
+      saveConfig({ catAppearance: appearance, pixelScarf: scarf, faceCode })
       publishAppearance()
     }
     if (!result) return { ok: true }
@@ -825,7 +837,7 @@ else app.whenReady().then(async () => {
     const menu = Menu.getApplicationMenu()
     const appMenu = menu?.items[0]?.submenu
     if (menu && appMenu) {
-      appMenu.insert(1, new MenuItem({ label: '设置…', accelerator: 'Command+,', click: showConfigWindow }))
+      appMenu.insert(1, new MenuItem({ label: t('tray.openSettings'), accelerator: 'Command+,', click: showConfigWindow }))
       Menu.setApplicationMenu(menu)
     }
   }
@@ -883,7 +895,7 @@ else app.whenReady().then(async () => {
     const cfg = getConfig()
     return !outingBusy() && !trial && !cfg.focus.active && !cfg.routine.rest &&
       bongoCatWindow?.isVisible() && getCaptureState().status === 'tracking' &&
-      isBuiltinCat(cfg.catAppearance)
+      (isBuiltinCat(cfg.catAppearance) || cfg.catAppearance === 'studio')
   }
   async function pollGift() {
     const key = registrationKey(getConfig())
@@ -926,7 +938,7 @@ else app.whenReady().then(async () => {
     pushLevelUpdate().catch(() => {})
   }, 2000)
 
-  console.log(`[heartbeat] ${cfg.deviceName} (${cfg.deviceId}) → ${cfg.managedLocal ? '本机存储' : cfg.serverUrl}`)
+  console.log(`[heartbeat] ${cfg.deviceName} (${cfg.deviceId}) → ${cfg.managedLocal ? t('settings.localStorage') : cfg.serverUrl}`)
 })
 
 app.on('window-all-closed', () => { /* tray app — don't quit */ })

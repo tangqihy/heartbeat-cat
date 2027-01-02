@@ -1,54 +1,54 @@
 <template>
   <div class="data-management">
     <section class="panel data-card" aria-labelledby="backup-title">
-      <h2 id="backup-title">备份与恢复</h2>
-      <p>备份包含{{ storage }}的设备、活动记录、猫咪档案、衣柜和成就。桌面本机设置、生成的猫咪图片和 API 密钥不在备份内。</p>
-      <p>备份文件可能包含窗口标题和截图描述，请妥善保存。</p>
+      <h2 id="backup-title">[[backup.backupRestore]]</h2>
+      <p>{{ msg('backup.contents', { storage }) }}</p>
+      <p>[[backup.backupsMayIncludeWindowTitlesScreenshot]]</p>
       <div class="actions">
-        <button class="primary" type="button" :disabled="busy" @click="download">导出{{ storage }}备份</button>
-        <button class="secondary" type="button" :disabled="busy" @click="fileInput?.click()">选择备份恢复…</button>
+        <button class="primary" type="button" :disabled="busy" @click="download">{{ msg('backup.export', { storage }) }}</button>
+        <button class="secondary" type="button" :disabled="busy" @click="fileInput?.click()">[[backup.restoreFromFile]]</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="chooseBackup">
       </div>
     </section>
 
     <section class="panel data-card" aria-labelledby="delete-title">
-      <h2 id="delete-title">删除活动记录</h2>
-      <p>删除前台停留、交互分钟和截图描述。设备和已获得的装扮、成就会保留。</p>
+      <h2 id="delete-title">[[backup.deleteActivity]]</h2>
+      <p>[[backup.removeAppTimeInteractionsScreenshotDescriptions]]</p>
       <fieldset :disabled="busy">
-        <legend>删除范围</legend>
-        <label><input v-model="scope" type="radio" value="device"> 按设备</label>
-        <label><input v-model="scope" type="radio" value="date"> 按日期</label>
+        <legend>[[backup.scope]]</legend>
+        <label><input v-model="scope" type="radio" value="device"> [[backup.byDevice]]</label>
+        <label><input v-model="scope" type="radio" value="date"> [[backup.byDate]]</label>
       </fieldset>
       <label v-if="scope === 'device'" class="field">
-        设备
+        [[dashboard.devices]]
         <select v-model="deviceId" :disabled="busy || !devices.length">
-          <option value="" disabled>选择设备</option>
-          <option v-for="device in devices" :key="device.id" :value="device.id">{{ deviceLabel(device) }}</option>
+          <option value="" disabled>[[backup.chooseDevice]]</option>
+          <option translate="no" v-for="device in devices" :key="device.id" :value="device.id">{{ deviceLabel(device) }}</option>
         </select>
       </label>
-      <p v-if="scope === 'device'">多台设备共用一个猫咪档案时，旧版每日键鼠和资源汇总会保留。</p>
+      <p v-if="scope === 'device'">[[backup.sharedProfilesRetainLegacyDailyInput]]</p>
       <template v-else>
         <div class="date-range">
-          <label class="field">开始日期<input v-model="firstDate" type="date" :max="lastDate || today" :disabled="busy"></label>
-          <label class="field">结束日期<input v-model="lastDate" type="date" :min="firstDate" :max="today" :disabled="busy"></label>
+          <label class="field">[[backup.startDate]]<input v-model="firstDate" type="date" :max="lastDate || today" :disabled="busy"></label>
+          <label class="field">[[backup.endDate]]<input v-model="lastDate" type="date" :min="firstDate" :max="today" :disabled="busy"></label>
         </div>
-        <p>包含首尾日期，按当前时区 {{ timezone }} 计算，适用于所有设备。</p>
+        <p>{{ msg('backup.range', { timezone }) }}</p>
       </template>
-      <button class="secondary danger" type="button" :disabled="busy || !selection" @click="confirmDeletion">删除记录…</button>
+      <button class="secondary danger" type="button" :disabled="busy || !selection" @click="confirmDeletion">[[backup.deleteRecords]]</button>
     </section>
     <p v-if="status" :class="{ notice: error }" :role="error ? 'alert' : 'status'">{{ status }}</p>
 
     <dialog ref="dialog" aria-labelledby="confirm-title" @cancel.prevent="cancel">
       <form v-if="operation" @submit.prevent="execute">
-        <h2 id="confirm-title">{{ operation.kind === 'restore' ? '恢复备份' : '永久删除活动记录' }}</h2>
-        <p>{{ operation.summary }}</p>
-        <p v-if="operation.kind === 'restore'">恢复会替换{{ storage }}现有数据。请先下载一份当前备份，以便回退。</p>
-        <p v-else>删除后只能通过恢复先前的备份找回记录。跨日期的活动区间会保留范围外的停留时长。</p>
-        <label class="field">输入「{{ confirmationWord }}」确认<input ref="confirmationInput" v-model="confirmation" :disabled="busy" autocomplete="off"></label>
+        <h2 id="confirm-title">{{ operation.kind === 'restore' ? '[[dashboard.restoreBackup]]' : '[[dashboard.permanentlyDeleteActivity]]' }}</h2>
+        <p :translate="operation.kind === 'restore' ? 'no' : 'yes'">{{ operation.summary }}</p>
+        <p v-if="operation.kind === 'restore'">{{ msg('backup.restoreWarning', { storage }) }}</p>
+        <p v-else>[[backup.onlyPreviousBackupCanUndoDeletion]]</p>
+        <label class="field">{{ msg('backup.confirmation', { word: confirmationWord }) }}<input ref="confirmationInput" v-model="confirmation" :disabled="busy" autocomplete="off"></label>
         <p v-if="dialogError" class="notice" role="alert">{{ dialogError }}</p>
         <div class="actions">
-          <button class="secondary" type="button" :disabled="busy" @click="cancel">取消</button>
-          <button class="primary" type="submit" :disabled="busy || confirmation.trim() !== confirmationWord">{{ busy ? '正在处理…' : confirmationWord }}</button>
+          <button class="secondary" type="button" :disabled="busy" @click="cancel">[[common.cancel]]</button>
+          <button class="primary" type="submit" :disabled="busy || confirmation.trim() !== confirmationWord">{{ busy ? '[[dashboard.working]]' : confirmationWord }}</button>
         </div>
       </form>
     </dialog>
@@ -56,11 +56,12 @@
 </template>
 
 <script setup lang="ts">
+import { t, msg } from '../locale'
 import { computed, nextTick, ref } from 'vue'
 import { api, ApiError, type ActivityDeletion, type Device } from '../api/client'
 import { localDateKey } from '../utils/usage-export'
 
-const storage = window.location.protocol === 'heartbeat:' ? '本机' : '服务器'
+const storage = window.location.protocol === 'heartbeat:' ? '[[backup.local]]' : '[[backup.server]]'
 const props = defineProps<{ devices: Device[]; timezone: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const today = localDateKey(Date.now() / 1000)
@@ -78,12 +79,12 @@ const error = ref(false)
 const dialogError = ref('')
 type Operation = { kind: 'restore'; file: File; summary: string } | { kind: 'delete'; scope: ActivityDeletion; summary: string }
 const operation = ref<Operation>()
-const confirmationWord = computed(() => operation.value?.kind === 'restore' ? '恢复' : '删除')
+const confirmationWord = computed(() => t(operation.value?.kind === 'restore' ? '[[common.restore]]' : '[[common.delete]]'))
 
 const selection = computed(() => {
   if (scope.value === 'device') {
     const device = props.devices.find(row => row.id === deviceId.value)
-    return device && { scope: { device_id: device.id }, summary: `删除「${deviceLabel(device)}」现有的活动记录。` }
+    return device && { scope: { device_id: device.id }, summary: msg('backup.deleteDevice', { device: deviceLabel(device) }) }
   }
   const first = firstDate.value
   const last = lastDate.value
@@ -94,7 +95,7 @@ const selection = computed(() => {
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return
   return {
     scope: { start: start.getTime() / 1000, end: end.getTime() / 1000, first_date: first, last_date: last },
-    summary: `删除 ${first} 至 ${last}（${props.timezone}）所有设备的活动记录。`,
+    summary: msg('backup.deleteRange', { first, last, zone: props.timezone }),
   }
 })
 
@@ -106,7 +107,7 @@ function deviceLabel(device: Device) {
 
 async function download() {
   busy.value = true
-  status.value = '正在生成备份…'
+  status.value = '[[backup.creatingBackup]]'
   error.value = false
   try {
     const url = URL.createObjectURL(await api.downloadBackup())
@@ -115,10 +116,10 @@ async function download() {
     link.download = `heartbeat-cat-${today}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    status.value = '已生成备份文件，请确认保存位置。'
+    status.value = '[[backup.backupReadyCheckSaveLocation]]'
   } catch (err) {
     error.value = true
-    status.value = err instanceof ApiError && err.status === 413 ? '备份超过 64 MiB，请使用 SQLite 备份数据库。' : '无法下载备份，请重试。'
+    status.value = err instanceof ApiError && err.status === 413 ? '[[backup.over64MibUseSqliteBackup]]' : '[[backup.downloadFailed]]'
   } finally {
     busy.value = false
   }
@@ -131,7 +132,7 @@ function chooseBackup(event: Event) {
   if (!file || busy.value) return
   if (file.size > 64 * 1024 * 1024) {
     error.value = true
-    status.value = '请选择 64 MiB 以内的备份文件。'
+    status.value = '[[backup.chooseBackupUp64Mib]]'
     return
   }
   void confirm({ kind: 'restore', file, summary: file.name })
@@ -165,10 +166,10 @@ async function execute() {
   try {
     if (next.kind === 'restore') {
       await api.restoreBackup(next.file)
-      status.value = '已恢复备份。'
+      status.value = '[[backup.backupRestored]]'
     } else {
       const result = await api.deleteActivity(next.scope)
-      status.value = `已处理 ${result.sessions} 段活动，删除 ${result.snapshots} 条截图描述和 ${result.minutes} 条分钟记录。`
+      status.value = msg('backup.deleted', { sessions: result.sessions, screenshots: result.snapshots, minutes: result.minutes })
     }
     error.value = false
     dialog.value?.close()
@@ -176,8 +177,8 @@ async function execute() {
     emit('changed')
   } catch (err) {
     dialogError.value = err instanceof ApiError && err.status === 400 && next.kind === 'restore'
-      ? '备份格式无效或与当前版本不兼容。'
-      : '操作未能确认，请刷新页面核对后再重试。'
+      ? '[[backup.invalidOrIncompatibleBackup]]'
+      : '[[backup.resultUnknownRefreshCheckBeforeRetrying]]'
   } finally {
     busy.value = false
   }

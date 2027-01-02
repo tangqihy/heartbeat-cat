@@ -1,9 +1,12 @@
 {
   "name": "heartbeat-windows-client",
-  "version": "0.2.6",
+  "version": "0.2.11",
   "private": true,
   "main": "dist/main/index.js",
   "scripts": {
+    "i18n": "node ../../scripts/i18n.cjs",
+    "prebuild": "node ../../scripts/i18n.cjs build",
+    "prestart": "node ../../scripts/i18n.cjs build",
     "build": "node scripts/build-mac-input.cjs && tsc && node scripts/stamp-build.cjs",
     "test": "npm run build && node --test tests/*.test.cjs",
     "dev:local": "npm run build && electron . --local-desktop",

@@ -24,7 +24,7 @@ export function restoreSettings(cfg: AppConfig, s: ReturnType<typeof steamSettin
     throw Error('Invalid Steam preferences')
   }
   return {
-    catAppearance: cfg.catAppearance !== 'custom' && isBuiltinCat(s.cat) ? s.cat : cfg.catAppearance,
+    catAppearance: cfg.catAppearance !== 'custom' && cfg.catAppearance !== 'studio' && isBuiltinCat(s.cat) ? s.cat : cfg.catAppearance,
     pixelScarf: s.scarf === true,
     floating: { ...cfg.floating, catOnly: s.catOnly === true, catScale: s.catScale, widgetScale: s.widgetScale, position: point(s.catPosition) },
     activityWidget: { ...cfg.activityWidget, compact: s.compact === true, pinned: s.pinned === true, position: point(s.widgetPosition) },

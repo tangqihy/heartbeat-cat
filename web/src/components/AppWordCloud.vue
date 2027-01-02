@@ -1,6 +1,6 @@
 <template>
-  <ul class="word-cloud" aria-label="按使用时长排列的应用">
-    <li v-for="item in words" :key="item.app_name" :style="{ '--app-color': getAppColor(item.app_name) }">
+  <ul class="word-cloud" aria-label="[[dashboard.appsByTimeSpent]]">
+    <li translate="no" v-for="item in words" :key="item.app_name" :style="{ '--app-color': getAppColor(item.app_name) }">
       <span :style="{ fontSize: item.size + 'px' }">{{ item.app_name }}</span>
       <small>{{ formatDuration(item.total_duration) }}</small>
     </li>

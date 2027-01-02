@@ -2,61 +2,61 @@
   <div class="week-view">
     <header class="report-header">
       <div>
-        <h2>周报</h2>
-        <p>{{ dateRange(weekStart) }} <span aria-hidden="true">·</span> 对比 {{ dateRange(shiftDay(weekStart, -7)) }}</p>
+        <h2>[[week.weeklyReport]]</h2>
+        <p>{{ dateRange(weekStart) }} <span aria-hidden="true">·</span> {{ msg('week.compare', { period: dateRange(shiftDay(weekStart, -7)) }) }}</p>
       </div>
-      <div class="toolbar" aria-label="选择统计周">
-        <button class="secondary arrow" aria-label="前一周" @click="changeWeek(-1)">‹</button>
-        <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday(today)">本周</button>
-        <button class="secondary arrow" aria-label="后一周" :disabled="isCurrentWeek" @click="changeWeek(1)">›</button>
-        <button class="secondary" :disabled="loading || !!error || !exportRows.length" @click="exportWeek">导出 CSV</button>
+      <div class="toolbar" aria-label="[[week.chooseWeek]]">
+        <button class="secondary arrow" aria-label="[[dashboard.previousWeek]]" @click="changeWeek(-1)">‹</button>
+        <button class="secondary" :disabled="isCurrentWeek" @click="weekStart = monday(today)">[[friends.week]]</button>
+        <button class="secondary arrow" aria-label="[[week.nextWeek]]" :disabled="isCurrentWeek" @click="changeWeek(1)">›</button>
+        <button class="secondary" :disabled="loading || !!error || !exportRows.length" @click="exportWeek">[[day.exportCsv]]</button>
       </div>
     </header>
 
-    <div v-if="loading" class="report-message panel" role="status">正在加载周报…</div>
+    <div v-if="loading" class="report-message panel" role="status">[[week.loadingReport]]</div>
     <div v-else-if="error" class="report-message panel" role="alert">
-      {{ error }} <button class="secondary" @click="load">重试</button>
+      {{ error }} <button class="secondary" @click="load">[[common.retry]]</button>
     </div>
 
     <template v-else-if="report && summary && windowUsed">
       <div class="filters">
         <p>
-          <template v-if="isPartial">两周均统计到{{ cutoffLabel }}。 </template>
+          <template v-if="isPartial">{{ msg('week.cutoff', { cutoff: cutoffLabel }) }} </template>
           {{ usageDescription(usageMode, deviceId) }}
         </p>
-        <div class="date-filter" role="group" aria-label="纳入统计的日期">
-          <button :aria-pressed="!workdays" @click="workdays = false">全部日期</button>
-          <button :aria-pressed="workdays" @click="workdays = true">仅工作日</button>
+        <div class="date-filter" role="group" aria-label="[[week.includedDates]]">
+          <button :aria-pressed="!workdays" @click="workdays = false">[[week.allDays]]</button>
+          <button :aria-pressed="workdays" @click="workdays = true">[[week.weekdays]]</button>
         </div>
       </div>
 
-      <section class="metrics" aria-label="时长概览">
+      <section class="metrics" aria-label="[[week.timeSummary]]">
         <article class="metric panel current">
-          <p><span class="swatch"></span>{{ selectedLabel }}前台停留时长</p>
+          <p><span class="swatch"></span>{{ selectedLabel }}[[day.activeTime]]</p>
           <strong data-testid="current-total">{{ formatDuration(summary.totals.current) }}</strong>
         </article>
         <article class="metric panel previous">
-          <p><span class="swatch"></span>前一周{{ isPartial ? '同期' : '' }}</p>
+          <p><span class="swatch"></span>[[dashboard.previousWeek]]{{ isPartial ? ' '+ '[[week.samePeriod]]' : '' }}</p>
           <strong data-testid="previous-total">{{ formatDuration(summary.totals.previous) }}</strong>
         </article>
         <article class="metric panel change">
-          <p>时长变化</p>
+          <p>[[week.timeChange]]</p>
           <strong v-if="summary.totals.previous" data-testid="week-change">{{ percentChange }}</strong>
-          <strong v-else data-testid="week-change">{{ summary.totals.current ? '无对比基线' : '暂无记录' }}</strong>
-          <small v-if="summary.totals.previous">{{ formatChange(summary.totals.current - summary.totals.previous) }} 前台时长</small>
+          <strong v-else data-testid="week-change">{{ summary.totals.current ? '[[dashboard.noBaseline]]' : '[[widget.noData]]' }}</strong>
+          <small v-if="summary.totals.previous">{{ msg('week.activeTime', { delta: formatChange(summary.totals.current - summary.totals.previous) }) }}</small>
         </article>
       </section>
 
       <div v-if="summary.apps.length" class="report-charts">
         <section class="panel report-card">
           <div class="card-header">
-            <h3>每日前台时长</h3>
+            <h3>[[week.dailyActiveTime]]</h3>
             <div class="chart-legend">
               <span><i class="swatch current"></i>{{ selectedLabel }}</span>
-              <span><i class="swatch previous"></i>前一周</span>
+              <span><i class="swatch previous"></i>[[dashboard.previousWeek]]</span>
             </div>
           </div>
-          <div class="chart" aria-label="按星期对比两周的前台使用时长">
+          <div class="chart" aria-label="[[week.activeTimeByWeekdayForBoth]]">
             <div class="chart-scale" aria-hidden="true">
               <span>{{ formatDuration(dailyMax) }}</span><span>{{ formatDuration(dailyMax / 2) }}</span><span>0</span>
             </div>
@@ -71,16 +71,16 @@
               <span class="day-label" aria-hidden="true">{{ day.name }}</span>
             </button>
           </div>
-          <button v-if="selectedDay !== null" class="secondary" @click="emit('open-day', shiftDay(weekStart, selectedDay))">查看{{ WEEKDAYS[selectedDay] }}的日视图 ↗</button>
+          <button v-if="selectedDay !== null" class="secondary" @click="emit('open-day', shiftDay(weekStart, selectedDay))">{{ msg('week.viewDay', { day: WEEKDAYS[selectedDay] }) }}</button>
         </section>
 
         <section class="panel report-card">
-          <div class="card-header"><h3>分类分布</h3></div>
+          <div class="card-header"><h3>[[week.categories]]</h3></div>
           <ul class="categories">
             <li v-for="category in summary.categories" :key="category.key ?? 'uncategorized'">
               <p>
                 <span><i class="category-dot" :style="{ backgroundColor: categoryColor(category.key) }"></i>{{ categoryName(category.key) }}</span>
-                <span class="category-values" :aria-label="`${selectedLabel} ${formatDuration(category.current)}，前一周 ${formatDuration(category.previous)}`">
+                <span class="category-values" :aria-label="msg('week.categoryComparison', { label: selectedLabel, current: formatDuration(category.current), previous: formatDuration(category.previous) })">
                   {{ formatDuration(category.current) }} <span aria-hidden="true">／</span> {{ formatDuration(category.previous) }}
                 </span>
               </p>
@@ -92,44 +92,44 @@
           </ul>
         </section>
       </div>
-      <p v-else class="report-message panel">这两个统计时段暂无应用记录。</p>
+      <p v-else class="report-message panel">[[week.noAppRecordsForEitherPeriod]]</p>
 
       <WeekInteraction :current-label="selectedLabel" :description="interactionDescription(usageMode, deviceId)" :days="interactionDays" @export="exportInteraction" />
 
       <section v-if="summary.apps.length" class="panel report-card app-card">
         <div class="card-header">
           <div>
-            <h3>应用明细<template v-if="selectedDay !== null"> · {{ WEEKDAYS[selectedDay] }}</template></h3>
-            <p>点击分类可以纠错，历史周报会按新分类显示。</p>
+            <h3>[[week.appDetails]]<template v-if="selectedDay !== null"> · {{ WEEKDAYS[selectedDay] }}</template></h3>
+            <p>[[week.changeCategoryUpdatePastReportsAs]]</p>
           </div>
           <div class="app-filters">
-            <button v-if="selectedDay !== null" class="secondary" @click="selectedDay = null">查看整周</button>
-            <input v-model="search" type="search" aria-label="搜索应用" placeholder="搜索应用">
+            <button v-if="selectedDay !== null" class="secondary" @click="selectedDay = null">[[week.fullWeek]]</button>
+            <input v-model="search" type="search" aria-label="[[day.searchApps]]" placeholder="[[day.searchApps]]">
           </div>
         </div>
         <p v-if="notice" role="status" class="category-notice">{{ notice }}</p>
         <div v-if="filteredApps.length" class="app-grid app-header" aria-hidden="true">
-          <span>应用</span><span>分类</span><span>{{ selectedLabel }}</span><span>前一周</span><span>变化</span>
+          <span>[[day.app]]</span><span>[[week.category]]</span><span>{{ selectedLabel }}</span><span>[[dashboard.previousWeek]]</span><span>[[week.change]]</span>
         </div>
         <ul class="applications">
           <li v-for="application in filteredApps.slice(0, limit)" :key="application.key" class="app-grid app-row">
-            <strong class="app-name">{{ application.app_name }}</strong>
+            <strong class="app-name" translate="no">{{ application.app_name }}</strong>
             <button v-if="application.editable" class="classification" :class="{ manual: application.overridden }"
-              :aria-label="`修改 ${application.app_name} 分类`" @click="editCategory(application)">
-              <span>{{ categoryName(application.category) }}</span><small v-if="application.overridden">手动</small><span aria-hidden="true">⌄</span>
+              :aria-label="msg('week.editCategory', { app: application.app_name })" @click="editCategory(application)">
+              <span>{{ categoryName(application.category) }}</span><small v-if="application.overridden">[[week.manual]]</small><span aria-hidden="true">⌄</span>
             </button>
             <span v-else class="muted">{{ categoryName(application.category) }}</span>
             <span class="amount"><span class="value-label">{{ selectedLabel }}</span>{{ formatDuration(application.current) }}</span>
-            <span class="amount"><span class="value-label">前一周</span>{{ formatDuration(application.previous) }}</span>
-            <span class="amount"><span class="value-label">变化</span>{{ formatChange(application.current - application.previous) }}</span>
+            <span class="amount"><span class="value-label">[[dashboard.previousWeek]]</span>{{ formatDuration(application.previous) }}</span>
+            <span class="amount"><span class="value-label">[[week.change]]</span>{{ formatChange(application.current - application.previous) }}</span>
           </li>
         </ul>
-        <p v-if="!filteredApps.length" class="muted">{{ search.trim() ? '没有匹配的应用。' : '这一天暂无应用记录。' }}</p>
-        <button v-if="filteredApps.length > limit" class="secondary more" @click="limit += 12">显示更多应用</button>
+        <p v-if="!filteredApps.length" class="muted">{{ search.trim() ? '[[week.noMatches]]' : '[[week.noRecords]]' }}</p>
+        <button v-if="filteredApps.length > limit" class="secondary more" @click="limit += 12">[[dashboard.showMoreApps]]</button>
       </section>
 
       <details v-if="wordCloudItems.length" class="panel report-card word-cloud">
-        <summary>{{ selectedLabel }}应用分布词云</summary>
+        <summary>{{ msg('week.appCloud', { label: selectedLabel }) }}</summary>
         <AppWordCloud :items="wordCloudItems" />
       </details>
     </template>
@@ -137,20 +137,20 @@
     <dialog ref="dialog" class="category-dialog panel" aria-labelledby="category-title" @cancel="onCancel" @close="editing = null">
       <form v-if="editing" @submit.prevent="saveCategory">
         <div>
-          <h3 id="category-title">修改应用分类</h3>
+          <h3 id="category-title">[[week.editCategoryTitle]]</h3>
           <p class="edit-name">{{ editing.app_name }}</p>
         </div>
-        <label for="app-category">分类</label>
+        <label for="app-category">[[week.category]]</label>
         <select id="app-category" v-model="choice" :disabled="saving" autofocus>
-          <option value="auto">使用自动分类</option>
-          <option v-for="(meta, key) in report?.categories" :key="key" :value="key">{{ meta.name }}</option>
-          <option value="uncategorized">未分类</option>
+          <option value="auto">[[week.resetCategory]]</option>
+          <option v-for="(meta, key) in report?.categories" :key="key" :value="key">{{ entry('category', String(key), 'name', meta.name) }}</option>
+          <option value="uncategorized">[[week.uncategorized]]</option>
         </select>
-        <p class="muted">设置对这个实例里的同名应用生效，历史奖励不变。</p>
+        <p class="muted">[[week.appliesAppsWithNamePastRewards]]</p>
         <p v-if="saveError" class="save-error" role="alert">{{ saveError }}</p>
         <div class="dialog-actions">
-          <button type="button" class="secondary" :disabled="saving" @click="dialog?.close()">取消</button>
-          <button class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存分类' }}</button>
+          <button type="button" class="secondary" :disabled="saving" @click="dialog?.close()">[[common.cancel]]</button>
+          <button class="primary" :disabled="saving">{{ saving ? '[[wardrobe.saving]]' : '[[week.saveCategory]]' }}</button>
         </div>
       </form>
     </dialog>
@@ -158,6 +158,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg, entry } from '../locale'
 import { computed, nextTick, ref, watch } from 'vue'
 import { api, type UsageMode, type WeeklyComparison } from '../api/client'
 import { formatDuration } from '../utils/colors'
@@ -190,7 +191,7 @@ const saveError = ref('')
 const saving = ref(false)
 
 const isCurrentWeek = computed(() => weekStart.value.getTime() === monday(today.value).getTime())
-const selectedLabel = computed(() => isCurrentWeek.value ? '本周' : '所选周')
+const selectedLabel = computed(() => isCurrentWeek.value ? '[[friends.week]]' : '[[week.selectedWeek]]')
 const summary = computed(() => report.value && summarizeWeek(report.value, workdays.value))
 const isPartial = computed(() => windowUsed.value && windowUsed.value.until < windowUsed.value.bounds[7])
 const includedDays = computed(() => {
@@ -209,7 +210,7 @@ const interactionDays = computed(() => {
 const cutoffLabel = computed(() => {
   if (!windowUsed.value) return ''
   const cutoff = new Date(windowUsed.value.until * 1000)
-  return `${WEEKDAYS[(cutoff.getDay() + 6) % 7]} ${cutoff.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+  return `${WEEKDAYS[(cutoff.getDay() + 6) % 7]} ${cutoff.toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' })}`
 })
 const dailyMax = computed(() => {
   const max = Math.max(1, ...(summary.value?.days ?? []).flatMap(day => [day.current, day.previous]))
@@ -217,7 +218,7 @@ const dailyMax = computed(() => {
   return Math.ceil(max / unit) * unit
 })
 const categoryMax = computed(() => Math.max(1, ...((summary.value?.categories ?? []).flatMap(category => [category.current, category.previous]))))
-const percentFormat = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+const percentFormat = new Intl.NumberFormat(document.documentElement.lang, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
 const percentChange = computed(() => {
   const totals = summary.value?.totals
   return totals?.previous ? percentFormat.format((totals.current - totals.previous) / totals.previous) : ''
@@ -243,7 +244,7 @@ const exportRows = computed(() => {
   const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
   const periods = [
     { label: selectedLabel.value, entries: data.current, bounds: ranges.bounds, until: ranges.until },
-    { label: '前一周', entries: data.previous, bounds: ranges.previousBounds, until: ranges.previousUntil },
+    { label: '[[dashboard.previousWeek]]', entries: data.previous, bounds: ranges.previousBounds, until: ranges.previousUntil },
   ]
   return periods.flatMap(({ label, entries, bounds, until }) => {
     const cutoff = new Date(until * 1000).toISOString()
@@ -261,7 +262,7 @@ function exportWeek(): void {
   if (!windowUsed.value) return
   const date = localDateKey(windowUsed.value.bounds[0])
   downloadUsageCsv(`heartbeat-cat-week-${date}-${props.usageMode}.csv`,
-    ['日期', '对比时段', '统计截止（UTC）', ...SCOPE_HEADERS, '应用', '分类', ...USAGE_HEADERS],
+    ['[[day.date]]', '[[week.comparisonPeriod]]', '[[week.cutoffUtc]]', ...SCOPE_HEADERS, '[[day.app]]', '[[week.category]]', ...USAGE_HEADERS],
     exportRows.value)
 }
 
@@ -271,7 +272,7 @@ function exportInteraction(): void {
   const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
   const periods = [
     { key: 'current', label: selectedLabel.value, bounds: ranges.bounds, until: ranges.until },
-    { key: 'previous', label: '前一周', bounds: ranges.previousBounds, until: ranges.previousUntil },
+    { key: 'previous', label: '[[dashboard.previousWeek]]', bounds: ranges.previousBounds, until: ranges.previousUntil },
   ] as const
   const rows = periods.flatMap(({ key, label, bounds, until }) =>
     interactionDays.value.map((day, index) => [
@@ -279,21 +280,19 @@ function exportInteraction(): void {
     ]),
   )
   downloadUsageCsv(`heartbeat-cat-week-interaction-${localDateKey(ranges.bounds[0])}-${props.usageMode}.csv`,
-    ['日期', '对比时段', '统计截止（UTC）', ...SCOPE_HEADERS, INTERACTION_HEADER], rows)
+    ['[[day.date]]', '[[week.comparisonPeriod]]', '[[week.cutoffUtc]]', ...SCOPE_HEADERS, INTERACTION_HEADER], rows)
 }
 
 const wordCloudItems = computed(() => (summary.value?.apps ?? []).filter(application => application.current)
   .map(application => ({ app_name: application.app_name, total_duration: application.current })))
 
 function dateRange(start: Date): string {
-  const fmt = (date: Date) => date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
-  const end = shiftDay(start, 6)
-  const endYear = start.getFullYear() === end.getFullYear() ? '' : `${end.getFullYear()}年`
-  return `${start.getFullYear()}年${fmt(start)} – ${endYear}${fmt(end)}`
+  const fmt = new Intl.DateTimeFormat(document.documentElement.lang, { year: 'numeric', month: 'short', day: 'numeric' })
+  return fmt.format(start) + ' – ' + fmt.format(shiftDay(start, 6))
 }
 
 function categoryName(key: string | null): string {
-  return key ? report.value?.categories[key]?.name ?? '未分类' : '未分类'
+  return key ? entry('category', key, 'name', report.value?.categories[key]?.name ?? '[[week.uncategorized]]') : '[[week.uncategorized]]'
 }
 
 function categoryColor(key: string | null): string {
@@ -305,13 +304,13 @@ function barSize(seconds: number, maximum: number): string {
 }
 
 function formatChange(delta: number): string {
-  if (!delta) return '持平'
+  if (!delta) return '[[week.unchanged]]'
   return `${delta > 0 ? '+' : '−'}${formatDuration(Math.abs(delta))}`
 }
 
 function dayDescription(day: { name: string; current: number; previous: number }, index: number): string {
-  return index >= includedDays.value ? `${day.name}还未纳入统计`
-    : `${day.name}，${selectedLabel.value} ${formatDuration(day.current)}，前一周 ${formatDuration(day.previous)}`
+  return index >= includedDays.value ? msg('week.excluded', { day: day.name })
+    : msg('week.dayComparison', { day: day.name, label: selectedLabel.value, current: formatDuration(day.current), previous: formatDuration(day.previous) })
 }
 
 function selectDay(index: number): void {
@@ -336,7 +335,7 @@ async function load(): Promise<void> {
     report.value = response
     windowUsed.value = ranges
   } catch {
-    if (id === request) error.value = '周报加载失败，请稍后重试。'
+    if (id === request) error.value = '[[week.loadFailed]]'
   } finally {
     if (id === request) loading.value = false
   }
@@ -366,11 +365,11 @@ async function saveCategory(): Promise<void> {
         item.key === saved.key ? { ...saved, app_name: item.app_name } : item)
     }
     notice.value = saved.overridden
-      ? `${application.app_name} 已归入「${categoryName(saved.category)}」。`
-      : `${application.app_name} 已恢复自动分类。`
+      ? msg('week.categorySaved', { app: application.app_name, category: categoryName(saved.category) })
+      : msg('week.autoCategory', { app: application.app_name })
     dialog.value?.close()
   } catch {
-    saveError.value = '分类未能保存，请重试。'
+    saveError.value = '[[week.saveCategoryFailed]]'
   } finally {
     saving.value = false
   }

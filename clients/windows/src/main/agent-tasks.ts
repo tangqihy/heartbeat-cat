@@ -42,7 +42,7 @@ export class Tasks {
     const steps=(fresh?0:old?.steps??0)+(action==='step'?1:0)
     const row:Task={provider,session,steps,stepId:e.stepId??(fresh?undefined:old?.stepId),turn:turn||(!fresh&&old?.turn)||'',
       thread:e.thread||old?.thread,name:e.name||old?.name,activity:e.activity||(fresh?undefined:old?.activity),
-      project:e.project.replace(/[\x00-\x1f\u202a-\u202e]/g,'').slice(0,64)||old?.project||'本地项目',
+      project:e.project.replace(/[\x00-\x1f\u202a-\u202e]/g,'').slice(0,64)||old?.project||'[[agents.localProject]]',
       start:fresh?now:old?.start??now,updated:now,status}
     this.rows.set(key,row)
     if(this.rows.size>128)this.rows.delete(this.rows.keys().next().value!)

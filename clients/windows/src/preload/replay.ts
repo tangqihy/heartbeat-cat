@@ -13,3 +13,7 @@ contextBridge.exposeInMainWorld('replay', {
   changed: (cb: (state:unknown,updated:boolean)=>void) =>
     ipc.on('replay-update',(_,state,updated)=>cb(state,updated)),
 })
+
+contextBridge.exposeInMainWorld('onCatLanguage', (apply: (lang: string) => void) => {
+  ipc.on('cat-language', (_, lang) => apply(lang))
+})

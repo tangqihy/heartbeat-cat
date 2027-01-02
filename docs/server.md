@@ -415,7 +415,7 @@ A: 检查客户端 `API_KEY` 是否与服务端 `.env` 中一致，注意大小�
 
 Windows 独立版和 Steam 版在构建时读取 HEARTBEAT_PET_SERVICE_ORIGIN，只允许 HTTPS 源地址。发布工作流使用同名仓库变量。未设置时发行包关闭照片上传。开发版默认访问本机 3000 端口。玩家无需提供服务凭据。
 
-服务器配置 API_KEY 和 HEARTBEAT_PET_IMAGE_API_KEY，默认使用 gpt-image-2.6-sunburst，可用 HEARTBEAT_PET_IMAGE_MODEL 切换模型。部署工作流读取主机 ~/heartbeat-cat/pet-images.env 中的图片服务变量。模板存放在 server/assets/golden.png。服务器固定两次编辑的顺序、提示词和模板，只接收照片，不将照片或结果写入数据库。
+服务器配置 API_KEY 和 HEARTBEAT_PET_IMAGE_API_KEY，默认使用 gpt-image-2.6-sunburst，可用 HEARTBEAT_PET_IMAGE_MODEL 切换模型。部署工作流读取主机 ~/heartbeat-cat/pet-images.env 中的图片服务变量。模板存放在 server/assets/golden.png。服务器固定两次编辑的顺序、提示词和模板，只接收照片，不将照片或结果写入数据库。第一张参考图只约束像素风格与构图，第二张是用户照片，须保留左右花色、鼻梁、下巴、眼色及毛长，并排除吊牌等饰品。第二次只生成闭眼姿态。在线形象以独立图片保存，不编码为捏脸形象码。
 
 HEARTBEAT_PET_DESKTOP_DAILY_LIMIT 默认为 0。设为正整数会开放匿名 POST /api/desktop/pet-images，任何人均可消耗这一共享额度。按 UTC 日期在 SQLite 中计数，每次尝试预扣 1 次，含最多两次模型调用，失败不返还。额度不代表 Steam 购买验证。正式运营前根据需要在入口增加身份校验和限流。已有 /api/pet-images 始终需要服务端 API_KEY，不使用桌面共享额度。
 

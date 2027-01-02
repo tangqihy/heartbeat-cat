@@ -4,8 +4,10 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-COPY clients/windows/src/renderer/bongo-cat /app/clients/windows/src/renderer/bongo-cat
-COPY clients/windows/src/renderer/branding /app/clients/windows/src/renderer/branding
+COPY clients/windows/src /app/clients/windows/src
+COPY shared/data /app/shared/data
+COPY locales /app/locales
+COPY scripts/i18n.cjs /app/scripts/i18n.cjs
 RUN npm run build
 
 # --- Stage 2: Build server ---

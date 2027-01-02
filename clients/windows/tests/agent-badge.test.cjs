@@ -1,3 +1,5 @@
+const locale = require('../src/renderer/i18n/language.js')
+const catI18n = { ...locale, t: (key, args) => locale.translate(key, 'zh', args) }
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
@@ -13,7 +15,8 @@ function setup(preview=false){
   let receive
   vm.runInNewContext(script,{
     document:{getElementById:()=>badge},
-    window:{heartbeatAPI:{onAgentBadge:cb=>{receive=cb},openAgents:ref=>opened.push(ref)}},
+    catI18n,
+    window:{addEventListener(){},heartbeatAPI:{onAgentBadge:cb=>{receive=cb},openAgents:ref=>opened.push(ref)}},
     petWrapper,isPixelCat:()=>true,animateAgentEvent:kind=>motions.push(kind),
     petTrial:{pet:()=>preview&&motions.push('pet'),click:()=>preview&&motions.push('click')},
     setTimeout(fn){const t={fn};timers.add(t);return t},

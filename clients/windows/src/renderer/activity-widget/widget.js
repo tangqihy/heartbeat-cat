@@ -5,8 +5,18 @@ const chart = byId('hours')
 const apps = byId('apps')
 const empty = byId('empty')
 
-const number = new Intl.NumberFormat('zh-CN')
-const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
+let number, date
+function formatActivity() {
+  const locale = document.documentElement.lang
+  number = new Intl.NumberFormat(locale)
+  date = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', weekday: 'short' })
+}
+formatActivity()
+window.addEventListener('cat-locale-changed', () => {
+  formatActivity()
+  showCapture(captureState)
+  refresh()
+})
 const colors = ['#cc7962', '#85a37e', '#c49763']
 
 let lastSnapshot
@@ -33,7 +43,7 @@ function inspectHour(hour) {
   const text = hours[index].element.title
   hours.forEach(({ element }, i) => element.classList.toggle('inspecting', i === hour))
   byId('hour-detail').textContent = hour === null && !chart.dataset.hasUsage ? '' :
-    (hour === null ? '高峰 ' : '') + text
+    (hour === null ? '[[widget.peak]] ' : '') + text
   chart.setAttribute('aria-valuenow', String(index))
   chart.setAttribute('aria-valuetext', text)
 }
@@ -51,15 +61,15 @@ chart.addEventListener('keydown', event => {
 })
 
 function timeParts(seconds) {
-  if (seconds < 60) return [[seconds, '秒']]
+  if (seconds < 60) return [[seconds, '[[widget.sec]]']]
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return [[minutes, '分钟']]
-  if (minutes % 60 === 0) return [[minutes / 60, '小时']]
-  return [[Math.floor(minutes / 60), '小时'], [minutes % 60, '分']]
+  if (minutes < 60) return [[minutes, '[[focus.min]]']]
+  if (minutes % 60 === 0) return [[minutes / 60, '[[widget.hr]]']]
+  return [[Math.floor(minutes / 60), '[[widget.hr]]'], [minutes % 60, '[[widget.min]]']]
 }
 
 function describeTime(seconds) {
-  return timeParts(seconds).map(([value, unit]) => `${number.format(value)}${unit}`).join(' ')
+  return timeParts(seconds).map(([value, unit]) => `${number.format(value)}${catI18n.t(unit)}`).join(' ')
 }
 
 function showHero(total) {
@@ -79,7 +89,7 @@ function showHero(total) {
 
 function showPin(pinned) {
   pin.setAttribute('aria-pressed', String(pinned))
-  pin.title = pinned ? '取消置顶' : '置顶挂件'
+  pin.title = pinned ? '[[widget.unpin]]' : '[[widget.pinWidget]]'
   pin.setAttribute('aria-label', pin.title)
   pin.disabled = false
 }
@@ -87,7 +97,7 @@ function showPin(pinned) {
 function showStatus(status, text) {
   byId('status').dataset.state = status
   const compactLabel = byId('compact-sync')
-  compactLabel.textContent = status === 'unauthorized' ? '密钥无效' : status === 'offline' ? '离线' : ''
+  compactLabel.textContent = status === 'unauthorized' ? '[[widget.invalidKey]]' : status === 'offline' ? '[[widget.offline]]' : ''
   const label = byId('status-text')
   if (label.textContent !== text) label.textContent = text
 }
@@ -99,7 +109,8 @@ function showActivity(snapshot, status = 'waiting') {
   const max = Math.max(3600, ...values)
   const currentHour = snapshot ? new Date(snapshot.observedAt * 1000).getHours() : now.getHours()
   byId('day').textContent = date.format(localDate)
-  byId('device').textContent = snapshot?.device || '本机活动'
+  byId('device').translate = !snapshot?.device
+  byId('device').textContent = snapshot?.device || '[[widget.activity]]'
   byId('device').title = snapshot?.device || ''
   const hasUsage = snapshot?.total !== undefined
   showHero(snapshot?.total)
@@ -110,7 +121,7 @@ function showActivity(snapshot, status = 'waiting') {
     const seconds = values[hour] || 0
     element.classList.toggle('future', hour > currentHour && !seconds)
     element.classList.toggle('current', hour === currentHour)
-    element.title = `${String(hour).padStart(2, '0')}:00 · ${hasUsage ? describeTime(seconds) : '暂无记录'}`
+    element.title = `${String(hour).padStart(2, '0')}:00 · ${hasUsage ? describeTime(seconds) : '[[widget.noData]]'}`
     fill.style.setProperty('--height', `${seconds ? Math.max(6, seconds * 100 / max) : 0}%`)
   }
   const peak = Math.max(0, ...values)
@@ -133,10 +144,10 @@ function showActivity(snapshot, status = 'waiting') {
   empty.hidden = !apps.hidden
   if (!empty.hidden) {
     const messages = {
-      waiting: ['正在连接', '正在获取今天的使用记录。'],
-      ready: ['今日还没有记录', '切换到任意应用，等待客户端送达两次心跳。'],
-      offline: ['无法连接服务器', '确认服务已启动后，点击底部状态重试。'],
-      unauthorized: ['需要更新 API Key', '从系统托盘打开设置，填写服务器密钥。'],
+      waiting: ['[[widget.connecting]]', '[[widget.loadingToday]]'],
+      ready: ['[[widget.noActivityYet]]', '[[widget.useAnotherAppForTwoHeartbeats]]'],
+      offline: ['[[widget.connectionFailed]]', '[[widget.checkServerThenClickStatusRetry]]'],
+      unauthorized: ['[[widget.updateApiKey]]', '[[widget.enterServerKeyInTraySettings]]'],
     }
     const [title, details] = messages[status]
     byId('empty-heading').textContent = title
@@ -161,17 +172,17 @@ async function refresh() {
     case 'ready':
       lastSnapshot = view
       showActivity(view, 'ready')
-      showStatus('ready', '已同步')
+      showStatus('ready', '[[widget.synced]]')
       break
     case 'unauthorized':
       lastSnapshot = undefined
       showActivity(view, 'unauthorized')
-      showStatus('unauthorized', '密钥无效')
+      showStatus('unauthorized', '[[widget.invalidKey]]')
       break
     case 'offline': {
       const sameDay = lastSnapshot && new Date(lastSnapshot.day * 1000).toDateString() === new Date().toDateString()
       showActivity(sameDay ? lastSnapshot : view.day ? view : undefined, 'offline')
-      showStatus('offline', sameDay ? '离线 · 上次同步' : '离线 · 点击重试')
+      showStatus('offline', sameDay ? '[[widget.offlineLastSync]]' : '[[widget.offlineRetry]]')
       break
     }
   }
@@ -196,7 +207,7 @@ function showMode(next) {
   compact = next
   document.querySelector('.widget').classList.toggle('compact', next)
   mode.setAttribute('aria-pressed', String(next))
-  mode.title = next ? '展开挂件' : '切换紧凑模式'
+  mode.title = next ? '[[widget.expand]]' : '[[widget.toggleCompactView]]'
   mode.setAttribute('aria-label', mode.title)
   mode.querySelector('span').textContent = next ? '+' : '−'
 }
@@ -207,17 +218,18 @@ function showCapture(state) {
   const privacy = byId('privacy')
   const label = byId('capture-status')
   const descriptions = {
-    tracking: state.activeApp ? '采集中 · ' + state.activeApp : '正在采集',
-    paused: '隐私暂停',
-    locked: '锁屏 · 暂停采集',
-    suspended: '休眠 · 暂停采集',
-    idle: '空闲 · 暂停采集',
-    'no-foreground': '等待识别前台应用',
+    tracking: state.activeApp ? catI18n.t('settings.recording') + ' · ' + state.activeApp : '[[widget.recording]]',
+    paused: '[[settings.privacyPause]]',
+    locked: '[[widget.lockedPaused]]',
+    suspended: '[[widget.asleepPaused]]',
+    idle: '[[widget.idlePaused]]',
+    'no-foreground': '[[widget.waitingForApp]]',
   }
   const text = state.status === 'paused' && typeof state.pauseUntil === 'number'
-    ? `隐私暂停至 ${new Date(state.pauseUntil).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+    ? catI18n.msg('widget.pausedUntil', { time: new Date(state.pauseUntil).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' }) })
     : descriptions[state.status]
   if (label.textContent !== text) label.textContent = text
+  label.translate = !(state.status === 'tracking' && state.activeApp)
   label.dataset.state = state.status
   label.title = text
   privacy.dataset.paused = String(state.status === 'paused')
@@ -247,7 +259,7 @@ byId('dashboard').addEventListener('click', async () => {
   } catch {
     // Report failures in the status area.
   }
-  showStatus('offline', '无法打开看板')
+  showStatus('offline', '[[widget.dashboardFailed]]')
 })
 
 document.addEventListener('keydown', event => {
@@ -259,7 +271,7 @@ document.addEventListener('keydown', event => {
 api.onSourceChanged(() => {
   lastSnapshot = undefined
   showActivity()
-  showStatus('waiting', '正在连接')
+  showStatus('waiting', '[[widget.connecting]]')
   void refresh()
 })
 

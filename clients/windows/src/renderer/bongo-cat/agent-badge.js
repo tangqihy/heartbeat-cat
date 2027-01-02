@@ -1,18 +1,19 @@
 ;(()=>{
   const badge=document.getElementById('agentBadge')
   const names={codex:'Codex',cursor:'Cursor',claude:'Claude Code',deepseek:'DeepSeek'}
-  const labels={waiting:'等待授权',done:'本轮完成',failed:'出错',cancelled:'已停止'}
+  const labels={waiting:'[[pet.approvalNeeded]]',done:'[[pet.turnComplete]]',failed:'[[pet.error]]',cancelled:'[[pet.stopped]]'}
   let latest,notice,timer
   let queue=[]
   function update(){
     const {count,waiting,single}=latest
-    const running=single?(names[single.provider]||'AI')+' · '+(single.steps?'已执行 '+single.steps+' 步':'运行中'):count+' 个任务运行中'
-    badge.title=(notice?notice.ref:latest.waitingRef)?'打开 Codex 会话':'查看 AI 任务'
+    const running=single?(names[single.provider]||'AI')+' · '+(single.steps?catI18n.t('agents.stepCount', { count: single.steps }):'[[pet.running]]'):catI18n.t('agents.runningCount', { count })
+    badge.title=(notice?notice.ref:latest.waitingRef)?'[[pet.openCodexSession]]':'[[pet.viewAiTasks]]'
     badge.hidden=!notice&&!count
     badge.dataset.kind=notice?.status||(waiting?'waiting':'running')
-    badge.textContent=notice?(names[notice.provider]||notice.name?.slice(0,10)||notice.provider.slice(0,10))+' · '+(notice.session.startsWith('demo')?'试播':notice.session.slice(0,5))+' '+labels[notice.status]:
-      waiting?waiting+' 待授权 · '+(count-waiting)+' 运行':running
+    badge.textContent=notice?(names[notice.provider]||notice.name?.slice(0,10)||notice.provider.slice(0,10))+' · '+(notice.session.startsWith('demo')?catI18n.t('pet.demo'):notice.session.slice(0,5))+' '+catI18n.t(labels[notice.status]):
+      waiting?catI18n.t('agents.waitingCount', { waiting, running: count-waiting }):running
   }
+  window.addEventListener('cat-locale-changed',()=>{ if(latest)update() })
   function next(){
     notice=queue.shift()
     update()

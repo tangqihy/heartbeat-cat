@@ -1,24 +1,24 @@
 <template>
   <div class="stats-view">
-    <p v-if="!userId" class="empty-msg">请输入 User ID 以查看统计</p>
+    <p v-if="!userId" class="empty-msg">[[stats.enterUserIdForStats]]</p>
 
     <template v-else>
-      <div class="loading" v-if="loading">加载中…</div>
+      <div class="loading" v-if="loading">[[common.loading]]</div>
       <div class="error" v-else-if="error">{{ error }}</div>
 
       <template v-else>
         <!-- Heatmap -->
         <section class="section">
-          <h2 class="section-title">键盘活动热力图</h2>
+          <h2 class="section-title">[[stats.keystrokeHeatmap]]</h2>
           <div class="heatmap-wrap">
             <div class="heatmap-months">
               <span v-for="(m, i) in monthLabels" :key="i" class="month-label" :style="{ left: m.left + '%' }">{{ m.name }}</span>
             </div>
             <div class="heatmap-grid">
               <div class="heatmap-legend">
-                <span>少</span>
+                <span>[[stats.less]]</span>
                 <span v-for="c in heatColors" :key="c" class="legend-cell" :style="{ background: c }"></span>
-                <span>多</span>
+                <span>[[stats.more]]</span>
               </div>
               <div class="heatmap-cells">
                 <div
@@ -27,7 +27,7 @@
                   class="cell"
                   :class="{ empty: !cell.count }"
                   :style="{ background: cell.color }"
-                  :title="`${cell.date}\n键盘 ${cell.keyboard_count || 0}  鼠标 ${cell.mouse_count || 0}`"
+                  :title="msg('stats.activityHint', { day:cell.date, keys:cell.keyboard_count || 0, clicks:cell.mouse_count || 0 })"
                 />
               </div>
             </div>
@@ -36,39 +36,39 @@
 
         <!-- Input Trend Chart -->
         <section class="section">
-          <h2 class="section-title">输入趋势（近 30 天）</h2>
+          <h2 class="section-title">[[stats.inputLast30Days]]</h2>
           <div class="chart-box">
-            <div class="empty" v-if="!inputTrend.length">暂无数据</div>
+            <div class="empty" v-if="!inputTrend.length">[[dashboard.noData]]</div>
             <v-chart v-else :option="inputTrendOption" autoresize style="height: 280px" />
           </div>
         </section>
 
         <!-- 总时长（不含锁屏） -->
         <div class="stats-summary" v-if="appUsageNoLock.length">
-          <span class="stats-total">今日总时长 <b>{{ formatDuration(totalDurationNoLock) }}</b> <span class="stat-hint">(不含锁屏)</span></span>
+          <span class="stats-total">[[stats.timeToday]] <b>{{ formatDuration(totalDurationNoLock) }}</b> <span class="stat-hint">[[stats.exclLock]]</span></span>
         </div>
 
         <!-- App Usage Pie Chart（不含锁屏） -->
         <section class="section">
-          <h2 class="section-title">今日应用使用（不含锁屏）</h2>
+          <h2 class="section-title">[[stats.appsTodayExclLock]]</h2>
           <div class="chart-box">
-            <div class="empty" v-if="!appUsageNoLock.length">暂无数据</div>
+            <div class="empty" v-if="!appUsageNoLock.length">[[dashboard.noData]]</div>
             <v-chart v-else :option="appUsageOption" autoresize style="height: 300px" />
           </div>
         </section>
 
         <!-- App Word Cloud（不含锁屏） -->
         <section class="section">
-          <h2 class="section-title">应用使用 文字云</h2>
+          <h2 class="section-title">[[stats.appCloud]]</h2>
           <div class="chart-box word-cloud-box">
-            <div class="empty" v-if="!appUsageNoLock.length">暂无数据</div>
+            <div class="empty" v-if="!appUsageNoLock.length">[[dashboard.noData]]</div>
             <AppWordCloud v-else :items="appUsageNoLock" />
           </div>
         </section>
 
         <!-- Resource distribution -->
         <section class="section" v-if="hasResources">
-          <h2 class="section-title">五元素资源</h2>
+          <h2 class="section-title">[[wardrobe.fiveElements]]</h2>
           <div class="resource-cards">
             <div
               v-for="r in resourceList"
@@ -88,14 +88,14 @@
 
         <!-- Intensity metrics -->
         <section class="section" v-if="intensityData.length">
-          <h2 class="section-title">今日活动强度</h2>
+          <h2 class="section-title">[[stats.intensityToday]]</h2>
           <div class="intensity-cards">
             <div v-for="m in intensityData" :key="m.category" class="intensity-card">
               <div class="int-cat">{{ catNames[m.category] || m.category }}</div>
               <div class="int-row"><span class="int-label">APM</span><span class="int-val">{{ m.apm }}</span></div>
-              <div class="int-row"><span class="int-label">专注比</span><span class="int-val">{{ (m.focus_ratio * 100).toFixed(0) }}%</span></div>
-              <div class="int-row"><span class="int-label">多样性</span><span class="int-val">{{ m.diversity }} 应用</span></div>
-              <div class="int-bonus">品质加成 +{{ m.quality_bonus }}%</div>
+              <div class="int-row"><span class="int-label">[[stats.focusRatio]]</span><span class="int-val">{{ (m.focus_ratio * 100).toFixed(0) }}%</span></div>
+              <div class="int-row"><span class="int-label">[[stats.variety]]</span><span class="int-val">{{ m.diversity }} [[day.app]]</span></div>
+              <div class="int-bonus">{{ msg('wardrobe.qualityBonus', { bonus: m.quality_bonus }) }}</div>
             </div>
           </div>
         </section>
@@ -105,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import { t, msg } from '../locale'
 import { ref, computed, watch } from 'vue'
 import { gameIcon } from '../utils/game-icons'
 import { chartTheme } from '../utils/chart-theme'
@@ -124,15 +125,15 @@ const resources = ref<ResourceInfo | null>(null)
 const intensityData = ref<CategoryIntensity[]>([])
 
 const catNames: Record<string, string> = {
-  office: '办公', devtool: '工具', game: '游戏', browser: '浏览器', chat: '聊天',
+  office: '[[category.office.name]]', devtool: '[[category.devtool.name]]', game: '[[category.game.name]]', browser: '[[category.browser.name]]', chat: '[[category.chat.name]]',
 }
 
 const RESOURCE_DEFS: Record<string, { name: string; color: string }> = {
-  order_crystal: { name: '秩序晶体', color: '#42a5f5' },
-  creation_shard: { name: '创造结晶', color: '#ab47bc' },
-  passion_spark: { name: '激情火花', color: '#ef5350' },
-  info_fragment: { name: '信息碎片', color: '#66bb6a' },
-  social_spark: { name: '社交火花', color: '#ffa726' },
+  order_crystal: { name: '[[catalyst.order_crystal.name]]', color: '#42a5f5' },
+  creation_shard: { name: '[[catalyst.creation_shard.name]]', color: '#ab47bc' },
+  passion_spark: { name: '[[catalyst.passion_spark.name]]', color: '#ef5350' },
+  info_fragment: { name: '[[catalyst.info_fragment.name]]', color: '#66bb6a' },
+  social_spark: { name: '[[catalyst.social_spark.name]]', color: '#ffa726' },
 }
 
 const hasResources = computed(() => resources.value && Object.values(resources.value).some(v => v > 0))
@@ -229,7 +230,7 @@ const monthLabels = computed(() => {
   for (let c = 0; c < 52; c++) {
     const d = new Date()
     d.setDate(d.getDate() - (52 - c) * 7)
-    const m = `${d.getMonth() + 1}月`
+    const m = d.toLocaleDateString(document.documentElement.lang, { month: 'short' })
     if (!monthSet.has(m)) {
       monthSet.add(m)
       labels.push({ name: m, left: (c / 52) * 100 })
@@ -251,11 +252,11 @@ const inputTrendOption = computed(() => {
       formatter: (params: any[]) => {
         const idx = params?.[0]?.dataIndex
         if (idx == null) return ''
-        return `${dates[idx]}\n键盘 ${kb[idx].toLocaleString()}\n鼠标 ${ms[idx].toLocaleString()}`
+        return t('stats.activityHint', { day: dates[idx], keys: kb[idx].toLocaleString(), clicks: ms[idx].toLocaleString() })
       },
     },
     legend: {
-      data: ['键盘', '鼠标'],
+      data: [t('common.keyboard'), t('common.mouse')],
       bottom: 0,
       textStyle: { color: chartTheme().axis, fontSize: 11 },
     },
@@ -271,8 +272,8 @@ const inputTrendOption = computed(() => {
       splitLine: { lineStyle: { color: chartTheme().grid } },
     },
     series: [
-      { name: '键盘', type: 'line', data: kb, smooth: true, itemStyle: { color: chartTheme().sage }, lineStyle: { color: chartTheme().sage } },
-      { name: '鼠标', type: 'line', data: ms, smooth: true, itemStyle: { color: chartTheme().coral }, lineStyle: { color: chartTheme().coral } },
+      { name: t('common.keyboard'), type: 'line', data: kb, smooth: true, itemStyle: { color: chartTheme().sage }, lineStyle: { color: chartTheme().sage } },
+      { name: t('common.mouse'), type: 'line', data: ms, smooth: true, itemStyle: { color: chartTheme().coral }, lineStyle: { color: chartTheme().coral } },
     ],
   }
 })
@@ -337,7 +338,7 @@ async function load(): Promise<void> {
     intensityData.value = intensity?.metrics ?? []
   } catch (e) {
     console.error(e)
-    error.value = '加载失败，请稍后重试'
+    error.value = '[[achievement.loadFailedTryAgain]]'
     heatmapData.value = []
     inputTrend.value = []
     appUsage.value = []

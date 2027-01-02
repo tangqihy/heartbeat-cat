@@ -2,56 +2,56 @@
   <div class="day-view">
     <div class="toolbar">
       <div class="navigator">
-        <button class="secondary" aria-label="前一天" @click="changeDay(-1)">‹</button>
-        <input type="date" aria-label="选择日期" :value="localDateKey(dayStart)" :max="localDateKey(today.getTime()/1000)" @change="pickDay">
-        <button class="secondary" aria-label="后一天" @click="changeDay(1)" :disabled="isToday">›</button>
-        <button class="secondary" @click="cursor = today" :disabled="isToday">今天</button>
+        <button class="secondary" aria-label="[[day.previousDay]]" @click="changeDay(-1)">‹</button>
+        <input type="date" aria-label="[[day.selectDate]]" :value="localDateKey(dayStart)" :max="localDateKey(today.getTime()/1000)" @change="pickDay">
+        <button class="secondary" aria-label="[[day.nextDay]]" @click="changeDay(1)" :disabled="isToday">›</button>
+        <button class="secondary" @click="cursor = today" :disabled="isToday">[[common.today]]</button>
       </div>
       <div class="exports">
-        <button class="secondary" :disabled="loading || !!error || !summary.length" @click="exportDay">导出 CSV</button>
-        <button class="secondary" :disabled="loading || !!error || interactionMinutes === null" @click="exportInteraction">导出交互 CSV</button>
+        <button class="secondary" :disabled="loading || !!error || !summary.length" @click="exportDay">[[day.exportCsv]]</button>
+        <button class="secondary" :disabled="loading || !!error || interactionMinutes === null" @click="exportInteraction">[[dashboard.exportInputCsv]]</button>
       </div>
     </div>
-    <div class="loading" v-if="loading" role="status">正在加载活动…</div>
-    <div class="error" v-else-if="error" role="alert">{{ error }} <button class="secondary" @click="load">重试</button></div>
+    <div class="loading" v-if="loading" role="status">[[day.loadingActivity]]</div>
+    <div class="error" v-else-if="error" role="alert">{{ error }} <button class="secondary" @click="load">[[common.retry]]</button></div>
     <template v-else>
-      <section class="stats panel" aria-label="每日概览">
+      <section class="stats panel" aria-label="[[day.dayAtGlance]]">
         <div class="stat">
-          <h2>前台停留时长</h2><strong>{{ formatDuration(totalDurationNoLock) }}</strong>
-          <small>已排除锁屏</small>
+          <h2>[[day.activeTime]]</h2><strong>{{ formatDuration(totalDurationNoLock) }}</strong>
+          <small>[[day.excludesLockTime]]</small>
         </div>
         <div class="stat">
-          <h2>交互时长</h2><strong data-testid="day-interaction">{{ interactionMinutes === null ? '—' : interactionMinutes + ' 分钟' }}</strong>
-          <small>{{ interactionMinutes === null ? '暂无分钟级记录' : '有键鼠输入的分钟' }}</small>
+          <h2>[[dashboard.interactionTime]]</h2><strong data-testid="day-interaction">{{ interactionMinutes === null ? '—' : interactionMinutes + ' [[focus.min]]' }}</strong>
+          <small>{{ interactionMinutes === null ? '[[dashboard.noMinuteData]]' : '[[dashboard.minutesWithInput]]' }}</small>
         </div>
         <div class="stat">
-          <h2>使用过的应用</h2><strong>{{ recordedApps.length }}</strong>
-          <small>按应用名合并</small>
+          <h2>[[day.appsUsed]]</h2><strong>{{ recordedApps.length }}</strong>
+          <small>[[day.groupedByName]]</small>
         </div>
         <div class="stat">
-          <h2>使用最多</h2><strong :class="{ long: (top?.app_name.length ?? 0) > 9 }" :title="top?.app_name">{{ top?.app_name ?? '—' }}</strong>
-          <small>{{ top ? formatDuration(top.total_duration) : '暂无记录' }}</small>
+          <h2>[[day.mostUsed]]</h2><strong translate="no" :class="{ long: (top?.app_name.length ?? 0) > 9 }" :title="top?.app_name">{{ top?.app_name ?? '—' }}</strong>
+          <small>{{ top ? formatDuration(top.total_duration) : '[[widget.noData]]' }}</small>
         </div>
         <div class="window" aria-hidden="true"><img :src="golden" alt=""><img :src="bobtail" alt=""></div>
       </section>
       <details class="rules">
-        <summary>统计说明</summary>
+        <summary>[[day.aboutTheseStats]]</summary>
         <p>{{ usageDescription(usageMode, deviceId) }}</p>
         <p>{{ interactionDescription(usageMode, deviceId) }}</p>
       </details>
       <section v-if="!sessions.length" class="panel empty-day">
-        <h2>这一天暂无前台停留记录</h2>
-        <p>桌面客户端连续发送两次心跳后，时长就会显示。iOS 会在关闭应用后记录时长。</p>
-        <button class="secondary" @click="load">刷新记录</button>
+        <h2>[[day.noAppActivityForDay]]</h2>
+        <p>[[day.timeAppearsAfterTwoDesktopHeartbeats]]</p>
+        <button class="secondary" @click="load">[[widget.refresh]]</button>
       </section>
       <template v-else>
         <section class="section panel">
           <div class="heading">
-            <h2>活动时间线</h2>
-            <button v-if="selected" class="clear" @click="selected = ''">取消高亮 · {{ selected }} ×</button>
-            <small v-else>按设备显示 · 当地时间</small>
+            <h2>[[day.timeline]]</h2>
+            <button v-if="selected" class="clear" @click="selected = ''">{{ msg('day.clearHighlight', { app: selected }) }}</button>
+            <small v-else>[[day.byDeviceLocalTime]]</small>
           </div>
-          <p v-if="usageMode === 'deduplicated'" class="timeline-note">时间线保留各设备的原始活动，输入次数按各设备实测值相加。</p>
+          <p v-if="usageMode === 'deduplicated'" class="timeline-note">[[day.timelineShowsOriginalDeviceActivityInputs]]</p>
           <div :style="{ height: timelineHeight }">
             <TimelineChart :sessions="sessions" :devices="devices" :day-start="dayStart" :day-end="dayEnd" :highlight="selected" />
           </div>
@@ -59,28 +59,28 @@
         <div class="columns">
           <section class="section panel">
             <div class="heading">
-              <h2>应用排行</h2>
-              <input type="search" v-model="search" aria-label="搜索应用" placeholder="搜索应用">
+              <h2>[[day.appRanking]]</h2>
+              <input type="search" v-model="search" aria-label="[[day.searchApps]]" placeholder="[[day.searchApps]]">
             </div>
-            <p class="hint" role="status">{{ selected ? '时间线已高亮 ' + selected + '，再次点击取消' : '点击应用，在时间线上高亮使用时段' }}</p>
+            <p class="hint" role="status">{{ selected ? msg('day.highlighted', { app: selected }) : '[[dashboard.selectAppHighlightOnTimeline]]' }}</p>
             <div class="rankings">
               <button v-for="row in filtered" :key="row.app_name" :aria-pressed="selected === row.app_name"
                 @click="selected = selected === row.app_name ? '' : row.app_name">
-                <span :title="row.app_name">{{ row.app_name }}</span>
+                <span translate="no" :title="row.app_name">{{ row.app_name }}</span>
                 <b>{{ formatDuration(row.total_duration) }}</b>
                 <small>{{ Math.round(row.total_duration * 100 / totalDurationNoLock) }}%</small>
                 <i><i :style="{ width: row.total_duration * 100 / totalDurationNoLock + '%', background: getAppColor(row.app_name) }"></i></i>
               </button>
-              <p v-if="!filtered.length">没有匹配的应用</p>
+              <p v-if="!filtered.length">[[day.noMatchingApps]]</p>
             </div>
           </section>
           <section class="section panel">
-            <div class="heading"><h2>输入活动</h2><small>按小时分布</small></div>
+            <div class="heading"><h2>[[day.inputActivity]]</h2><small>[[day.byHour]]</small></div>
             <InputStats :sessions="inputSessions" :day-start="dayStart" :day-end="dayEnd" />
           </section>
         </div>
         <details class="section panel" v-if="recordedApps.length">
-          <summary>应用词云</summary>
+          <summary>[[day.appCloud]]</summary>
           <AppWordCloud :items="recordedApps" />
         </details>
       </template>
@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { msg } from '../locale'
 import { ref, computed, watch } from 'vue'
 import { api, type Device, type UsageSummary, type Session, type UsageMode } from '../api/client'
 import { excludeLockScreen, formatDuration, getAppColor } from '../utils/colors'
@@ -157,7 +158,7 @@ async function load(): Promise<void> {
     interactionMinutes.value = report.interaction_minutes ?? null
   } catch {
     if (id !== request) return
-    error.value = '加载失败，请稍后重试'
+    error.value = '[[achievement.loadFailedTryAgain]]'
     summary.value = []
     sessions.value = []
     interactionMinutes.value = null
@@ -169,7 +170,7 @@ async function load(): Promise<void> {
 function exportDay(): void {
   const date = localDateKey(dayStart.value)
   const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
-  downloadUsageCsv(`heartbeat-cat-day-${date}-${props.usageMode}.csv`, ['日期', ...SCOPE_HEADERS, '应用', ...USAGE_HEADERS],
+  downloadUsageCsv(`heartbeat-cat-day-${date}-${props.usageMode}.csv`, ['[[day.date]]', ...SCOPE_HEADERS, '[[day.app]]', ...USAGE_HEADERS],
     summary.value.map(row => [date, ...scope, row.app_name, row.total_duration, row.total_keyboard, row.total_mouse]),
   )
 }
@@ -179,7 +180,7 @@ function exportInteraction(): void {
   const date = localDateKey(dayStart.value)
   const scope = csvScope(props.deviceId, props.deviceName, props.usageMode)
   downloadUsageCsv(`heartbeat-cat-day-interaction-${date}-${props.usageMode}.csv`,
-    ['日期', ...SCOPE_HEADERS, INTERACTION_HEADER], [[date, ...scope, interactionMinutes.value]])
+    ['[[day.date]]', ...SCOPE_HEADERS, INTERACTION_HEADER], [[date, ...scope, interactionMinutes.value]])
 }
 
 watch([cursor, () => props.deviceId, () => props.usageMode, () => props.refresh], load, { immediate: true })

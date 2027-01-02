@@ -65,7 +65,7 @@ export async function review():Promise<Review>{
         if(msg.id===2)finish(classify(msg.result?.data?.[0],cmd))
       }catch{finish('unknown')}
     })
-    send(1,'initialize',{clientInfo:{name:'heartbeat_cat',title:'Heartbeat Cat',version:'1'},capabilities:{experimentalApi:true}})
+    send(1,'initialize',{clientInfo:{name:'heartbeat_cat',title:'Heartbeat Cat',version:'1'},capabilities:{experimentalApi:true}}) // i18n-data: protocol client identity
   }).catch(()=>'unknown' as const)
 }
 

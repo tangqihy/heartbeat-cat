@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>好友</title>
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
+<title>[[friends.friends]]</title>
 <link rel="stylesheet" href="../branding/game-icons.css">
 <style>
 :root {
@@ -188,22 +190,22 @@ body {
 <body>
 
 <div class="header">
-  <h1>好友</h1>
+  <h1>[[friends.friends]]</h1>
   <div style="margin-top: 6px; display: flex; align-items: center; gap: 8px;">
-    <span style="color: var(--text2); font-size: 12px;">我的好友码:</span>
-    <span class="my-code" id="myCode" title="点击复制">--</span>
+    <span style="color: var(--text2); font-size: 12px;">[[friends.myCode]]</span>
+    <span class="my-code" id="myCode" title="[[friends.clickCopy]]">--</span>
   </div>
 </div>
 
 <div class="tabs">
-  <button class="tab-btn active" data-tab="friends">好友列表</button>
-  <button class="tab-btn" data-tab="leaderboard">排行榜</button>
+  <button class="tab-btn active" data-tab="friends">[[friends.list]]</button>
+  <button class="tab-btn" data-tab="leaderboard">[[friends.rankings]]</button>
 </div>
 
 <div id="friendsPanel" class="tab-panel active">
   <div class="add-form">
-    <input class="add-input" id="addInput" type="text" placeholder="输入好友码，如 MEOW-A3F7" maxlength="9">
-    <button class="add-btn" id="addBtn">添加</button>
+    <input class="add-input" id="addInput" type="text" placeholder="[[friends.friendCodeEGMeowA3f7]]" maxlength="9">
+    <button class="add-btn" id="addBtn">[[common.add]]</button>
   </div>
   <div id="addMsg"></div>
   <div class="friend-list" id="friendList"></div>
@@ -211,8 +213,8 @@ body {
 
 <div id="leaderboardPanel" class="tab-panel">
   <div class="leaderboard-sub-tabs">
-    <button class="leaderboard-sub-btn active" data-type="daily">今日</button>
-    <button class="leaderboard-sub-btn" data-type="weekly">本周</button>
+    <button class="leaderboard-sub-btn active" data-type="daily">[[friends.today]]</button>
+    <button class="leaderboard-sub-btn" data-type="weekly">[[friends.week]]</button>
   </div>
   <div class="leaderboard-list" id="leaderboardList"></div>
 </div>
@@ -227,13 +229,13 @@ let friends = []
 async function init() {
   const cfg = await api.getConfig()
   const codeEl = document.getElementById('myCode')
-  codeEl.textContent = cfg.friendCode || '未注册'
+  codeEl.textContent = cfg.friendCode || '[[friends.notRegistered]]'
 
   codeEl.addEventListener('click', async () => {
     if (!cfg.friendCode) return
     await navigator.clipboard.writeText(cfg.friendCode)
     codeEl.classList.add('copied')
-    codeEl.textContent = '已复制!'
+    codeEl.textContent = '[[friends.copied]]'
     setTimeout(() => {
       codeEl.classList.remove('copied')
       codeEl.textContent = cfg.friendCode
@@ -264,14 +266,14 @@ async function init() {
 
 async function loadLeaderboard(type) {
   const listEl = document.getElementById('leaderboardList')
-  listEl.innerHTML = '<div class="empty">加载中...</div>'
+  listEl.innerHTML = '<div class="empty">[[wardrobe.loading]]</div>'
   try {
     const data = type === 'daily'
       ? await api.bongoGetLeaderboardDaily()
       : await api.bongoGetLeaderboardWeekly()
     const rows = data?.rows || data || []
     if (rows.length === 0) {
-      listEl.innerHTML = '<div class="empty">暂无排行数据</div>'
+      listEl.innerHTML = '<div class="empty">[[friends.noRankingsYet]]</div>'
       return
     }
     listEl.innerHTML = rows.map((r, i) => {
@@ -286,7 +288,7 @@ async function loadLeaderboard(type) {
         <div class="leaderboard-row">
           <span class="leaderboard-rank ${rankClass}">${rank}</span>
           <span class="leaderboard-dot" style="background:${color}"></span>
-          <span class="leaderboard-name">${esc(name)}</span>
+          <span class="leaderboard-name" translate="no">${esc(name)}</span>
           <span class="leaderboard-stat">${gameIcon('keyboard')} ${kb}</span>
           <span class="leaderboard-stat">${gameIcon('mouse')} ${mouse}</span>
           <span class="leaderboard-stat total">${total}</span>
@@ -295,7 +297,7 @@ async function loadLeaderboard(type) {
     }).join('')
   } catch (err) {
     console.warn('load leaderboard failed:', err)
-    listEl.innerHTML = '<div class="empty">加载失败</div>'
+    listEl.innerHTML = '<div class="empty">[[common.loadFailed]]</div>'
   }
 }
 
@@ -312,18 +314,18 @@ async function loadFriends() {
 function renderFriends() {
   const el = document.getElementById('friendList')
   if (friends.length === 0) {
-    el.innerHTML = '<div class="empty">还没有好友，分享你的好友码邀请朋友加入吧！</div>'
+    el.innerHTML = '<div class="empty">[[friends.shareFriendCodeInviteFriends]]</div>'
     return
   }
 
   el.innerHTML = friends.map(f => {
     const equipBadges = (f.equipped || []).map(e => {
       const icon = gameIcon(e.category)
-      return `<span class="equip-badge" title="${esc(e.name)}">${icon}</span>`
+      return `<span class="equip-badge" title="${esc(catI18n.item(e))}">${icon}</span>`
     }).join('')
 
     const statusClass = f.online ? 'online' : 'offline'
-    const statusText = f.online ? '在线' : formatLastSeen(f.last_seen)
+    const statusText = f.online ? '[[friends.online]]' : formatLastSeen(f.last_seen)
 
     return `
       <div class="friend-card" data-friend-id="${f.id}">
@@ -332,18 +334,18 @@ function renderFriends() {
           <span class="online-dot ${statusClass}"></span>
         </div>
         <div class="friend-info">
-          <div class="friend-name">${esc(f.display_name)}</div>
+          <div class="friend-name" translate="no">${esc(f.display_name)}</div>
           <div class="friend-code">${f.friend_code}</div>
           <div class="friend-status ${statusClass}">${statusText}</div>
           <div class="interact-btns">
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="fish" title="扔鱼">${gameIcon('fish')}</button>
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="pet" title="摸摸">${gameIcon('paw')}</button>
-            <button class="interact-btn" data-friend-id="${f.id}" data-action="gift" title="送礼">${gameIcon('gift')}</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="fish" title="[[friends.tossFish]]">${gameIcon('fish')}</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="pet" title="[[friends.pat]]">${gameIcon('paw')}</button>
+            <button class="interact-btn" data-friend-id="${f.id}" data-action="gift" title="[[friends.gift]]">${gameIcon('gift')}</button>
           </div>
         </div>
         <div class="friend-equip">${equipBadges}</div>
         <div class="friend-actions">
-          <button class="remove-btn" data-remove="${f.id}" title="删除好友">删除</button>
+          <button class="remove-btn" data-remove="${f.id}" title="[[friends.removeFriend]]">[[common.delete]]</button>
         </div>
       </div>
     `
@@ -362,7 +364,7 @@ function renderFriends() {
       const friendId = btn.dataset.friendId
       const action = btn.dataset.action
       if (action === 'gift') {
-        alert('送礼需要先选择要送的物品')
+        alert(catI18n.t('friends.chooseItemFirst'))
         return
       }
       try {
@@ -378,7 +380,7 @@ function renderFriends() {
       e.stopPropagation()
       const friendId = btn.dataset.remove
       const friend = friends.find(f => f.id === friendId)
-      if (!confirm(`确定删除好友 ${friend?.display_name || ''} 吗？`)) return
+      if (!confirm(catI18n.t('friends.confirmDelete', { name: friend?.display_name || '' }))) return
       try {
         await api.bongoRemoveFriend(friendId)
         await loadFriends()
@@ -390,13 +392,13 @@ function renderFriends() {
 }
 
 function formatLastSeen(ts) {
-  if (!ts) return '从未上线'
+  if (!ts) return '[[friends.neverOnline]]'
   const now = Math.floor(Date.now() / 1000)
   const diff = now - ts
-  if (diff < 60) return '刚刚'
-  if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前'
-  if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前'
-  return Math.floor(diff / 86400) + ' 天前'
+  if (diff < 60) return '[[friends.justNow]]'
+  if (diff < 3600) return catI18n.msg('friends.minutesAgo', { count: Math.floor(diff / 60) })
+  if (diff < 86400) return catI18n.msg('friends.hoursAgo', { count: Math.floor(diff / 3600) })
+  return catI18n.msg('friends.daysAgo', { count: Math.floor(diff / 86400) })
 }
 
 function esc(s) {
@@ -415,15 +417,15 @@ document.getElementById('addBtn').addEventListener('click', async () => {
   msgEl.innerHTML = ''
   try {
     await api.bongoAddFriend(code)
-    msgEl.innerHTML = '<div class="add-success">添加成功！</div>'
+    msgEl.innerHTML = '<div class="add-success">[[friends.friendAdded]]</div>'
     input.value = ''
     await loadFriends()
     setTimeout(() => { msgEl.innerHTML = '' }, 3000)
   } catch (err) {
-    const msg = (err.message || '').includes('404') ? '好友码不存在'
-      : (err.message || '').includes('Already') ? '已经是好友了'
-      : (err.message || '').includes('yourself') ? '不能添加自己'
-      : '添加失败: ' + err.message
+    const msg = (err.message || '').includes('404') ? '[[friends.codeNotFound]]'
+      : (err.message || '').includes('Already') ? '[[friends.alreadyFriends]]'
+      : (err.message || '').includes('yourself') ? '[[friends.selfNotAllowed]]'
+      : '[[friends.addFailed]] ' + err.message
     msgEl.innerHTML = `<div class="add-error">${esc(msg)}</div>`
   }
 })
@@ -443,26 +445,26 @@ async function showFriendProfile(friendId) {
 
     const equipItems = (profile.equipped || []).map(e => {
       const icon = gameIcon(e.category)
-      return `<span class="profile-equip-item">${icon} ${esc(e.name)}</span>`
+      return `<span class="profile-equip-item">${icon} ${esc(catI18n.item(e))}</span>`
     }).join('')
 
     const statusClass = profile.online ? 'online' : 'offline'
-    const statusText = profile.online ? '在线' : formatLastSeen(profile.last_seen)
+    const statusText = profile.online ? '[[friends.online]]' : formatLastSeen(profile.last_seen)
 
     overlay.innerHTML = `
       <div class="profile-card">
         <div class="profile-cat">${gameIcon('cat')}</div>
-        <div class="profile-name">${esc(profile.user.display_name)}</div>
+        <div class="profile-name" translate="no">${esc(profile.user.display_name)}</div>
         <div class="profile-code">${profile.user.friend_code}</div>
         <div class="friend-status ${statusClass}" style="margin-bottom: 12px">${statusText}</div>
         <div class="profile-stats">
           <div class="profile-stat">
             <div class="profile-stat-val">${profile.boxes_opened}</div>
-            <div class="profile-stat-label">宝箱已开</div>
+            <div class="profile-stat-label">[[friends.chestsOpened]]</div>
           </div>
         </div>
-        ${equipItems ? '<div class="profile-equip-list">' + equipItems + '</div>' : '<div style="color:var(--text2);font-size:12px;margin-bottom:12px">还没有装扮</div>'}
-        <button class="profile-close">关闭</button>
+        ${equipItems ? '<div class="profile-equip-list">' + equipItems + '</div>' : '<div style="color:var(--text2);font-size:12px;margin-bottom:12px">[[friends.noOutfit]]</div>'}
+        <button class="profile-close">[[common.close]]</button>
       </div>
     `
 

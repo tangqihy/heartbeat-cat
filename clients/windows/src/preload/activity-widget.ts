@@ -39,3 +39,7 @@ contextBridge.exposeInMainWorld('activityWidget', {
     ipcRenderer.on('activity-widget:source-changed', () => callback())
   },
 })
+
+contextBridge.exposeInMainWorld('onCatLanguage', (apply: (lang: string) => void) => {
+  ipcRenderer.on('cat-language', (_, lang) => apply(lang))
+})

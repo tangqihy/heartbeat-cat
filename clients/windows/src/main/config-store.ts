@@ -5,6 +5,12 @@ import { randomUUID } from 'node:crypto'
 import type { FocusHistory } from './focus-session'
 import { addFocusTime, EMPTY_ROUTINE, type CatRoutine } from './cat-routine'
 
+const codeFormat = require('../../src/renderer/bongo-cat/face-code.js')
+export function checkedFaceCode(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  try { return codeFormat.encode(codeFormat.decode(value)) } catch { return }
+}
+
 export interface ActivityWidgetSettings {
   visible: boolean
   pinned: boolean
@@ -16,7 +22,7 @@ const BUILTIN_CATS = ['golden', 'bobtail', 'ragdoll', 'british', 'luna', 'maine'
 export function isBuiltinCat(value: unknown): value is typeof BUILTIN_CATS[number] {
   return BUILTIN_CATS.some(cat => cat === value)
 }
-const CAT_APPEARANCES = [...BUILTIN_CATS, 'custom', 'classic'] as const
+const CAT_APPEARANCES = [...BUILTIN_CATS, 'custom', 'studio', 'classic'] as const
 export type CatAppearance = typeof CAT_APPEARANCES[number]
 
 export function isCatAppearance(value: unknown): value is CatAppearance {
@@ -34,6 +40,7 @@ export interface FloatingSettings {
 }
 
 export interface AppConfig {
+  language?: 'system' | 'zh' | 'en' | 'ja' | 'ko'
   floating: FloatingSettings
   deviceId:          string
   deviceName:        string
@@ -44,6 +51,7 @@ export interface AppConfig {
   heartbeatInterval: number
   showBongoCat:      boolean
   catAppearance:    CatAppearance
+  faceCode?:        string
   pixelScarf:       boolean
   privacyPause:     number | 'manual' | null
   activityWidget:    ActivityWidgetSettings
@@ -96,6 +104,7 @@ export function loadConfig(localDevelopment = false): AppConfig {
       ...EMPTY_ROUTINE,
       focusByDay: prior ? addFocusTime({}, prior.startedAt, prior.finishedAt) : {},
     }
+    const faceCode = checkedFaceCode(saved.faceCode)
     config = {
       ...DEFAULT_CONFIG, ...saved,
       deviceId: validDeviceId ? saved.deviceId! : DEFAULT_CONFIG.deviceId,
@@ -109,7 +118,9 @@ export function loadConfig(localDevelopment = false): AppConfig {
         catScale: saved.floating && catScaleOptions.includes(saved.floating.catScale) ? saved.floating.catScale : 100,
         widgetScale: saved.floating && scaleOptions.includes(saved.floating.widgetScale) ? saved.floating.widgetScale : 100,
       },
-      catAppearance: isCatAppearance(saved.catAppearance) ? saved.catAppearance : DEFAULT_CONFIG.catAppearance,
+      faceCode,
+      catAppearance: isCatAppearance(saved.catAppearance) &&
+        (saved.catAppearance !== 'studio' || faceCode) ? saved.catAppearance : DEFAULT_CONFIG.catAppearance,
       pixelScarf: saved.pixelScarf === true,
       developerMode: saved.developerMode === true,
       activityWidget: { ...DEFAULT_CONFIG.activityWidget, ...saved.activityWidget },

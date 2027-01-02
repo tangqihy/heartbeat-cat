@@ -1,3 +1,4 @@
+import { language, t } from './language'
 import {app,BrowserWindow,ipcMain,Notification,shell} from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -22,7 +23,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
   // Keep a standalone CLI next to the private connection descriptor. No PATH edits.
   let cliPath=path.join(directory,'heartbeat-cat.cjs')
   try{
-    const source=fs.readFileSync(path.join(__dirname,'heartbeat-cat.js'),'utf8')
+    const source=fs.readFileSync(path.join(__dirname,'heartbeat-cat.js'),'utf8').replace(/'\[\[([\w.-]+)\]\]'/g, (_, id) => JSON.stringify(t(id)))
     if(!fs.existsSync(cliPath)||fs.readFileSync(cliPath,'utf8')!==source)atomic(cliPath,source)
     if(process.platform!=='win32'&&fs.lstatSync(cliPath).isFile())fs.chmodSync(cliPath,0o700)
   }catch{cliPath=''}
@@ -46,7 +47,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
       await shell.openExternal(url)
       linkError=''
     }catch{
-      linkError='无法打开 Codex，请检查桌面应用是否已安装'
+      linkError='[[agents.codexNotInstalled]]'
       open()
     }
     panel?.webContents.send('agents:state',state())
@@ -80,7 +81,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
       }catch(err){
         ready[p]=intact[p]=verified[p]=false
         seen.delete(p)
-        issues[p]=err instanceof Error&&!(err instanceof SyntaxError)&&!('code' in err)?err.message:'无法读取配置，请检查文件格式和权限'
+        issues[p]=err instanceof Error&&!(err instanceof SyntaxError)&&!('code' in err)?err.message:'[[agents.checkFileFormatPermissions]]'
       }
     }
   }
@@ -106,15 +107,15 @@ export function agentHub(cat:()=>BrowserWindow|null){
     const notify=alert?.status==='waiting' ? !pet?.isVisible() : snapshot.notifications && alert?.status!=='cancelled'
     if(alert&&notify&&!alert.session.startsWith('demo')&&Notification.isSupported()){
       const title=(names[alert.provider as Provider]||alert.provider)+' · '+alert.session.slice(0,5)
-      const body=alert.status==='waiting'?'等待授权':alert.status==='done'?'本轮完成':'任务出错'
-      const note=new Notification({title,body,silent:true})
+      const body=alert.status==='waiting'?'[[pet.approvalNeeded]]':alert.status==='done'?'[[pet.turnComplete]]':'[[agents.taskFailed]]'
+      const note=new Notification({title,body:t(body),silent:true})
       note.on('click',()=>void jump(alert.ref))
       note.show()
     }
   }
   function open(){
     if(panel){panel.show();panel.focus();return}
-    const win=new BrowserWindow({title:'AI 任务',width:468,height:676,minWidth:380,minHeight:440,
+    const win=new BrowserWindow({title: t('agents.title'),width:468,height:676,minWidth:380,minHeight:440,
       backgroundColor:'#fffaed',autoHideMenuBar:true,show:false,
       webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,
         preload:path.join(__dirname,'../preload/agents.js')}})
@@ -126,7 +127,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
     win.webContents.on('will-navigate',e=>e.preventDefault())
     win.once('closed',()=>{panel=null})
     win.once('ready-to-show',()=>win.show())
-    void win.loadFile(path.join(app.getAppPath(),'src/renderer/agents/index.html'))
+    void win.loadFile(path.join(app.getAppPath(),'src/renderer/agents/index.html'), { query: { lang: language() } })
   }
   ipcMain.handle('agents:open',(e,ref?:string)=>{
     if(e.senderFrame&&(e.senderFrame===cat()?.webContents.mainFrame||e.senderFrame===panel?.webContents.mainFrame))return jump(ref)
@@ -174,12 +175,12 @@ export function agentHub(cat:()=>BrowserWindow|null){
             for(const [id,t] of tasks.rows)if(t.provider===p)tasks.rows.delete(id)
           }else if(p!=='deepseek'&&intact[p]&&online){
             verified[p]=await probes.check(p)
-            if(!verified[p])issues[p]='本机连接未通过，请重试'
+            if(!verified[p])issues[p]='[[agents.localCheckFailedRetry]]'
           }
         }catch(err){
-          issues[p]=err instanceof SyntaxError?'配置文件格式异常，已保留原文件':
-            (err as NodeJS.ErrnoException).code==='EACCES'?'当前用户没有写入权限，未提权':
-            err instanceof Error&&!('code' in err)?err.message:'写入失败，请检查配置文件'
+          issues[p]=err instanceof SyntaxError?'[[agents.invalidFormatOriginalKept]]':
+            (err as NodeJS.ErrnoException).code==='EACCES'?'[[agents.noWriteAccessNoElevation]]':
+            err instanceof Error&&!('code' in err)?err.message:'[[agents.writeFailedCheckSettings]]'
         }
       }
       await audit()
@@ -193,21 +194,21 @@ export function agentHub(cat:()=>BrowserWindow|null){
     const session=(p:Provider)=>'demo-'+p
     for(const p of providers)tasks.rows.delete(p+':'+session(p))
     function demo(provider:Provider,action:string,activity?:string){
-      const row=tasks.update({provider,session:session(provider),turn:'',action,activity,project:'提醒试播'})
+      const row=tasks.update({provider,session:session(provider),turn:'',action,activity,project:'[[agents.notificationDemo]]'})
       publish(row)
     }
-    demo('codex','start','分析任务')
+    demo('codex','start','[[agents.analyzingTask]]')
     demoTimers=[
-      setTimeout(()=>demo('cursor','start','分析任务'),1300),
-      setTimeout(()=>demo('cursor','step','修改文件'),2350),
+      setTimeout(()=>demo('cursor','start','[[agents.analyzingTask]]'),1300),
+      setTimeout(()=>demo('cursor','step','[[agents.editingFiles]]'),2350),
       setTimeout(()=>demo('codex','waiting'),3400),
-      setTimeout(()=>demo('codex','step','执行命令'),5900),
+      setTimeout(()=>demo('codex','step','[[agents.runningCommand]]'),5900),
       setTimeout(()=>demo('cursor','done'),7200),
       setTimeout(()=>demo('codex','failed'),11600),
-      setTimeout(()=>demo('deepseek','start','分析任务'),12400),
-      setTimeout(()=>demo('deepseek','step','使用工具'),13700),
+      setTimeout(()=>demo('deepseek','start','[[agents.analyzingTask]]'),12400),
+      setTimeout(()=>demo('deepseek','step','[[agents.usingTool]]'),13700),
       setTimeout(()=>demo('deepseek','done'),14800),
-      setTimeout(()=>demo('claude','start','分析任务'),15900),
+      setTimeout(()=>demo('claude','start','[[agents.analyzingTask]]'),15900),
       setTimeout(()=>demo('claude','cancelled'),17300),
       setTimeout(()=>{
         for(const p of providers)tasks.rows.delete(p+':'+session(p))

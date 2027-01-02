@@ -1,3 +1,4 @@
+import { t } from './language'
 import { app, dialog, nativeImage, type BrowserWindow } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -5,9 +6,26 @@ import { randomUUID } from 'node:crypto'
 import { getConfig } from './config-store'
 
 const MAX_IMAGE_BYTES = 16 * 1024 * 1024
-export type CatArt = { awake: string; asleep: string }
+export type CatArt = { awake: string; asleep: string; paw?: string; toe?: string }
 let cachedArt: Promise<CatArt | null> | undefined
 let creating = false
+
+// Sample the bib of the finished sprite. The keyboard covers this part
+// of the coat, which gives the animated paws a matching colour.
+function matchPaws(art: CatArt): CatArt {
+  const image = nativeImage.createFromDataURL(art.awake)
+  if (image.isEmpty()) return art
+  const pixels = image.resize({ width: 16, height: 16 }).toBitmap()
+  const sample = [7, 8].flatMap(x => [11, 12, 13].map(y => (y * 16 + x) * 4))
+    .filter(offset => pixels[offset + 3] > 200)
+  if (!sample.length) return art
+  const rgb = [2, 1, 0].map(channel => {
+    const values = sample.map(offset => pixels[offset + channel]).sort((a, b) => a - b)
+    return values[Math.floor(values.length / 2)]
+  })
+  const toe = rgb.map(c => c < 70 ? c + 32 : Math.round(c * .72))
+  return { awake: art.awake, asleep: art.asleep, paw: 'rgb(' + rgb.join(',') + ')', toe: 'rgb(' + toe.join(',') + ')' }
+}
 
 function assetPath() {
   return path.join(app.getPath('userData'), 'custom-pet.json')
@@ -24,27 +42,27 @@ async function writePrivateFile(target: string, contents: string | Buffer) {
 }
 
 export async function petAppearanceView() {
-  const { catAppearance, pixelScarf, routine } = getConfig()
+  const { catAppearance, pixelScarf, routine, faceCode } = getConfig()
   cachedArt ??= fs.readFile(assetPath(), 'utf8').then(data => {
     const art: CatArt = JSON.parse(data)
-    return /^data:image\/png;base64,/.test(art.awake) && /^data:image\/png;base64,/.test(art.asleep) ? art : null
+    return /^data:image\/png;base64,/.test(art.awake) && /^data:image\/png;base64,/.test(art.asleep) ? matchPaws(art) : null
   }).catch(() => null)
-  return { appearance: catAppearance, scarf: pixelScarf, resting: Boolean(routine.rest), custom: await cachedArt }
+  return { appearance: catAppearance, photoService: !!imageService(), faceCode, scarf: pixelScarf, resting: Boolean(routine.rest), custom: await cachedArt }
 }
 
 async function chooseImage(window: BrowserWindow, title: string, pngOnly = false) {
   const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-    title,
+    title: t(title),
     properties: ['openFile'],
-    filters: [{ name: '图片', extensions: pngOnly ? ['png'] : ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: t('photo.images'), extensions: pngOnly ? ['png'] : ['png', 'jpg', 'jpeg', 'webp'] }],
   })
   if (canceled) return null
   const handle = await fs.open(filePaths[0], 'r')
   try {
     const info = await handle.stat()
-    if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error('请选择 16 MB 以内的图片。')
+    if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new Error('[[photo.chooseImageUp16Mb]]')
     const image = nativeImage.createFromBuffer(await handle.readFile())
-    if (image.isEmpty()) throw new Error('无法读取这张图片。')
+    if (image.isEmpty()) throw new Error('[[photo.invalidImage]]')
     return image
   } finally {
     await handle.close()
@@ -65,13 +83,14 @@ async function generateOnline(url: URL, photo: Electron.NativeImage) {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(370000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ photo: input.toPNG().toString('base64') }),
-  }).catch(() => { throw Error('连接生成服务失败，请检查网络后重试。') })
-  if (result.status === 429) throw Error('今天的生成名额已用完，请明天再试。')
-  if (result.status === 503) throw Error('生成服务繁忙，请稍后重试。')
-  if (!result.ok) throw Error('照片生成暂不可用，请稍后重试。')
+  }).catch(() => { throw Error('[[photo.connectionFailedCheckNetwork]]') })
+  if (result.status === 404) throw Error('[[native.aiIsOfflineChooseFreeStudio]]')
+  if (result.status === 429) throw Error('[[photo.dailyLimitReachedTryTomorrow]]')
+  if (result.status === 503) throw Error('[[photo.serviceBusyTryLater]]')
+  if (!result.ok) throw Error('[[photo.photoGenerationUnavailableTryLater]]')
   const { awake, asleep } = await result.json() as CatArt
   const decode = (data: string) => asSprite(nativeImage.createFromBuffer(Buffer.from(data, 'base64')))
-  return { awake: decode(awake), asleep: decode(asleep) }
+  return matchPaws({ awake: decode(awake), asleep: decode(asleep) })
 }
 
 function asSprite(image: Electron.NativeImage) {
@@ -83,34 +102,32 @@ function asSprite(image: Electron.NativeImage) {
     if (pixels[alpha] < 16) hasBackground = true
     if (pixels[alpha] > 240) hasSubject = true
   }
-  if (!hasBackground || !hasSubject) throw new Error('猫咪母版需要有透明背景和可见角色。')
+  if (!hasBackground || !hasSubject) throw new Error('[[photo.useVisibleCatOnTransparentBackground]]')
   return sprite.toDataURL()
 }
 
-export async function createCustomPet(window: BrowserWindow, onProgress: (status: string) => void) {
+export async function createCustomPet(window: BrowserWindow, source: 'photo' | 'png', onProgress: (status: string) => void) {
   if (creating) return false
   creating = true
   try {
-    const service = imageService()
-    const buttons = service ? ['选照片并上传', '导入透明 PNG', '取消'] : ['导入透明 PNG', '取消']
-    const { response } = await dialog.showMessageBox(window, {
-      title: '制作我的猫', message: service ? '用猫咪照片生成像素桌宠' : '照片生成服务暂未开放',
-      detail: service
-        ? '选中的照片会上传至猫盐服务器（' + service.host + '），由服务器调用 OpenAI 生成睁眼和闭眼两种表情。预览后保存才会替换当前形象。导入透明 PNG 不会上传。'
-        : '此版本尚未连接生成服务。仍可直接导入已有的透明像素图。',
-      buttons, defaultId: 0, cancelId: buttons.length - 1,
-    })
-    if (response === buttons.length - 1) return false
-    if (service && response === 0) {
-      const photo = await chooseImage(window, '选择要上传的猫咪正脸照')
+    if (source === 'photo') {
+      const service = imageService()
+      if (!service) throw Error('[[native.serviceUnavailableUseFreeStudioOffline]]')
+      const { response } = await dialog.showMessageBox(window, {
+        title: t('photo.createCatFromPhoto'), message: t('photo.drawCatWithAi'),
+        detail: t('photo.uploadConsent', { host: service.host }),
+        buttons: [t('photo.chooseUpload'), t('common.cancel')], defaultId: 1, cancelId: 1,
+      })
+      if (response !== 0) return false
+      const photo = await chooseImage(window, '[[photo.selectFrontFacingCatPhotoUpload]]')
       if (!photo) return false
-      onProgress('服务器正在生成两种表情…')
+      onProgress('[[photo.drawingOpenClosedEyes]]')
       return await generateOnline(service, photo)
     }
-    const awake = await chooseImage(window, '选择正面透明母版', true)
+    const awake = await chooseImage(window, '[[photo.chooseTransparentBaseSprite]]', true)
     if (!awake) return false
-    const asleep = await chooseImage(window, '选择闭眼透明母版，取消则沿用正面母版', true) ?? awake
-    return { awake: asSprite(awake), asleep: asSprite(asleep) }
+    const asleep = await chooseImage(window, '[[photo.chooseSleepingSpriteOrCancelReuse]]', true) ?? awake
+    return matchPaws({ awake: asSprite(awake), asleep: asSprite(asleep) })
   } finally {
     creating = false
   }

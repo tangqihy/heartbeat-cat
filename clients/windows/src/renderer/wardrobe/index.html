@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
-<title>我的衣柜 · Heartbeat Cat</title>
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
+<title>[[wardrobe.wardrobeHeartbeatCat]]</title>
 <link rel="stylesheet" href="../branding/achievement-icon.css">
 <link rel="stylesheet" href="../branding/game-icons.css">
 <link rel="stylesheet" href="../branding/theme.css">
@@ -274,25 +276,25 @@ body {
 <body>
 
 <header class="header">
-  <h1><img src="../branding/items/bag.png" width="26" height="26" alt="">我的衣柜</h1>
+  <h1><img src="../branding/items/bag.png" width="26" height="26" alt="">[[wardrobe.title]]</h1>
   <div class="profile"><div class="energy-info" id="energyInfo"></div><div class="friend-code" id="friendCode"></div></div>
   <button id="theme"></button>
-  <button id="desktop" title="最小化衣柜并查看已保存的桌宠">查看桌宠　↗</button>
+  <button id="desktop" title="[[wardrobe.minimizeSeeSavedCat]]">[[wardrobe.showCat]]</button>
 </header>
 
 <div class="tabs" id="tabsContainer"></div>
 
 <main id="closet">
-  <aside id="dressing" hidden aria-label="试衣间">
+  <aside id="dressing" hidden aria-label="[[wardrobe.fittingRoom]]">
     <header>
-      <select id="model" aria-label="切换桌宠" disabled>
-        <option value="golden">金渐层</option><option value="bobtail">短尾狸花</option>
-        <option value="ragdoll">布偶猫</option><option value="british">英短蓝猫</option>
-        <option value="luna">三花猫 Luna</option><option value="maine">缅因猫</option>
-        <option value="custom" hidden>我的猫</option><option value="create">制作我的猫…</option>
-        <option value="classic">经典猫咪</option>
+      <select id="model" aria-label="[[wardrobe.changeCat]]" disabled>
+        <option value="golden">[[cat.golden]]</option><option value="bobtail">[[cat.bobtail]]</option>
+        <option value="ragdoll">[[cat.ragdoll]]</option><option value="british">[[cat.british]]</option>
+        <option value="luna">[[cat.luna]]</option><option value="maine">[[cat.maine]]</option>
+        <option value="studio" hidden>[[cat.studio]]</option><option value="custom" hidden>[[wardrobe.myCat]]</option><option value="create">[[wardrobe.aiPhotoOnline]]</option><option value="art">[[wardrobe.importPng]]</option>
+        <option value="classic">[[wardrobe.classic]]</option>
       </select>
-      <strong id="lookLabel">当前搭配</strong>
+      <strong id="lookLabel">[[wardrobe.currentOutfit]]</strong>
     </header>
     <div class="scene">
       <svg class="plant" aria-hidden="true" viewBox="0 0 19 25" shape-rendering="crispEdges">
@@ -303,37 +305,41 @@ body {
       </svg>
       <div id="catWrapper" class="cat-wrapper" data-appearance="golden"><template id="pixelStageMount"></template></div>
     </div>
-    <div id="poses" role="group" aria-label="预览姿势">
-      <button data-pose="idle" aria-pressed="true">待机</button>
-      <button data-pose="type" aria-pressed="false">敲键</button>
-      <button data-pose="pet" aria-pressed="false">抚摸</button>
-      <button data-pose="rest" aria-pressed="false">趴睡</button>
+    <div id="poses" role="group" aria-label="[[wardrobe.previewPose]]">
+      <button data-pose="idle" aria-pressed="true">[[wardrobe.idle]]</button>
+      <button data-pose="type" aria-pressed="false">[[wardrobe.type]]</button>
+      <button data-pose="pet" aria-pressed="false">[[wardrobe.pet]]</button>
+      <button data-pose="rest" aria-pressed="false">[[wardrobe.nap]]</button>
     </div>
-    <div id="wearSlots" aria-label="已穿戴部位"></div>
-    <button id="localScarf" aria-pressed="false" disabled>戴上短围巾</button>
+    <div id="wearSlots" aria-label="[[wardrobe.equippedSlots]]"></div>
+    <div class="face-tools">
+      <button id="photoModel" type="button" disabled>[[wardrobe.generatePhoto]]</button>
+      <button id="faceEditor" type="button" disabled>[[wardrobe.freeStudio]]</button>
+      <button id="localScarf" aria-pressed="false" disabled>[[wardrobe.scarfOn]]</button>
+    </div>
     <p id="modelStatus" role="status"></p>
   </aside>
   <div class="shelf">
     <div id="findItems" hidden>
       <div class="inventory-bar">
-        <h2>我的物品 <small id="itemCount"></small></h2>
-        <input id="itemSearch" type="search" placeholder="搜索物品" aria-label="搜索已有物品">
-        <button id="openCraft" aria-expanded="false" aria-controls="craftSection">合成工坊</button>
+        <h2>[[wardrobe.myItems]] <small id="itemCount"></small></h2>
+        <input id="itemSearch" type="search" placeholder="[[wardrobe.searchItems]]" aria-label="[[wardrobe.searchMyItems]]">
+        <button id="openCraft" aria-expanded="false" aria-controls="craftSection">[[wardrobe.craft]]</button>
       </div>
-      <div id="filters" role="group" aria-label="物品类别"></div>
-      <p id="noMatches" hidden>没有匹配的物品</p>
+      <div id="filters" role="group" aria-label="[[wardrobe.categories]]"></div>
+      <p id="noMatches" hidden>[[wardrobe.noMatches]]</p>
     </div>
-    <p id="craftMode" hidden>正在为合成工坊选材料 <button id="stopCraft">返回试穿</button></p>
+    <p id="craftMode" hidden>[[wardrobe.selectingMaterials]] <button id="stopCraft">[[wardrobe.back]]</button></p>
 <div class="craft-section" id="craftSection" hidden>
-  <div class="craft-desc">点空格自动填入材料，每种至少保留一件。点已填的格子可移除，再从物品中挑选补位。</div>
+  <div class="craft-desc">[[wardrobe.clickEmptySlotFillKeepingOne]]</div>
   <div class="craft-slots" id="craftSlots"></div>
   <div class="catalyst-section" id="catalystArea"></div>
   <div class="craft-bar">
-    <span class="craft-count" id="craftCount">已选: 0 / 10</span>
-    <button class="craft-btn" id="craftBtn" disabled>合成</button>
+    <span class="craft-count" id="craftCount">[[wardrobe.emptySelection]]</span>
+    <button class="craft-btn" id="craftBtn" disabled>[[wardrobe.craftAction]]</button>
   </div>
 </div>
-    <div id="content" aria-live="polite">正在打开衣柜…</div>
+    <div id="content" aria-live="polite">[[wardrobe.openingWardrobe]]</div>
   </div>
 </main>
 <footer id="fitFooter" hidden>
@@ -341,13 +347,16 @@ body {
     <strong id="lookStatus" role="status"></strong>
     <p id="lookHint"></p>
   </div>
-  <button id="compare" aria-pressed="false" disabled>看原装</button>
-  <button id="undoLook" disabled>撤销上一步</button>
-  <button id="resetLook" disabled>重置</button>
-  <button id="saveLook" disabled>保存搭配</button>
+  <button id="compare" aria-pressed="false" disabled>[[wardrobe.compare]]</button>
+  <button id="undoLook" disabled>[[wardrobe.undo]]</button>
+  <button id="resetLook" disabled>[[wardrobe.reset]]</button>
+  <button id="saveLook" disabled>[[wardrobe.saveLook]]</button>
 </footer>
 
+<dialog id="faceDialog"></dialog>
 <script src="../bongo-cat/pixel-outfit.js"></script>
+<script src="../bongo-cat/face-code.js"></script>
+<script src="../bongo-cat/face-rig.js"></script>
 <script src="../bongo-cat/pixel-stage.js"></script>
 <script src="../branding/game-icons.js"></script>
 <script src="../branding/achievement-icon.js"></script>
@@ -359,8 +368,8 @@ const rarityColors = {
   epic: 'light-dark(#85359c,#e1a3ff)', legendary: 'var(--gold)', mythic: 'light-dark(#a12351,#ff95bf)',
 }
 const rarityNames = {
-  common: '普通', uncommon: '优秀', rare: '稀有',
-  epic: '史诗', legendary: '传说', mythic: '神话',
+  common: '[[wardrobe.common]]', uncommon: '[[wardrobe.fine]]', rare: '[[wardrobe.rare]]',
+  epic: '[[wardrobe.epic]]', legendary: '[[wardrobe.legendary]]', mythic: '[[wardrobe.mythic]]',
 }
 
 function esc(s) {
@@ -380,14 +389,14 @@ let currentTab = 'inventory'
 let unlockConfig = null
 
 const TAB_DEFS = [
-  { id: 'inventory',    label: '物品' },
-  { id: 'equipped',     label: '搭配' },
-  { id: 'catalog',      label: '图鉴' },
-  { id: 'achievements', label: '成就' },
-  { id: 'resources',    label: '资源' },
-  { id: 'quests',       label: '任务' },
-  { id: 'skills',       label: '技能树' },
-  { id: 'shop',         label: '商店' },
+  { id: 'inventory',    label: '[[wardrobe.items]]' },
+  { id: 'equipped',     label: '[[wardrobe.outfit]]' },
+  { id: 'catalog',      label: '[[wardrobe.catalog]]' },
+  { id: 'achievements', label: '[[achievement.title]]' },
+  { id: 'resources',    label: '[[wardrobe.resources]]' },
+  { id: 'quests',       label: '[[wardrobe.quests]]' },
+  { id: 'skills',       label: '[[wardrobe.skills]]' },
+  { id: 'shop',         label: '[[wardrobe.shop]]' },
 ]
 
 // RPG data
@@ -454,11 +463,11 @@ async function loadData() {
     if (prof) {
       profile = prof
       if (previousLook === equipped) equipped = prof.equipped || []
-      document.getElementById('friendCode').textContent = prof.user?.friend_code ? '好友码: ' + prof.user.friend_code : ''
+      document.getElementById('friendCode').textContent = prof.user?.friend_code ? '[[wardrobe.friendCode]] ' + prof.user.friend_code : ''
       const e = prof.energy || {}
       const lvlStr = levelInfo ? `Lv.${levelInfo.level}` : ''
       document.getElementById('energyInfo').textContent =
-        `${lvlStr} | 能量: ${e.energy || 0} | 已开: ${e.boxes_opened || 0} 箱`
+        catI18n.msg('wardrobe.summary', { level: lvlStr, energy: e.energy || 0, boxes: e.boxes_opened || 0 })
     }
   } catch (err) {
     loadFailed = true
@@ -472,7 +481,7 @@ function render() {
   const content = document.getElementById('content')
 
   if (loadFailed && ['inventory', 'equipped'].includes(currentTab)) {
-    content.innerHTML = '<p class="empty">暂时无法同步衣柜。<br><button id="retryItems">重新连接</button></p>'
+    content.innerHTML = '<p class="empty">[[wardrobe.wardrobeSyncUnavailable]]<br><button id="retryItems">[[wardrobe.reconnect]]</button></p>'
     fitting('retryItems').onclick = loadData
   } else if (currentTab === 'inventory') renderInventory(content)
   else if (currentTab === 'catalog') renderCatalog(content)
@@ -491,9 +500,9 @@ function renderInventory(el) {
   if (inventory.length === 0) {
     el.innerHTML = `<div class="first-gift">
       ${gameIcon('gift', 48)}
-      <strong>等猫咪带回第一份礼物</strong>
-      <p>照常打字、点击鼠标就能积累出游进度。<br>猫咪带回的物品会自动放进衣柜。</p>
-      <button id="browseCatalog">先逛逛图鉴　›</button>
+      <strong>[[wardrobe.firstGiftAwaits]]</strong>
+      <p>[[wardrobe.typeClickAsUsualEarnTrips]]<br>[[wardrobe.catSGiftsGoStraightInto]]</p>
+      <button id="browseCatalog">[[wardrobe.browseCatalog]]</button>
     </div>`
     const catalogTab = document.querySelector('[data-tab=catalog]')
     fitting('browseCatalog').hidden = !catalogTab
@@ -503,11 +512,11 @@ function renderInventory(el) {
   el.innerHTML = '<div class="grid">' + inventory.map(item => {
     const inCraft = getSelectedCount(item.item_id)
     return `
-      <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}" title="${esc(item.name)} × ${item.quantity}">
+      <button class="item-card" data-item-id="${esc(item.item_id)}" data-category="${esc(item.category)}" title="${esc(catI18n.item(item))} × ${item.quantity}">
         <div class="item-icon">${outfitIcon(item)}</div>
-        <div class="item-name">${esc(item.name)}</div>
-        ${item.quantity > 1 || inCraft ? '<div class="item-qty">× ' + item.quantity + (inCraft ? ' · 已选 ' + inCraft : '') + '</div>' : ''}
-        ${item.latest_outing ? '<span class="wear-state-gift">带回</span>' : ''}
+        <div class="item-name">${esc(catI18n.item(item))}</div>
+        ${item.quantity > 1 || inCraft ? '<div class="item-qty">× ' + item.quantity + (inCraft ? ' [[wardrobe.selected]] ' + inCraft : '') + '</div>' : ''}
+        ${item.latest_outing ? '<span class="wear-state-gift">[[wardrobe.gift]]</span>' : ''}
         <span class="wear-state"></span>
       </button>
     `
@@ -535,16 +544,16 @@ function renderCatalog(el) {
       <div class="item-card" style="${owned ? '' : 'opacity:0.4'}">
         <div class="rarity-dot" style="background:${color}"></div>
         <div class="item-icon">${icon}</div>
-        <div class="item-name">${esc(item.name)}</div>
+        <div class="item-name">${esc(catI18n.item(item))}</div>
         <div class="item-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
-        ${owned ? '<div class="item-qty" style="color:var(--sage)">✓ 已拥有</div>' : '<div class="item-qty">未获得</div>'}
+        ${owned ? '<div class="item-qty" style="color:var(--sage)">[[wardrobe.owned]]</div>' : '<div class="item-qty">[[wardrobe.notOwned]]</div>'}
       </div>
     `
   }).join('') + '</div>'
 
   if (hasMore) {
     const btn = document.createElement('button')
-    btn.textContent = `加载更多 (${catalog.length - end} 剩余)`
+    btn.textContent = catI18n.msg('wardrobe.loadMore', { count: catalog.length - end })
     btn.style.cssText = 'display:block;margin:12px auto;padding:6px 20px;border:1px solid #555;background:transparent;color:#aaa;border-radius:6px;cursor:pointer;font-family:inherit;'
     btn.addEventListener('click', () => { catalogPage++; renderCatalog(el) })
     el.appendChild(btn)
@@ -559,8 +568,8 @@ function renderEquipped(el) {
     const item = look.find(entry => entry.slot === slot)
     return `<button class="item-card ${item ? 'equipped' : ''}" data-slot="${slot}" ${compareOriginal || savingLook ? 'disabled' : ''}>
       <div class="item-icon">${item ? outfitIcon(item) : gameIcon(slot, 32)}</div>
-      <div class="item-name">${esc(item?.name || name)}</div>
-      <div class="item-qty">${item ? '试着卸下' : '挑选' + name}</div>
+      <div class="item-name">${esc(catI18n.item(item) || name)}</div>
+      <div class="item-qty">${item ? '[[wardrobe.tryRemoving]]' : '[[wardrobe.choose]]' + name}</div>
     </button>`
   }).join('') + '</div>'
   el.querySelectorAll('[data-slot]').forEach(card => {
@@ -585,16 +594,16 @@ function getAchievementProgressText(ach) {
 }
 
 const RESOURCE_DEFS = {
-  order_crystal: { name: '秩序晶体', color: '#42a5f5', desc: '来自办公软件的专注' },
-  creation_shard: { name: '创造结晶', color: '#ab47bc', desc: '来自开发工具的创造' },
-  passion_spark: { name: '激情火花', color: '#ef5350', desc: '来自游戏的激情' },
-  info_fragment: { name: '信息碎片', color: '#66bb6a', desc: '来自浏览器的探索' },
-  social_spark: { name: '社交火花', color: '#ffa726', desc: '来自聊天工具的交流' },
+  order_crystal: { name: '[[catalyst.order_crystal.name]]', color: '#42a5f5', desc: '[[wardrobe.focusInOfficeApps]]' },
+  creation_shard: { name: '[[catalyst.creation_shard.name]]', color: '#ab47bc', desc: '[[wardrobe.createWithDevTools]]' },
+  passion_spark: { name: '[[catalyst.passion_spark.name]]', color: '#ef5350', desc: '[[wardrobe.playGames]]' },
+  info_fragment: { name: '[[catalyst.info_fragment.name]]', color: '#66bb6a', desc: '[[wardrobe.exploreWeb]]' },
+  social_spark: { name: '[[catalyst.social_spark.name]]', color: '#ffa726', desc: '[[wardrobe.chatWithOthers]]' },
 }
 
 function renderResourcePanel(el) {
   let html = '<div class="resource-panel">'
-  html += '<h3>五元素资源</h3>'
+  html += '<h3>[[wardrobe.fiveElements]]</h3>'
   html += '<div class="resource-grid">'
   for (const [key, def] of Object.entries(RESOURCE_DEFS)) {
     const amount = userResources[key] || 0
@@ -609,16 +618,16 @@ function renderResourcePanel(el) {
   html += '</div>'
 
   if (intensityMetrics.length > 0) {
-    const CAT_NAMES = { office: '办公', devtool: '工具', game: '游戏', browser: '浏览器', chat: '聊天' }
-    html += '<div class="intensity-section"><h3>今日强度指标</h3><div class="intensity-grid">'
+    const CAT_NAMES = { office: '[[category.office.name]]', devtool: '[[category.devtool.name]]', game: '[[category.game.name]]', browser: '[[category.browser.name]]', chat: '[[category.chat.name]]' }
+    html += '<div class="intensity-section"><h3>[[wardrobe.intensityToday]]</h3><div class="intensity-grid">'
     for (const m of intensityMetrics) {
       html += `
         <div class="intensity-card">
           <div class="int-cat">${CAT_NAMES[m.category] || m.category}</div>
           <div class="int-metric">APM: ${m.apm}</div>
-          <div class="int-metric">专注比: ${(m.focus_ratio * 100).toFixed(0)}%</div>
-          <div class="int-metric">多样性: ${m.diversity} 应用</div>
-          <div class="int-bonus">品质加成 +${m.quality_bonus}%</div>
+          <div class="int-metric">${catI18n.msg('wardrobe.focusRatio', { ratio: (m.focus_ratio * 100).toFixed(0) })}</div>
+          <div class="int-metric">${catI18n.msg('wardrobe.variety', { count: m.diversity })}</div>
+          <div class="int-bonus">${catI18n.msg('wardrobe.qualityBonus', { bonus: m.quality_bonus })}</div>
         </div>`
     }
     html += '</div></div>'
@@ -631,21 +640,21 @@ function renderResourcePanel(el) {
 function renderAchievements(el) {
   const unlockedMap = new Map(unlockedAchievements.map(u => [u.achievement_id, u]))
   if (achievementCatalog.length === 0) {
-    el.innerHTML = '<div class="empty">暂无成就数据</div>'
+    el.innerHTML = '<div class="empty">[[wardrobe.noAchievementsYet]]</div>'
     return
   }
   el.innerHTML = '<div class="grid">' + achievementCatalog.map(ach => {
     const unlocked = unlockedMap.get(ach.id)
     const progressText = unlocked ? '' : getAchievementProgressText(ach)
-    const statusText = unlocked ? '已达成' : progressText ? '' : '未达成'
+    const statusText = unlocked ? '[[wardrobe.unlocked]]' : progressText ? '' : '[[wardrobe.locked]]'
     const dateStr = unlocked && unlocked.unlocked_at
-      ? new Date(unlocked.unlocked_at * 1000).toLocaleDateString('zh-CN')
+      ? new Date(unlocked.unlocked_at * 1000).toLocaleDateString(document.documentElement.lang)
       : ''
     return `
       <div class="achievement-card ${unlocked ? 'unlocked' : 'locked'}">
         <div class="ach-icon">${achievementIconMarkup(ach.pixel_icon)}</div>
-        <div class="ach-name">${esc(ach.name)}</div>
-        <div class="ach-desc">${esc(ach.description)}</div>
+        <div class="ach-name">${esc(catI18n.entry('achievement', ach.id, 'name', ach.name))}</div>
+        <div class="ach-desc">${esc(catI18n.entry('achievement', ach.id, 'description', ach.description))}</div>
         ${progressText ? `<div class="ach-progress">${progressText}</div>` : ''}
         ${statusText ? `<div class="ach-progress">${statusText}</div>` : ''}
         ${dateStr ? `<div class="ach-date">${dateStr}</div>` : ''}
@@ -663,7 +672,7 @@ function getSkillLevelFor(skillId) {
 
 function renderSkillTree(el) {
   if (!skillTree || !levelInfo) {
-    el.innerHTML = '<div class="empty">加载中...</div>'
+    el.innerHTML = '<div class="empty">[[wardrobe.loading]]</div>'
     return
   }
 
@@ -675,21 +684,21 @@ function renderSkillTree(el) {
       <div class="level-badge-big">Lv.${levelInfo.level}</div>
       <div class="level-xp-wrap">
         <div class="level-xp-bar"><div class="level-xp-fill" style="width:${xpPct}%"></div></div>
-        <div class="level-xp-text">经验: ${levelInfo.experience} / ${levelInfo.xp_to_next || '—'} &nbsp; 总经验: ${levelInfo.total_experience}</div>
+        <div class="level-xp-text">${catI18n.msg('wardrobe.xp', { xp: levelInfo.experience, next: levelInfo.xp_to_next || '—', total: levelInfo.total_experience })}</div>
       </div>
-      <div class="skill-points-badge">技能点: ${userSkillPoints}</div>
+      <div class="skill-points-badge">${catI18n.msg('wardrobe.skillPoints', { count: userSkillPoints })}</div>
     </div>
   `
 
   for (const branch of skillTree.branches) {
     html += `<div class="skill-branch">
-      <div class="skill-branch-title">${gameIcon(({ efficiency: 'social_spark', luck: 'accessory', social: 'heart' })[branch.id])} ${esc(branch.name)}</div>`
+      <div class="skill-branch-title">${gameIcon(({ efficiency: 'social_spark', luck: 'accessory', social: 'heart' })[branch.id])} ${esc(catI18n.entry('branch', branch.id, 'name', branch.name))}</div>`
     for (const skill of branch.skills) {
       const curLv = getSkillLevelFor(skill.id)
       const effect = curLv * skill.effect_per_level
       const maxed = curLv >= skill.max_level
       const canUp = userSkillPoints > 0 && !maxed
-      const desc = skill.description.replace('{n}', String(effect || skill.effect_per_level))
+      const desc = catI18n.msg('skill.' + skill.id + '.description', { n: effect || skill.effect_per_level })
       let dots = ''
       for (let i = 0; i < skill.max_level; i++) {
         dots += `<div class="skill-dot ${i < curLv ? 'filled' : ''}"></div>`
@@ -697,7 +706,7 @@ function renderSkillTree(el) {
       html += `
         <div class="skill-row">
           <div class="skill-info">
-            <div class="skill-name">${esc(skill.name)} <span style="color:var(--text2);font-size:11px">Lv.${curLv}/${skill.max_level}</span></div>
+            <div class="skill-name">${esc(catI18n.entry('skill', skill.id, 'name', skill.name))} <span style="color:var(--text2);font-size:11px">Lv.${curLv}/${skill.max_level}</span></div>
             <div class="skill-desc">${esc(desc)}</div>
           </div>
           <div class="skill-level-dots">${dots}</div>
@@ -735,14 +744,14 @@ function renderSkillTree(el) {
 // ── Quest rendering ──
 
 function renderQuests(el) {
-  let html = `<div class="quest-section-title">${gameIcon('task')} 每日任务 <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
+  let html = `<div class="quest-section-title">${gameIcon('task')} [[wardrobe.dailyQuests]] <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
   html += '<div class="quest-list">'
 
   const dailyQuests = activeQuests.filter(q => q.type === 'daily')
   const weeklyQuests = activeQuests.filter(q => q.type === 'weekly')
 
   if (dailyQuests.length === 0 && weeklyQuests.length === 0) {
-    html += '<div class="empty">暂无任务</div>'
+    html += '<div class="empty">[[wardrobe.noQuests]]</div>'
   }
 
   for (const q of dailyQuests) {
@@ -751,7 +760,7 @@ function renderQuests(el) {
   html += '</div>'
 
   if (weeklyQuests.length > 0) {
-    html += `<div class="quest-section-title">${gameIcon('trophy')} 每周挑战</div><div class="quest-list">`
+    html += `<div class="quest-section-title">${gameIcon('trophy')} [[wardrobe.weeklyChallenges]]</div><div class="quest-list">`
     for (const q of weeklyQuests) {
       html += renderQuestCard(q)
     }
@@ -794,17 +803,17 @@ function renderQuestCard(q) {
     <div class="quest-card ${done ? 'completed' : ''} ${claimed ? 'claimed' : ''}">
       <div class="quest-icon">${gameIcon(questIcon(q), 24)}</div>
       <div class="quest-info">
-        <div class="quest-name">${esc(q.name)} <span style="font-size:10px;color:var(--text2)">${q.type === 'weekly' ? '(周)' : ''}</span></div>
-        <div class="quest-desc">${esc(q.description)}</div>
+        <div class="quest-name">${esc(catI18n.entry('quest', q.quest_id, 'name', q.name))} <span style="font-size:10px;color:var(--text2)">${q.type === 'weekly' ? '[[wardrobe.week]]' : ''}</span></div>
+        <div class="quest-desc">${esc(catI18n.entry('quest', q.quest_id, 'description', q.description))}</div>
         <div class="quest-progress-bar"><div class="quest-progress-fill" style="width:${pct}%"></div></div>
         <div class="quest-progress-text">${q.progress} / ${q.target}</div>
       </div>
       <div class="quest-reward">
         <div class="quest-reward-val">${rewardIcon} ${q.reward_amount}</div>
-        <div class="quest-reward-type">${q.reward_type === 'token' ? '代币' : '能量'}</div>
+        <div class="quest-reward-type">${q.reward_type === 'token' ? '[[wardrobe.tokens]]' : '[[wardrobe.energy]]'}</div>
         ${done && !claimed
-          ? `<button class="quest-claim-btn" data-quest-id="${q.id}">领取</button>`
-          : claimed ? '<span style="font-size:10px;color:#4caf50">已领</span>' : ''}
+          ? `<button class="quest-claim-btn" data-quest-id="${q.id}">[[wardrobe.claim]]</button>`
+          : claimed ? '<span style="font-size:10px;color:#4caf50">[[wardrobe.claimed]]</span>' : ''}
       </div>
     </div>
   `
@@ -813,11 +822,11 @@ function renderQuestCard(q) {
 // ── Quest shop rendering ──
 
 function renderShop(el) {
-  let html = `<div class="quest-section-title">${gameIcon('bag')} 任务商店 <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
-  html += '<div style="font-size:12px;color:var(--text2);margin-bottom:12px">用任务代币兑换确定性物品</div>'
+  let html = `<div class="quest-section-title">${gameIcon('bag')} [[wardrobe.questShop]] <span class="token-badge">${gameIcon('token')} ${userTokens}</span></div>`
+  html += '<div style="font-size:12px;color:var(--text2);margin-bottom:12px">[[wardrobe.spendTokensOnChoiceItems]]</div>'
 
   if (shopItems.length === 0) {
-    html += '<div class="empty">商店暂无物品</div>'
+    html += '<div class="empty">[[wardrobe.shopEmpty]]</div>'
   } else {
     html += '<div class="shop-grid">'
     for (const item of shopItems) {
@@ -828,10 +837,10 @@ function renderShop(el) {
         <div class="shop-card" data-shop-id="${item.id}" style="${canBuy ? '' : 'opacity:0.5'}">
           <div class="rarity-dot" style="background:${color}"></div>
           <div class="shop-icon">${icon}</div>
-          <div class="shop-name">${esc(item.name)}</div>
+          <div class="shop-name">${esc(catI18n.item(item))}</div>
           <div class="shop-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
           <div class="shop-cost">${gameIcon('token')} ${item.cost}</div>
-          ${item.stock >= 0 ? `<div style="font-size:9px;color:var(--text2)">库存: ${item.stock}</div>` : ''}
+          ${item.stock >= 0 ? `<div style="font-size:9px;color:var(--text2)">${catI18n.msg('wardrobe.stock', { count: item.stock })}</div>` : ''}
         </div>
       `
     }
@@ -845,7 +854,7 @@ function renderShop(el) {
       const shopId = card.dataset.shopId
       const item = shopItems.find(s => s.id === shopId)
       if (!item || userTokens < item.cost) return
-      if (!confirm(`确定用 ${item.cost} 代币 购买 "${item.name}"？`)) return
+      if (!confirm(catI18n.t('wardrobe.confirmPurchase', { cost: item.cost, item: catI18n.item(item) }))) return
 
       try {
         const result = await api.bongoBuyShopItem(shopId)
@@ -955,7 +964,7 @@ function renderCraftSlots() {
   const craftBtn = document.getElementById('craftBtn')
 
   const total = craftSlots.filter(Boolean).length
-  countEl.textContent = `已选: ${total} / 10`
+  countEl.textContent = catI18n.msg('wardrobe.selectedCount', { count: total })
   craftBtn.disabled = total < 10 || loadFailed || savingLook
 
   let html = ''
@@ -964,7 +973,7 @@ function renderCraftSlots() {
     if (itemId) {
       const item = inventory.find(v => v.item_id === itemId)
       const icon = gameIcon(item?.category, 24)
-      html += `<div class="craft-slot filled ${manualTargetSlot === i ? 'target' : ''}" data-slot-index="${i}" title="${esc(item?.name || itemId)}">${icon}</div>`
+      html += `<div class="craft-slot filled ${manualTargetSlot === i ? 'target' : ''}" data-slot-index="${i}" title="${esc(catI18n.item(item) || itemId)}">${icon}</div>`
     } else {
       html += `<div class="craft-slot ${manualTargetSlot === i ? 'target' : ''}" data-slot-index="${i}">${i + 1}</div>`
     }
@@ -974,16 +983,16 @@ function renderCraftSlots() {
   // Catalyst selector
   const catEl = document.getElementById('catalystArea')
   if (catEl && Object.keys(catalystConfig).length > 0) {
-    let catHtml = '<h4>催化剂 (可选)</h4><div class="catalyst-options">'
+    let catHtml = '<h4>[[wardrobe.catalystOptional]]</h4><div class="catalyst-options">'
     for (const [key, def] of Object.entries(catalystConfig)) {
       const owned = userResources[key] || 0
       const canUse = owned >= def.cost
       const isSelected = selectedCatalyst === key
       catHtml += `<button class="catalyst-opt ${isSelected ? 'selected' : ''} ${canUse ? '' : 'insufficient'}"
         data-catalyst="${key}" ${canUse ? '' : 'disabled'}
-        title="${def.description}\n拥有: ${owned} / 消耗: ${def.cost}">
+        title="${catI18n.msg('wardrobe.catalystCost', { description: catI18n.entry('catalyst', key, 'description', def.description), owned, cost: def.cost })}">
         <span class="cat-icon">${gameIcon(key)}</span>
-        <span>${def.name}</span>
+        <span>${catI18n.entry('catalyst', key, 'name', def.name)}</span>
         <span class="cat-cost">(${def.cost})</span>
       </button>`
     }
@@ -1053,9 +1062,9 @@ function showCraftResult(result) {
   overlay.className = 'result-overlay'
   overlay.innerHTML = `
     <div style="font-size: 48px">${icon}</div>
-    <div class="result-item-name" style="color:${color}">${esc(item.name)}</div>
+    <div class="result-item-name" style="color:${color}">${esc(catI18n.item(item))}</div>
     <div class="result-rarity" style="color:${color}">${rarityNames[item.rarity] || ''}</div>
-    ${result.upgraded ? '<div class="result-upgraded">品质提升！</div>' : ''}
+    ${result.upgraded ? '<div class="result-upgraded">[[wardrobe.qualityUp]]</div>' : ''}
   `
   overlay.addEventListener('click', () => overlay.remove())
   document.body.appendChild(overlay)
@@ -1103,7 +1112,7 @@ api.onGiftReceived(async gift => {
       refreshFitting()
       filterInventory()
     }
-    fitting('lookStatus').textContent = '已收到「' + gift.name + '」'
+    fitting('lookStatus').textContent = catI18n.msg('wardrobe.giftReceived', { item: catI18n.item(gift) })
   } catch { /* The next inventory request includes the server-side grant. */ }
 })
 const firstLoad = loadData()

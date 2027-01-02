@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; script-src 'self'; connect-src 'none'">
+<script src="../i18n/messages.js"></script>
+<script src="../i18n/language.js"></script>
+<title>[[studio.heartbeatCatStudio]]</title>
+<link rel="stylesheet" href="../bongo-cat/pixel-cat.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body class="starting" data-empty="[[studio.dropImportPhoto]]">
+<header><div class="top">
+<img src="../branding/app-icon.png" width="39" height="39" alt=""><b>[[app.name]]</b><i></i><strong>[[studio.title]] <small>v4</small></strong>
+<span class="spacer"></span>
+<button id="read">[[studio.importCode]]</button><button id="share">[[studio.share]]</button>
+<button id="leave" hidden>[[common.exit]]</button>
+</div></header>
+<main>
+<input type="file" id="photo" accept="image/jpeg,image/webp,image/png" hidden>
+<div class="rail" id="editRail"><h2 id="editTitle">[[studio.pickBase]]</h2><button class="picker" id="example">[[studio.example]]</button><span class="spacer"></span>
+<button class="picker" id="forget" hidden>[[studio.removePhoto]]</button><button class="primary" id="replace" title="[[studio.estimateColorsMarkingsLocallyNoUpload]]">[[studio.sampleColors]]</button></div>
+<div id="models"></div>
+<div class="work">
+<section id="start">
+<div class="eyebrow">[[studio.01Photo02Customize]]</div>
+<h1>[[studio.designDesktopCat]]</h1>
+<p>[[studio.useClearFrontViewMatchColors]]</p>
+<button id="upload">
+<svg viewBox="0 0 32 27" width="58" height="49" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#392f40" d="M1 1h27v2h2v20h-2v2H1v-2H0V3h1z"/><path fill="#fff9e5" d="M2 3h26v20H2z"/><path fill="#8abcc5" d="M4 5h22v16H4z"/>
+<path fill="#ffdb83" d="M19 7h4v4h-4z"/><path fill="#437669" d="M4 16h2v-2h2v-2h2v-2h2v2h2v2h2v2h5v-2h2v2h3v5H4z"/>
+<path fill="#352d3e" d="M20 15h3v-3h5v3h4v10h-3v2h-9v-2h-2v-8h2z"/><path fill="#ffbb66" d="M24 15h3v4h4v2h-4v4h-3v-4h-4v-2h4z"/>
+</svg>
+<strong>[[studio.matchLocalBase]]</strong><span>[[studio.clickOrDropPhoto]]</span>
+</button>
+<div id="sourceHint" role="status">[[studio.jpgPngWebpOnDeviceOnly]]</div>
+<button id="skip">[[studio.startWithoutPhoto]]</button>
+</section>
+<div class="preview">
+<div id="beforeAfter">
+<div id="reference" hidden><canvas id="crop"></canvas><span>[[studio.photo]]</span><button id="correct">[[studio.align]]</button></div>
+<div id="scene" data-light="evening">
+<svg id="back" viewBox="0 0 180 120" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="var(--sky)" d="M0 0H180V120H0z"/>
+<path fill="var(--haze)" d="M0 40H180V100H0z"/>
+<path fill="var(--horizon)" d="M0 65H180V100H0z"/>
+<path fill="var(--sun)" d="M139 17h9v2h4v3h2v3h2v10h-2v4h-3v2h-3v2h-10v-2h-4v-3h-2v-3h-1v-9h2v-4h2v-3h4z"/>
+<path fill="var(--cloud)" d="M0 32h11v-3h3v-3h6v-3h9v2h4v4h7v3h8v3h8v2H0zM116 43h12v-3h6v-2h14v2h5v2h15v-4h12v9h-64zM8 48h27v2H8zM152 52h19v1h-19z"/>
+<path fill="var(--far)" d="M0 67h11V53h10v6h6v12h7V61h13v8h8v10h66V68h8v-6h3v-2h2v-2h5v3h3v8h5V56h9v15h5v-6h11v4h8v32H0z"/>
+<path fill="var(--near)" d="M0 76h8v-5h6v-3h4v-2h4v2h5v3h5v4h7v7h6v-5h7v-4h14v27h54v-9h15V74h9v5h10v-7h4v-3h3v-2h4v-2h3v2h3v2h4v3h5v35H0z"/>
+<path fill="var(--lit)" d="M16 77h3v4h-3zM22 77h3v4h-3zM16 86h3v4h-3zM38 86h3v5h-3zM160 77h3v4h-3zM166 77h3v4h-3zM166 85h3v5h-3zM141 84h3v5h-3z"/>
+<path fill="#493642" d="M0 99h180v21H0z"/><path fill="var(--desk)" d="M0 101h180v13H0z"/><path fill="#ffd594" d="M0 101h180v2H0z"/><path fill="#ae6e53" d="M0 107h26v1H0zM165 108h15v1h-15zM33 111h8v1h-8zM0 116h180v4H0z"/>
+<g transform="translate(9,81)">
+<path fill="#473242" d="M4 24v-8H3v-4h6V9H5V8H2V6H0V1h6v2h3V0h2v-4h7v7h-2v2h5v4h-2v2h-6v1h6v4h-1v8z"/>
+<path fill="#74a07b" d="M2 3h4v1h2v3H4V6H2zM11 1h2v-3h3v4h-2v3h-2v6h-2V6h1zM15 7h4v2h-6V8h2z"/>
+<path fill="#eb986e" d="M5 13h12v2H5zM6 17h10v5H6z"/><path fill="#ffcf89" d="M6 13h4v2H6zM7 17h2v5H7z"/>
+</g>
+<g transform="translate(146,92)"><path fill="#46303e" d="M0 14V6h4V0h18v6h3v8z"/><path fill="#e8b45f" d="M6 2h14v3H6z"/><path fill="#87b6ae" d="M2 8h20v4H2z"/><path fill="#fff0c8" d="M4 9h14v2H4zM7 2h8v2H7z"/></g>
+<path fill="#fff4c5" d="M47 12h1v3h3v1h-3v3h-1v-3h-3v-1h3zM163 25h1v2h2v1h-2v2h-1v-2h-2v-1h2zM31 55h2v2h-2zM126 18h2v2h-2z"/>
+</svg>
+<div class="sceneTools"><button id="light">[[studio.backdrop]]</button><button id="zoom">[[studio.actualSize]]</button></div>
+<div id="catWrapper" class="cat-wrapper" data-appearance="golden"><template id="pixelStageMount"></template></div>
+</div>
+</div><div id="poses" class="segments"><button data-pose="idle" aria-pressed="true">[[wardrobe.idle]]</button><button data-pose="type">[[wardrobe.type]]</button><button data-pose="pet">[[studio.pat]]</button><button data-pose="rest">[[wardrobe.nap]]</button></div>
+</div>
+<div class="controls">
+<div class="segments" id="tabs"><button data-tab="coat">[[wardrobe.coat]]</button><button data-tab="face">[[studio.face]]</button><button data-tab="shape">[[studio.shape]]</button><button data-tab="marks">[[studio.marks]]</button></div>
+<div id="fields"></div>
+<div class="actions"><button id="compare">[[studio.holdCompare]]</button><div class="spacer"></div><button id="undo">[[studio.undo]]</button><button id="redo">[[studio.redo]]</button><button id="reset">[[wardrobe.reset]]</button></div>
+</div>
+</div>
+<footer><div><div id="label"></div><small id="status" role="status">[[studio.clickPetCodesExcludePhotosOutfits]]</small></div><div class="spacer"></div>
+<button id="export">[[studio.exportPng]]</button><button id="wear" class="primary">[[studio.copyCode]]</button></footer>
+<details><summary>[[studio.codesCredits]]</summary><p>[[studio.importMy1OrMy2BothStore]]</p>
+<p>[[studio.artByHeartbeatCatBritishBlue]]</p></details>
+</main>
+<dialog id="sampleDialog">
+<div class="rail"><h2>[[studio.alignFace]]</h2><div class="spacer"></div><button id="cancelSample">[[common.cancel]]</button></div>
+<div class="segments"><button id="front">[[studio.front]]</button><button id="side">[[studio.profile]]</button></div>
+<p id="instruction" role="status"></p><canvas id="sample"></canvas>
+<div class="row"><button id="again">[[studio.remark]]</button><div class="spacer"></div><button class="primary" id="match">[[studio.apply]]</button></div></dialog>
+<dialog id="modal"><div class="rail"><h2 id="heading"></h2><div class="spacer"></div><button id="close">[[common.close]]</button></div>
+<div id="codeArea"><a id="card" hidden><img id="cardPic" alt="[[studio.catCard]]">[[studio.saveCardPng]]</a><input id="code" type="text" maxlength="100" autocomplete="off" spellcheck="false" aria-label="[[studio.code]]"><p id="message" role="status"></p><button id="confirm" class="primary">[[common.copy]]</button></div>
+<div id="images" hidden><div id="pair"></div><p>[[studio.pngIncludesOnlyCatSaveCode]]</p></div>
+</dialog>
+<script src="../bongo-cat/face-code.js"></script>
+<script src="../bongo-cat/face-rig.js"></script>
+<script src="../bongo-cat/pixel-stage.js"></script>
+<script src="cascade.js"></script>
+<script src="detect.js"></script>
+<script src="photo-fit.js"></script>
+<script src="postcard.js"></script>
+<script src="studio.js"></script>
+</body></html>

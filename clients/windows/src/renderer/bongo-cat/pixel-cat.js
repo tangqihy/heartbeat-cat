@@ -11,7 +11,7 @@ async function refreshPet() {
   if (!view || revision !== artRevision) return
   applyCustomArt(view.custom)
   petWrapper.dataset.scarf = String(view.scarf)
-  setPixelAppearance(view.appearance === 'custom' && !view.custom ? 'golden' : view.appearance)
+  setPixelAppearance(view.appearance === 'custom' && !view.custom ? 'golden' : view.appearance, view.faceCode)
   if (typeof syncPose === 'function') syncPose()
 }
 window.heartbeatAPI.onCatAppearance(refreshPet)

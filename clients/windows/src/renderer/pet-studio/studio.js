@@ -81,7 +81,7 @@ function refresh() {
   if (!draw) return
   el('resolution').textContent=width()*2+' × 128 px'
   el('transport').hidden=!travelling()
-  el('cat').setAttribute('aria-label',travelling()?'播放或暂停':'抚摸猫咪')
+  el('cat').setAttribute('aria-label',travelling()?'[[workshop.playOrPause]]':'[[pet.petCat]]')
   el('pins').disabled=travelling()
   el('seek').max=duration()-1
   frames = timeline()
@@ -90,7 +90,7 @@ function refresh() {
   if(travelling()) seek(cursor)
   else show(index)
   if (live) preview.send(model)
-  el('hint').textContent = travelling()?'拖动时间轴查看动作 · 仅预览，不发放物品':(mode === 'knead' ? rate + ' 次/秒 · ' : '') + '每帧 ' + Math.round(duration()/12) + ' ms · 点击帧暂停'
+  el('hint').textContent = travelling()?'[[workshop.dragScrubPreviewOnly]]':(mode === 'knead' ? catI18n.msg('workshop.rate', { rate }) : '') + catI18n.msg('workshop.timeline', { milliseconds: Math.round(duration()/12) })
 }
 function show(i, pose = frames[i]) {
   if (!draw) return
@@ -117,7 +117,7 @@ function play(value) {
   running = value
   petUntil = 0
   origin = performance.now() - (travelling()?cursor/speed:index * duration()/12)
-  el('pause').textContent = running ? '暂停' : '播放'
+  el('pause').textContent = running ? '[[replay.pause]]' : '[[replay.play]]'
   if(travelling())seek(cursor)
   else show(index)
 }
@@ -158,18 +158,18 @@ async function start() {
   el('speed').onchange=e=>{ speed=Number(e.target.value);play(running) }
   el('direction').onclick=()=>{
     direction*=-1
-    el('direction').textContent=direction>0?'朝右 →':'← 朝左'
+    el('direction').textContent=direction>0?'[[workshop.right]]':'[[workshop.left]]'
     refresh()
   }
   for (let i=0;i<12;i++) {
     const b = document.createElement('button'), c = document.createElement('canvas')
     c.width = c.height = 128
     b.append(c)
-    b.title = '第 ' + (i+1) + ' 帧'
+    b.title = catI18n.msg('workshop.frame', { index: i+1 })
     b.onclick = () => { play(false); if(travelling())seek(i*duration()/12);else show(i) }
     el('frames').append(b)
   }
-  const labels = { left:'左爪位置', right:'右爪位置', floor:'垫面 Y', depth:'按压深度', recovery:'回弹时间' }
+  const labels = { left:'[[workshop.leftPaw]]', right:'[[workshop.rightPaw]]', floor:'[[workshop.cushionY]]', depth:'[[workshop.depth]]', recovery:'[[workshop.springTime]]' }
   for (const [key, [min,max]] of Object.entries(engine.limits)) {
     const label = document.createElement('label')
     label.className = 'slider'
@@ -207,7 +207,7 @@ async function start() {
   el('cat').onkeydown = e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); el('cat').click() } }
   el('try').onfocus = () => {
     if (travelling() || mode === 'sleep') choose('knead')
-    el('try').textContent = '直接打字 · Esc 结束'
+    el('try').textContent = '[[workshop.typeEscStop]]'
   }
   el('try').onkeydown = e => {
     if (e.key === 'Escape') return el('try').blur()
@@ -215,7 +215,7 @@ async function start() {
     e.preventDefault()
     if (!e.repeat) manual.press(performance.now())
   }
-  el('try').onblur = () => { el('try').textContent = '按这里试打字'; show(index) }
+  el('try').onblur = () => { el('try').textContent = '[[workshop.typeHere]]'; show(index) }
   el('reset').onclick = () => apply(engine.preset(model.breed))
   el('save').onclick = () => download(new Blob([JSON.stringify(model,null,2)],{type:'application/json'}),'.json')
   el('load').onclick = () => el('file').click()
@@ -223,10 +223,10 @@ async function start() {
     const file = e.target.files[0]
     if (!file) return
     try {
-      if (file.size > 8192) throw Error('角色文件过大')
+      if (file.size > 8192) throw Error('[[workshop.fileTooLarge]]')
       apply(JSON.parse(await file.text()))
-      message('已载入 ' + file.name)
-    } catch (err) { message('导入失败 · ' + err.message) }
+      message('[[workshop.loaded]] ' + file.name)
+    } catch (err) { message('[[workshop.importFailed]]' + ' · ' + err.message) }
     e.target.value = ''
   }
   el('export').onclick = () => {
@@ -235,9 +235,9 @@ async function start() {
     const ctx = sheet.getContext('2d')
     Array.from(el('frames').children).forEach((b,i) => ctx.drawImage(b.firstChild,i*width()*2,0))
     sheet.toBlob(blob => {
-      if (!blob) return message('导出失败')
+      if (!blob) return message('[[workshop.exportFailed]]')
       download(blob,'.png')
-      message('已生成透明 PNG · 12 帧 · '+sheet.width+' × 128 px')
+      message('[[workshop.pngReady]]'+' · '+catI18n.msg('replay.frameCount', { count: 12 })+' · '+sheet.width+' × 128 px')
     })
   }
   if (preview) {
@@ -245,14 +245,14 @@ async function start() {
     el('live').onclick = () => {
       live = !live
       el('live').setAttribute('aria-pressed',String(live))
-      el('live').textContent = live ? '结束试演，恢复桌宠' : '在桌宠上试演'
+      el('live').textContent = live ? '[[workshop.stopPreview]]' : '[[workshop.tryOnDesktop]]'
       preview.send(live ? model : null)
-      message(live ? '临时替换桌宠外观，关闭工作室即恢复。' : '已结束试演')
+      message(live ? '[[workshop.closeStudioRestoreCat]]' : '[[workshop.previewEnded]]')
     }
   }
   apply(model)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) play(false)
-  message('仅在本机编辑 · 导入 JSON 或调整模板，保存后可再次编辑')
+  message('[[workshop.localOnlyImportJsonOrEdit]]')
   requestAnimationFrame(loop)
 }
-start().catch(error => message('加载失败 · ' + error.message))
+start().catch(error => message('[[common.loadFailed]]' + ' · ' + error.message))

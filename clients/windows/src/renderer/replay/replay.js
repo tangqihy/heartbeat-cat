@@ -1,6 +1,6 @@
 const api=window.replay
 const $=id=>document.getElementById(id)
-const time=ms=>new Date(ms).toLocaleTimeString('zh-CN',{hour12:false})
+const time=ms=>new Date(ms).toLocaleTimeString(document.documentElement.lang,{hour12:false})
 const ctx=$('frame').getContext('2d',{alpha:false})
 let settings, day, entries=[], cursor=0, first=0, last=0, generation=0
 let playing=false, exporting=false, cancelled=false
@@ -11,12 +11,12 @@ function status(info){
   settings=info.settings
   $('notice').textContent=info.message
   $('toggle').classList.toggle('on',settings.enabled)
-  $('toggle').textContent=settings.enabled?'停止记录':'开启记录'
+  $('toggle').textContent=settings.enabled?'[[replay.stopCapture]]':'[[replay.startCapture]]'
   $('toggle').disabled=false
-  $('badge').textContent=settings.enabled?'● 已开启':'仅本机'
+  $('badge').textContent=settings.enabled?'[[replay.on]]':'[[replay.localOnly]]'
   if(!entries.length){
-    $('emptyTitle').textContent=settings.enabled?'等待第一帧':'今天还没有记录'
-    $('emptyBody').textContent=settings.enabled?'切换到其他应用，约 '+settings.interval+' 秒后记录一帧。':'选好屏幕，开启记录，回到其他应用开始工作。'
+    $('emptyTitle').textContent=settings.enabled?'[[replay.waitingForFirstFrame]]':'[[replay.noCapturesToday]]'
+    $('emptyBody').textContent=settings.enabled?catI18n.msg('replay.nextFrame', { seconds: settings.interval }):'[[replay.chooseDisplayStartCaptureThenSwitch]]'
   }
 }
 function displays(info){
@@ -24,26 +24,26 @@ function displays(info){
   const wanted=select.value||info.settings.display
   select.replaceChildren(...info.displays.map(d=>new Option(d.label,d.id)))
   if(wanted){
-    if(!info.displays.some(d=>d.id===wanted))select.add(new Option('原屏幕未连接',wanted))
+    if(!info.displays.some(d=>d.id===wanted))select.add(new Option('[[replay.displayDisconnected]]',wanted))
     select.value=wanted
   }
 }
 async function configure(enabled){
   const keep=Number($('keep').value)
-  if(keep<settings.keep&&!confirm('仅保留最近 '+keep+' 天的记录，较早的截图会立即删除。继续吗？'))return
+  if(keep<settings.keep&&!confirm(catI18n.t('replay.confirmRetention', { days: keep })))return
   const next={enabled,interval:Number($('interval').value),keep,display:$('display').value,exclude:$('exclude').value}
   const info=await api.configure(next)
   status(info)
   $('apply').disabled=true
-  result(enabled?'已保存。请切换到要记录的应用。':'已保存，当前不会截图。')
+  result(enabled?'[[replay.savedSwitchAppRecord]]':'[[replay.savedCaptureIsOff]]')
   await refresh(day)
 }
 $('toggle').onclick=async()=>{
   if(settings.enabled){
     status(await api.configure({...settings,enabled:false}))
-    result('已停止，已有记录仍按保留天数清理。')
+    result('[[replay.stoppedExistingCapturesStillExpireAs]]')
   }else{
-    if(!confirm('允许猫盐定时截取所选屏幕的全部可见内容？\n可能包含私人信息。截图仅在本机保存，重启后继续，随时可停止。'))return
+    if(!confirm(catI18n.t('replay.allowHeartbeatCatCaptureEverythingVisible')))return
     await configure(true)
   }
 }
@@ -54,7 +54,7 @@ async function refresh(wanted){
   const info=await api.info()
   const days=[...info.dates]
   if(!days.includes(info.today))days.unshift(info.today)
-  $('day').replaceChildren(...days.map(d=>new Option(d===info.today?'今天 · '+d:d,d)))
+  $('day').replaceChildren(...days.map(d=>new Option(d===info.today?'[[common.today]]'+' · '+d:d,d)))
   $('day').value=days.includes(wanted)?wanted:info.today
   status(info)
   await chooseDay(info.dates.includes($('day').value))
@@ -68,7 +68,7 @@ async function chooseDay(exists=true){
   entries=list
   first=cursor=0
   last=Math.max(0,entries.length-1)
-  $('count').textContent=entries.length+' 帧'
+  $('count').textContent=catI18n.msg('replay.frameCount', { count: entries.length })
   $('scrub').max=last
   $('empty').hidden=entries.length>0
   if(!entries.length){
@@ -85,8 +85,8 @@ function controls(){
   for(const id of ['markIn','markOut','play','scrub','back','forward','speed','reset','delete'])$(id).disabled=disabled
   $('save').disabled=!entries.length
   $('day').disabled=exporting
-  $('range').textContent=!entries.length?'没有可导出的画面':time(entries[first].time)+' — '+time(entries[last].time)
-  $('duration').textContent=entries.length?(last-first+1)+' 帧 · 预计 '+((last-first+1)/fps()).toFixed(1)+' 秒 · 1600 × 900':''
+  $('range').textContent=!entries.length?'[[replay.noFramesExport]]':time(entries[first].time)+' — '+time(entries[last].time)
+  $('duration').textContent=entries.length?catI18n.msg('replay.estimate', { frames: last-first+1, seconds: ((last-first+1)/fps()).toFixed(1) }):''
 }
 async function image(item){
   const bytes=await api.image(day,item.id)
@@ -113,14 +113,14 @@ async function seek(n){
     if(ticket!==generation){img.close();return}
     draw(ctx,img)
   }catch{
-    if(ticket===generation){ctx.clearRect(0,0,1600,900);stop();result('无法读取这一帧，请切换画面或日期。')}
+    if(ticket===generation){ctx.clearRect(0,0,1600,900);stop();result('[[replay.frameFailed]]')}
   }
 }
 let playTimer
 function stop(){
   playing=false
   clearTimeout(playTimer)
-  $('play').textContent='播放'
+  $('play').textContent='[[replay.play]]'
 }
 function step(n){stop();void seek(n)}
 $('back').onclick=()=>step(cursor-1)
@@ -130,7 +130,7 @@ $('speed').onchange=controls
 $('play').onclick=async()=>{
   if(playing){stop();return}
   playing=true
-  $('play').textContent='暂停'
+  $('play').textContent='[[replay.pause]]'
   async function next(n){
     const started=performance.now()
     await seek(n)
@@ -146,7 +146,7 @@ $('reset').onclick=()=>{first=0;last=entries.length-1;controls()}
 $('day').onchange=()=>{result('');return refresh($('day').value)}
 $('delete').onclick=async()=>{
   stop()
-  if(await api.remove(day)){result('已删除当天截图。');await refresh()}
+  if(await api.remove(day)){result('[[replay.capturesDeleted]]');await refresh()}
 }
 $('reveal').onclick=()=>api.reveal()
 document.onkeydown=e=>{
@@ -160,7 +160,7 @@ async function exportMovie(){
   const rate=fps()
   const config={codec:'avc1.42002a',width:1600,height:900,framerate:rate,bitrate:10000000,
     latencyMode:'realtime',avc:{format:'avc'}}
-  if(!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('此电脑当前无法使用 H.264 编码器')
+  if(!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('[[replay.h264EncoderUnavailable]]')
   const canvas=new OffscreenCanvas(1600,900)
   const c=canvas.getContext('2d',{alpha:false})
   let failure
@@ -187,17 +187,17 @@ async function exportMovie(){
       const frame=new VideoFrame(canvas,{timestamp:stamp(i),duration:stamp(i+1)-stamp(i)})
       try{encoder.encode(frame,{keyFrame:i%(rate*2)===0})}finally{frame.close()}
       if(i%12===11||encoder.encodeQueueSize>8){await encoder.flush();await writes}
-      result('在本机合成视频　'+(i+1)+' / '+list.length)
+      result('[[replay.renderingLocally]]　'+(i+1)+' / '+list.length)
     }
     await encoder.flush()
     await writes
     if(failure)throw failure
-    if(cancelled){result('已取消导出。');return}
-    if(written!==list.length)throw Error('部分画面没有写入')
+    if(cancelled){result('[[replay.exportCanceled]]');return}
+    if(written!==list.length)throw Error('[[replay.framesMissing]]')
     const path=await api.finish(true)
     active=false
     $('reveal').hidden=false
-    result('已导出 '+path)
+    result('[[replay.exported]] '+path)
   }finally{
     if(encoder.state!=='closed')encoder.close()
     await writes
@@ -209,11 +209,11 @@ $('save').onclick=async()=>{
   stop()
   exporting=true
   cancelled=false
-  $('save').textContent='取消导出'
+  $('save').textContent='[[replay.cancelExport]]'
   controls()
   try{await exportMovie()}
-  catch(e){result('导出失败。'+e.message)}
-  finally{exporting=false;$('save').textContent='导出 MP4';controls()}
+  catch(e){result('[[replay.exportFailed]]'+e.message)}
+  finally{exporting=false;$('save').textContent='[[replay.exportMp4]]';controls()}
 }
 api.changed((info,updated)=>{
   status(info)
@@ -229,7 +229,7 @@ window.addEventListener('focus',async()=>{
     if(latest.length!==entries.length)await refresh(day)
   }
 })
-window.addEventListener('unhandledrejection',()=>result('本机读写失败，请检查剩余空间或重新打开一日回看。'))
+window.addEventListener('unhandledrejection',()=>result('[[replay.storageErrorCheckDiskSpaceOr]]'))
 async function init(){
   const info=await api.info()
   displays(info)

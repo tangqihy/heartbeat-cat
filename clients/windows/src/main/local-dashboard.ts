@@ -1,3 +1,4 @@
+import { language } from './language'
 import { app, BrowserWindow, net, session } from 'electron'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -41,7 +42,7 @@ export async function openLocalDashboard() {
   }
   const win = new BrowserWindow({
     width: 1120, height: 780, show: false, autoHideMenuBar: true,
-    webPreferences: { session: isolated, sandbox: true, contextIsolation: true },
+    webPreferences: { preload: path.join(__dirname, '../preload/dashboard.js'), session: isolated, sandbox: true, contextIsolation: true },
   })
   dashboard = win
   win.once('ready-to-show', () => win.show())
@@ -49,7 +50,7 @@ export async function openLocalDashboard() {
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   try {
-    await win.loadURL('heartbeat://dashboard/')
+    await win.loadURL('heartbeat://dashboard/?lang=' + language())
   } catch (error) {
     win.destroy()
     throw error

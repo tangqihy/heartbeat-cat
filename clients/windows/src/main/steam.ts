@@ -56,21 +56,21 @@ export function initSteam() {
   const marker = path.join(root, 'app.json')
   if (!fs.existsSync(marker)) return
   const base = path.join(app.getPath('appData'), 'HeartbeatCat')
-  status = { account: '本机访客', cloud: '仅此电脑 · 从 Steam 登录后重新启动可使用账号存档' }
+  status = { account: '[[steam.localGuest]]', cloud: '[[steam.localOnlySignInSteamRestart]]' }
   try {
     const { appId, achievements } = JSON.parse(fs.readFileSync(marker, 'utf8'))
-    if (!appId) status.cloud = '预览版 · 尚未绑定 App ID，进度仅保存在本机'
+    if (!appId) status.cloud = '[[steam.previewNoAppIdProgressSaved]]'
     if (appId > 0 && String(appId) === process.env.SteamAppId) {
       const sdk: SteamClient = require(path.join(root, 'index.js')).init()
       const player = sdk.localplayer.getSteamId()
       if (sdk.utils.getAppId() === appId && player.accountId > 0 && player.steamId64 > 0n) {
         ids = new Map(achievements.map((a: { id: string; api: string }) => [a.id, a.api]))
-        status = { account: sdk.localplayer.getName(), cloud: '已关闭 · 存档保存在此电脑' }
+        status = { account: sdk.localplayer.getName(), cloud: '[[steam.offSavedLocally]]' }
         account = player.steamId64.toString()
         client = sdk
         if (sdk.cloud.isEnabledForAccount() && sdk.cloud.isEnabledForApp()) {
           cloudFile = path.join(base, 'Steam', account, 'progress.json')
-          status.cloud = '已启用 · 由 Steam 在启动和退出时同步'
+          status.cloud = '[[steam.onSteamSyncsAtStartupExit]]'
         }
       }
     }
@@ -82,7 +82,7 @@ export function initSteam() {
 }
 
 export function steamSaveError() {
-  if (status) status.cloud = '本次仅在本机保存，原云存档已保留'
+  if (status) status.cloud = '[[steam.savedLocallyCloudSaveUnchanged]]'
   cloudFile = ''
   incoming = undefined
 }
