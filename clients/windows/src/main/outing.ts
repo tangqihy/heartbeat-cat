@@ -37,6 +37,7 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
     clearTimeout(timeout)
     channel.removeListener('outing:anchor', begin)
     cat.off('closed', end)
+    cat.off('hide', end)
     cat.off('move', end)
     cat.off('resize', end)
     screen.off('display-metrics-changed', end)
@@ -63,6 +64,7 @@ export function startOuting(cat: BrowserWindow | null, delivery?: {gift:OutingGi
   let returned = false, presented = false
   const timeout = setTimeout(end, 20000)
   cat.once('closed',end)
+  cat.once('hide',end)
   cat.once('move',end)
   cat.once('resize',end)
   screen.on('display-metrics-changed',end)

@@ -1,6 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { catWindowLayout } = require('../dist/main/cat-layout')
+const { coversDisplay } = require('../dist/main/fullscreen')
+const { catWindowLayout, projectPosition, widgetWindowLayout } = require('../dist/main/cat-layout')
 const { catScaleOptions } = require('../dist/main/config-store')
 
 const main = { x: 0, y: 0, width: 2560, height: 1392 }
@@ -55,4 +56,20 @@ test('legacy coordinates, zoom changes and relaunches preserve the bottom center
     assert.equal(resized.bounds.y + resized.bounds.height, bounds.y + bounds.height)
     assert.deepEqual(catWindowLayout({ ...settings, position: resized.bounds }, main), resized)
   }
+})
+
+test('a widget fits a fallback monitor without losing its portrait placement', () => {
+  const bounds = { x: 3400, y: -800, width: 382, height: 556 }
+  const saved = { ...bounds, area: portrait }
+  const fitted = widgetWindowLayout(100, 556, small, projectPosition(saved, small))
+  assertInside(fitted.bounds, small)
+  assert.ok(fitted.zoom < 1)
+  assert.deepEqual(widgetWindowLayout(100, 556, portrait, projectPosition(saved, portrait)).bounds, bounds)
+})
+
+test('full screen requires the full monitor including the taskbar, allowing one pixel of rounding', () => {
+  const display = { ...portrait, height: 2560 }
+  assert.ok(coversDisplay({ ...display, y: display.y + 1, height: 2558 }, display))
+  assert.equal(coversDisplay(portrait, display), false)
+  assert.equal(coversDisplay(display, main), false)
 })

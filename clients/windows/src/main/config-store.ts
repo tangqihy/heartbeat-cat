@@ -11,11 +11,18 @@ export function checkedFaceCode(value: unknown): string | undefined {
   try { return codeFormat.encode(codeFormat.decode(value)) } catch { return }
 }
 
+export type OverlayPosition = Electron.Point & {
+  width?: number
+  height?: number
+  displayId?: number
+  area?: Electron.Rectangle
+}
+
 export interface ActivityWidgetSettings {
   visible: boolean
   pinned: boolean
   compact: boolean
-  position?: { x: number; y: number }
+  position?: OverlayPosition
 }
 
 const BUILTIN_CATS = ['golden', 'bobtail', 'ragdoll', 'british', 'luna', 'maine'] as const
@@ -32,7 +39,7 @@ export function isCatAppearance(value: unknown): value is CatAppearance {
 export const scaleOptions = [50, 65, 80, 100, 125]
 export const catScaleOptions = [...scaleOptions, 150, 175, 200]
 export interface FloatingSettings {
-  position?: { x: number; y: number; width?: number; height?: number }
+  position?: OverlayPosition
   catOnly: boolean
   clickThrough: boolean
   catScale: number

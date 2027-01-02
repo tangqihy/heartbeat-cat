@@ -157,6 +157,7 @@ function showActivity(snapshot, status = 'waiting') {
 
 async function refresh() {
   clearTimeout(refreshTimer)
+  if (document.hidden) return
   const id = ++request
   const startedPinRevision = pinRevision
   let view
@@ -188,6 +189,12 @@ async function refresh() {
   }
   refreshTimer = setTimeout(refresh, 30_000)
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return void refresh()
+  clearTimeout(refreshTimer)
+  request++
+})
 
 pin.addEventListener('click', async () => {
   pinRevision++

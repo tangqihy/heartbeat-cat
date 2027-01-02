@@ -20,6 +20,13 @@ export function agentHub(cat:()=>BrowserWindow|null){
   const names={codex:'Codex',cursor:'Cursor',claude:'Claude Code',deepseek:'DeepSeek Harness'}
   let apiUrl='',linkError=''
   const apiFile=path.join(directory,'api.json')
+  let apiToken: string | undefined
+  function removeEndpoint(file:string, token:string | undefined){
+    if(!token)return
+    try{
+      if(JSON.parse(fs.readFileSync(file,'utf8')).token===token)fs.unlinkSync(file)
+    }catch{ /* A different process may already have removed its connection. */ }
+  }
   // Keep a standalone CLI next to the private connection descriptor. No PATH edits.
   let cliPath=path.join(directory,'heartbeat-cat.cjs')
   try{
@@ -144,7 +151,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
   const api=listenAPI(receive,paused,info=>{
     apiUrl=''
     if(info){
-      try{atomic(apiFile,JSON.stringify(info));apiUrl=info.url}catch{ /* Show unavailable in the panel. */ }
+      try{atomic(apiFile,JSON.stringify(info));apiUrl=info.url;apiToken=info.token}catch{ /* Show unavailable in the panel. */ }
     }
     publish()
   })
@@ -253,9 +260,9 @@ export function agentHub(cat:()=>BrowserWindow|null){
     for(const demoTimer of demoTimers)clearTimeout(demoTimer)
     clearInterval(timer)
     api.close()
-    try{fs.unlinkSync(apiFile)}catch{}
+    removeEndpoint(apiFile,apiToken)
     server.close(()=>{if(folder)fs.rmSync(folder,{recursive:true,force:true})})
-    try{fs.unlinkSync(file)}catch{}
+    removeEndpoint(file,token)
   })
   return {open,publish}
 }

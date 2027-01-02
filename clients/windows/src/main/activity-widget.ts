@@ -10,15 +10,15 @@ import { isFocusMinutes, focusRange, summarizeFocus } from './focus-session'
 import { CAT_MESSAGES, type CatFeedback, validGoal } from './cat-routine'
 import { updateRoutine } from './routine-timer'
 import { deviceSource, getConfig, saveConfig, type ActivityWidgetSettings } from './config-store'
+import { widgetWindowLayout } from './cat-layout'
+import { presentOverlay, refreshOverlays, rememberPlacement, savedPlacement, watchDisplays } from './overlays'
 
-const WIDTH = 382
 const HEIGHT = 556
 
 let widget: BrowserWindow | null = null
 let quitting = false
 const focusHeights = { start: 352, running: 394, review: 504, goal: 433, rest: 338 }
 let focusPanel: keyof typeof focusHeights | false = false
-let focusOrigin: { x: number; y: number } | undefined
 
 function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
   try {
@@ -28,47 +28,31 @@ function saveWidget(partial: Partial<ActivityWidgetSettings>): void {
   }
 }
 
-export function resizeActivityWidget(): void {
-  if (!widget) return
-  const { x, y, width } = widget.getBounds()
-  const scale = getConfig().floating.widgetScale / 100
-  const dx = width - Math.round(WIDTH * scale)
-  if (focusOrigin) focusOrigin.x += dx
-  widget.webContents.setZoomFactor(scale)
-  widget.setBounds(windowBounds({ x: x + dx, y }))
+function widgetLayout(moved?: Electron.Rectangle) {
+  const { compact, position: saved } = getConfig().activityWidget
+  const { area, position } = moved
+    ? { area: screen.getDisplayMatching(moved).workArea, position: moved }
+    : savedPlacement(saved)
+  const height = focusPanel ? focusHeights[focusPanel] : compact ? 182 : HEIGHT
+  return widgetWindowLayout(getConfig().floating.widgetScale, height, area, position)
 }
 
-function windowBounds(position = getConfig().activityWidget.position) {
-  const { compact } = getConfig().activityWidget
-  const requestedHeight = focusPanel ? focusHeights[focusPanel] : compact ? 182 : HEIGHT
-  const scale = getConfig().floating.widgetScale / 100
-  const targetWidth = Math.round(WIDTH * scale)
-  const targetHeight = Math.round(requestedHeight * scale)
-  const display = position
-    ? screen.getDisplayNearestPoint({ x: position.x + Math.floor(targetWidth / 2), y: position.y + Math.floor(targetHeight / 2) })
-    : screen.getPrimaryDisplay()
-  const area = display.workArea
-  const width = Math.min(targetWidth, area.width)
-  const height = Math.min(targetHeight, area.height)
-  const x = position?.x ?? area.x + area.width - width - 16
-  const y = position?.y ?? area.y + 16
-
-  return {
-    x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
-    width,
-    height,
-  }
+export function resizeActivityWidget(moved?: Electron.Rectangle): void {
+  if (!widget) return
+  const { bounds, zoom } = widgetLayout(moved)
+  widget.webContents.setZoomFactor(zoom)
+  widget.setBounds(bounds)
 }
 
 export function showActivityWidget(): void {
   if (widget) {
-    widget.focus()
+    if (widget.isVisible()) widget.focus()
     return
   }
 
+  const { bounds, zoom } = widgetLayout()
   const win = new BrowserWindow({
-    ...windowBounds(),
+    ...bounds,
     title: t('tray.heartbeatCatActivity'),
     frame: false,
     transparent: true,
@@ -80,10 +64,11 @@ export function showActivityWidget(): void {
     fullscreenable: false,
     alwaysOnTop: getConfig().activityWidget.pinned,
     show: false,
+    paintWhenInitiallyHidden: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'activity-widget.js'),
       partition: 'activity-widget',
-      zoomFactor: getConfig().floating.widgetScale / 100,
+      zoomFactor: zoom,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -96,30 +81,30 @@ export function showActivityWidget(): void {
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
-  win.once('ready-to-show', () => win.showInactive())
+  win.webContents.once('did-finish-load', () => presentOverlay(win))
 
-  const rememberPosition = () => {
-    if (focusPanel) return
-    const [x, y] = win.getPosition()
-    const saved = getConfig().activityWidget.position
-    if (saved?.x !== x || saved.y !== y) saveWidget({ position: { x, y } })
-  }
-  const keepOnScreen = () => {
-    const { x, y, width, height } = windowBounds()
-    win.setBounds({ x, y, width, height })
-  }
-  win.on('moved', rememberPosition)
-  screen.on('display-removed', keepOnScreen)
-  screen.on('display-metrics-changed', keepOnScreen)
+  // Only a deliberate drag changes the preferred monitor. Automatic
+  // relocation when unplugging a display must be reversible.
+  let dragging = false
+  win.on('will-move', () => { dragging = true })
+  win.on('moved', () => {
+    if (!dragging || widget !== win) return
+    dragging = false
+    resizeActivityWidget(win.getBounds())
+    saveWidget({ position: rememberPlacement(win.getBounds()) })
+    refreshOverlays()
+  })
+  watchDisplays(win, () => {
+    dragging = false
+    if (win === widget) resizeActivityWidget()
+  })
   win.once('close', () => {
     if (!quitting) saveWidget({ visible: false })
   })
   win.once('closed', () => {
-    screen.off('display-removed', keepOnScreen)
-    screen.off('display-metrics-changed', keepOnScreen)
+    if (widget !== win) return
     widget = null
     focusPanel = false
-    focusOrigin = undefined
   })
 
   void win.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'activity-widget', 'index.html'), {
@@ -221,11 +206,8 @@ export function registerActivityWidget(showInputSettings: () => void): void {
     if (!isWidget(event) || !widget) return false
     if (panel !== false && (typeof panel !== 'string' || !Object.hasOwn(focusHeights, panel))) return false
     if (panel === focusPanel) return !!focusPanel
-    const [x, y] = widget.getPosition()
-    if (!focusPanel && panel) focusOrigin = { x, y }
     focusPanel = panel as typeof focusPanel
-    widget.setBounds(windowBounds(panel ? { x, y } : focusOrigin ?? { x, y }))
-    if (!panel) focusOrigin = undefined
+    resizeActivityWidget()
     return !!focusPanel
   })
 
@@ -269,9 +251,8 @@ export function registerActivityWidget(showInputSettings: () => void): void {
   })
   ipcMain.handle('activity-widget:set-compact', (event, compact: unknown) => {
     if (!isWidget(event) || !widget || typeof compact !== 'boolean') return null
-    const [x, y] = widget.getPosition()
-    saveWidget({ compact, position: { x, y } })
-    widget.setBounds(windowBounds({ x, y }))
+    saveWidget({ compact })
+    resizeActivityWidget()
     return getConfig().activityWidget.compact
   })
 

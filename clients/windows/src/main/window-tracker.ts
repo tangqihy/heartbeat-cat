@@ -23,26 +23,34 @@ function windowsReader() {
   const image = kernel.func('QueryFullProcessImageNameW', 'int', ['void *', 'uint32', 'void *', 'void *'])
   const close = kernel.func('CloseHandle', 'int', ['void *'])
   const pid = Buffer.alloc(4), size = Buffer.alloc(4), buffer = Buffer.alloc(4096)
+  let last: { window: bigint; pid: number; appName: string; until: number } | undefined
   return (includeTitle: boolean): ForegroundApp | null => {
     const hwnd = foreground()
     const observedAt = Date.now()
     if (!hwnd || !owner(hwnd, pid)) return null
-    const handle = open(0x1000, 0, pid.readUInt32LE()) // PROCESS_QUERY_LIMITED_INFORMATION
-    if (!handle) return null
-    try {
-      size.writeUInt32LE(buffer.length / 2)
-      if (!image(handle, 0, buffer, size)) return null
-      const appName = path.win32.parse(buffer.toString('utf16le', 0, size.readUInt32LE() * 2)).name
-      let title = ''
-      if (includeTitle) {
-        const length = text(hwnd, buffer, 512)
-        const current = foreground()
-        if (length && current && koffi.address(current) === koffi.address(hwnd)) {
-          title = buffer.toString('utf16le', 0, length * 2)
-        }
+    const id = pid.readUInt32LE(), window = koffi.address(hwnd), now = performance.now()
+    // Keep only the executable name. Titles, timestamps and process handles
+    // must never be reused for a later observation.
+    if (!last || last.pid !== id || last.window !== window || now >= last.until) {
+      const handle = open(0x1000, 0, id) // PROCESS_QUERY_LIMITED_INFORMATION
+      if (!handle) return null
+      try {
+        size.writeUInt32LE(buffer.length / 2)
+        if (!image(handle, 0, buffer, size)) return null
+        const appName = path.win32.parse(buffer.toString('utf16le', 0, size.readUInt32LE() * 2)).name
+        if (!appName) return null
+        last = { window, pid: id, appName, until: now + 10_000 }
+      } finally { close(handle) }
+    }
+    let title = ''
+    if (includeTitle) {
+      const length = text(hwnd, buffer, 512)
+      const current = foreground()
+      if (length && current && koffi.address(current) === window) {
+        title = buffer.toString('utf16le', 0, length * 2)
       }
-      return appName ? { appName, title, observedAt } : null
-    } finally { close(handle) }
+    }
+    return { appName: last.appName, title, observedAt }
   }
 }
 

@@ -28,7 +28,7 @@ npm.cmd run steam --prefix desktop
 - 账号本地档案位于 `%APPDATA%\HeartbeatCat\Profiles\<SteamID64>\`。
 - 访客档案位于 `%APPDATA%\HeartbeatCat\Profiles\guest\`。
 - 主进程中的账号显示名仅在设置页显示。游戏数据库使用本地设备和用户标识。
-- Steam 版与旧安装版共用系统级输入来源及 AI 任务接入目录。试用时一次只运行一个版本。
+- Windows 上从 0.2.13 起，Steam 版与独立版在选择账号存档前共用单实例锁，避免重复采集和争用 AI 任务接口。两个版本均需升级。切换版本前，请从托盘退出当前版本。
 
 ## Steam Auto-Cloud
 

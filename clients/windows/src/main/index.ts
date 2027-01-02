@@ -3,6 +3,7 @@ import { initReplay, showReplay } from './replay'
 import { request } from './transport'
 import { agentHub } from './agents'
 import { catWindowLayout } from './cat-layout'
+import { presentOverlay, refreshOverlays, rememberPlacement, savedPlacement, watchDisplays } from './overlays'
 import { startLocalService } from './local-service'
 import { startOuting, stopOuting, outingBusy } from './outing'
 import { createCustomPet, petAppearanceView, saveCustomPet, type CatArt } from './custom-pet'
@@ -86,13 +87,16 @@ function showConfigWindow(): void {
 
 // ── Bongo Cat overlay ────────────────────────────────────────────────────
 
-function applyCatLayout(drop?: Electron.Point) {
+function applyCatLayout(drop?: Electron.Point, restore = false) {
   const win = bongoCatWindow
   if (!win || win.isDestroyed()) return
   const settings = getConfig().floating
   const old = win.getBounds()
-  const display = drop ? screen.getDisplayNearestPoint(drop) : screen.getDisplayMatching(old)
-  const { zoom, bounds } = catWindowLayout(settings, display.workArea, old)
+  const { area, position } = restore ? savedPlacement(settings.position) : {
+    area: (drop ? screen.getDisplayNearestPoint(drop) : screen.getDisplayMatching(old)).workArea,
+    position: old,
+  }
+  const { zoom, bounds } = catWindowLayout({ ...settings, position }, area)
   win.setIgnoreMouseEvents(settings.clickThrough)
   win.webContents.setZoomFactor(zoom)
   win.setBounds(bounds)
@@ -100,23 +104,18 @@ function applyCatLayout(drop?: Electron.Point) {
 }
 
 function rememberCatPosition(win: BrowserWindow) {
-  saveConfig({ floating: { ...getConfig().floating, position: win.getBounds() } })
+  saveConfig({ floating: { ...getConfig().floating, position: rememberPlacement(win.getBounds()) } })
 }
 
 function bindCatPointer(win: BrowserWindow): void {
   let offset: Electron.Point | undefined
   let moved = false
-  const refit = () => {
+  watchDisplays(win, () => {
     // A display can disappear mid-drag without a final pointer-up event.
     offset = undefined
-    if (win === bongoCatWindow) applyCatLayout()
-  }
-  screen.on('display-removed', refit)
-  screen.on('display-metrics-changed', refit)
-  win.once('closed', () => {
-    screen.off('display-removed', refit)
-    screen.off('display-metrics-changed', refit)
+    if (win === bongoCatWindow) applyCatLayout(undefined, true)
   })
+  win.on('hide', () => { offset = undefined })
   win.webContents.on('context-menu', (event, params) => {
     if (params.isEditable || getConfig().floating.clickThrough) return
     event.preventDefault()
@@ -131,6 +130,7 @@ function bindCatPointer(win: BrowserWindow): void {
         // already crossed the boundary. Drop on the screen the user chose.
         applyCatLayout(screen.getCursorScreenPoint())
         rememberCatPosition(win)
+        refreshOverlays()
       }
       offset = undefined
       return
@@ -152,11 +152,12 @@ function showBongoCat(): void {
   if (bongoCatWindow) return
 
   const settings = getConfig().floating
-  const display = settings.position ? screen.getDisplayNearestPoint(settings.position) : screen.getPrimaryDisplay()
-  const { bounds, zoom } = catWindowLayout(settings, display.workArea)
+  const { area, position } = savedPlacement(settings.position)
+  const { bounds, zoom } = catWindowLayout({ ...settings, position }, area)
   bongoCatWindow = new BrowserWindow({
     ...bounds,
     show: false,
+    paintWhenInitiallyHidden: false,
     frame: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true,
     resizable: false,
@@ -168,11 +169,11 @@ function showBongoCat(): void {
   const win = bongoCatWindow
   bindCatPointer(win)
   bindOutfitWindow(win)
+  win.on('show', () => win.webContents.send('session-input', sessionInput))
   win.webContents.on('did-finish-load', () => {
     if (win !== bongoCatWindow) return
     applyCatLayout()
-    bongoCatWindow?.showInactive()
-    bongoCatWindow?.webContents.send('session-input', sessionInput)
+    presentOverlay(win)
     agents.publish()
     bongoCatWindow?.webContents.send('cat:rest-state', Boolean(getConfig().routine.rest))
     bongoCatWindow?.webContents.send('cat:focus-state', getConfig().focus.active)
@@ -316,8 +317,11 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 if (process.platform === 'win32') app.setAppUserModelId('com.heartbeat.desktop')
-initSteam()
-if (!app.requestSingleInstanceLock()) app.quit()
+// The installed and Steam builds share input hooks and agent endpoints.
+// Acquire the common lock before Steam selects its per-account userData path.
+const primary = app.requestSingleInstanceLock()
+if (primary) initSteam()
+if (!primary) app.quit()
 else app.whenReady().then(async () => {
   const appIcon = rendererPath('branding/app-icon.png')
   if (process.platform === 'win32') app.on('browser-window-created', (_, win) => win.setIcon(appIcon))
@@ -813,7 +817,7 @@ else app.whenReady().then(async () => {
   // Input hook — forward events to bongo cat renderer AND WebSocket
   setInputCallback((type, counted) => {
     if (counted) sessionInput[type]++
-    if (bongoCatWindow && !bongoCatWindow.isDestroyed()) {
+    if (bongoCatWindow?.isVisible()) {
       bongoCatWindow.webContents.send('input-event', { type, counted, total: sessionInput[type] })
     }
     sendWidgetPetInput(type)
@@ -902,6 +906,7 @@ else app.whenReady().then(async () => {
     if (pollingGift || registeredKey !== key || !getConfig().userId) return
     // Do not start another read while the stage can still produce a receipt.
     // Its response could otherwise clear or replay the just-presented gift.
+    if (!canPerform() && seen?.key !== key && !wardrobeWindow?.isVisible()) return
     if (outingBusy() && seen?.key !== key) return
     pollingGift = true
     try {

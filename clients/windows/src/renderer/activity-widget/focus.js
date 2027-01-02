@@ -60,7 +60,7 @@ function showFocusTime() {
       ? ['[[focus.iLlGuardKeyboardYouStart]]', '[[focus.newLeavesKeepPace]]', '[[focus.halfwayRelaxShoulders]]', '[[focus.sBloomingTimeWrapUp]]']
       : ['[[focus.iLlCurlUpHereWhile]]', '[[focus.sGrowingTakeTime]]', '[[focus.halfwayRestEyesLittle]]', '[[focus.flowerFinish]]']
     const companion = byId('focus-companion')
-    if (companion.textContent !== messages[stage]) companion.textContent = messages[stage]
+    if (companion.textContent !== catI18n.t(messages[stage])) companion.textContent = messages[stage]
     label = '[[focus.focus]] ' + clock
     if (!left && !focusBusy) void changeFocus(() => api.getFocus())
   } else if (focusState.rest) {
@@ -73,17 +73,24 @@ function showFocusTime() {
     label = '[[focus.focusRecap]]'
   }
   if (focusButton.textContent !== label) focusButton.textContent = label
-  focusButton.setAttribute('aria-label', run ? '[[focus.focusTimer]]' : focusState.rest ? '[[focus.breakTimer]]' : label)
-  focusButton.dataset.running = String(Boolean(run))
-  focusButton.dataset.rest = String(Boolean(focusState.rest))
 }
+
+function syncFocusClock() {
+  clearInterval(focusTimer)
+  if (document.hidden) return
+  showFocusTime()
+  if (focusState.active || focusState.rest) focusTimer = setInterval(showFocusTime, 1000)
+}
+document.addEventListener('visibilitychange', syncFocusClock)
 
 function showFocus(state) {
   if (!state) return
   focusState = state
   showPixelFocus(state.active)
-  clearInterval(focusTimer)
-  if (state.active || state.rest) focusTimer = setInterval(showFocusTime, 1000)
+  focusButton.setAttribute('aria-label', state.active ? '[[focus.focusTimer]]' : state.rest ? '[[focus.breakTimer]]'
+    : state.latest ? '[[focus.focusRecap]]' : '[[focus.start]]')
+  focusButton.dataset.running = String(Boolean(state.active))
+  focusButton.dataset.rest = String(Boolean(state.rest))
   renderGoal()
   if (isFocusOpen) {
     if (goalPane) setFocusStage('goal')
@@ -94,7 +101,7 @@ function showFocus(state) {
       void refreshFocusReport()
     } else setFocusStage('start')
   }
-  showFocusTime()
+  syncFocusClock()
 }
 
 async function changeFocus(action) {

@@ -1,5 +1,31 @@
 import type { Rectangle } from 'electron'
-import type { FloatingSettings } from './config-store'
+import type { FloatingSettings, OverlayPosition } from './config-store'
+
+// Saved coordinates are local to this computer. Steam still exports x/y only.
+export function projectPosition(saved: OverlayPosition, area: Rectangle): OverlayPosition {
+  const old = saved.area
+  if (!old || !saved.width || !saved.height) return saved
+  const map = (offset: number, before: number, after: number) =>
+    before > 0 ? Math.round(offset / before * Math.max(0, after)) : 0
+  return {
+    x: area.x + map(saved.x - old.x, old.width - saved.width, area.width - saved.width),
+    y: area.y + map(saved.y - old.y, old.height - saved.height, area.height - saved.height),
+    width: saved.width, height: saved.height,
+  }
+}
+
+export function widgetWindowLayout(percent: number, baseHeight: number, area: Rectangle, position?: OverlayPosition) {
+  const zoom = Math.min(percent / 100, area.width / 382, area.height / baseHeight)
+  const width = Math.round(382 * zoom), height = Math.round(baseHeight * zoom)
+  const right = area.x + area.width - width
+  const bottom = area.y + area.height - height
+  const x = position ? position.x + (position.width ?? width) - width : right - 16
+  const y = position?.y ?? area.y + 16
+  return { zoom, bounds: { width, height,
+    x: Math.max(area.x, Math.min(x, right)),
+    y: Math.max(area.y, Math.min(y, bottom)),
+  } }
+}
 
 // All positions are in Electron screen DIPs. The display scale factor has
 // already been applied to workArea and must not be multiplied in again.
