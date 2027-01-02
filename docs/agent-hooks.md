@@ -18,7 +18,7 @@
 | 任务出错 | 左右摇头，出现红色叹号 |
 | 用户取消 | 垂爪闭眼，出现紫色停止标记 |
 
-「任务完成或出错时发送系统通知」默认开启。关闭后保留桌宠提示，隐藏桌宠时仍可收到等待授权通知。系统通知使用静音模式，受 Windows 通知设置影响。休息和出游期间不插入任务动作。系统设置减少动态效果时只显示静态提示。
+「任务完成或出错时发送系统通知」默认开启。关闭后保留桌宠提示，隐藏桌宠时仍可收到等待授权通知。系统通知使用静音模式，受系统通知和专注模式设置影响。休息和出游期间不插入任务动作。系统设置减少动态效果时只显示静态提示。
 
 ## 各工具接入
 
@@ -27,7 +27,7 @@
 
 - [Codex Hooks](https://developers.openai.com/codex/hooks/) 用户配置位于 CODEX_HOME 下的 hooks.json，默认 ~/.codex/hooks.json。运行 /hooks 审核指向 heartbeat-agent.cjs 的命令，或在支持的桌面版 Hooks 设置中审核。请新开一个会话验证。
 - [Claude Code](https://code.claude.com/docs/en/hooks) 使用 CLAUDE_CONFIG_DIR 下的 settings.json，默认 ~/.claude/settings.json。重开会话，检查 /hooks。老版本依赖英文权限通知，可能延迟或缺少授权提醒。
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/core-guidelines/backend.md) 支持 Windows 桌面版的 desktop 配置。首次运行 Harness 后完全退出，在任务面板点击「安装插件」或「一键接入」。桌宠通过桌面版自带的 dsh plugin 命令挂载 ~/.heartbeat-cat/agents/dsh-heartbeat-cat。重新打开 Harness 后发起一轮任务，面板收到回调才确认连接。移除前也请完全退出 Harness。若插件在 Harness 内被禁用，请在其插件管理中重新启用。
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/core-guidelines/backend.md) 支持 Windows 和 macOS 桌面版的 desktop 配置。Mac 版使用 /Applications 或 ~/Applications 下 DeepSeek Harness.app 自带的命令行工具。首次运行 Harness 后完全退出，在任务面板点击「安装插件」或「一键接入」。桌宠通过桌面版自带的 dsh plugin 命令挂载 ~/.heartbeat-cat/agents/dsh-heartbeat-cat。重新打开 Harness 后发起一轮任务，面板收到回调才确认连接。移除前也请完全退出 Harness。若插件在 Harness 内被禁用，请在其插件管理中重新启用。
 - Harness 插件监听 session/event，忽略子代理和已有历史。turn/start 开始计时，tool/result 对成功的工具调用计步，approval/asked 和 approval/decided 管理等待状态。turn/end 只有 completed 算完成，aborted 算取消，异常终止提示出错。插件只向本机发送散列标识、目录末级名和状态，不传对话、工具参数或输出。
 - 其余三种工具优先使用系统 Node.js，缺少时使用桌宠自带的 Electron 运行环境。移除接入只移除本应用写入的事件组。卸载桌宠前建议先移除已开启的接入。
 - 只有用户提交、执行工具、请求权限和结束等事件触发更新。按工具和会话各显示一行，子任务不单独计数。Stop 代表本轮停止，不验证工作结果。若其他 Hooks 让工具继续运行，停止提示可能先于实际结束。一小时没有事件标记状态未知。系统休眠、客户端退出或隐私暂停期间可能错过事件。

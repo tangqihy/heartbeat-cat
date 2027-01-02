@@ -1,6 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { coversDisplay } = require('../dist/main/fullscreen')
+const { coversDisplay, macFullscreen } = require('../dist/main/fullscreen')
 const { catWindowLayout, projectPosition, widgetWindowLayout } = require('../dist/main/cat-layout')
 const { catScaleOptions } = require('../dist/main/config-store')
 
@@ -72,4 +72,7 @@ test('full screen requires the full monitor including the taskbar, allowing one 
   assert.ok(coversDisplay({ ...display, y: display.y + 1, height: 2558 }, display))
   assert.equal(coversDisplay(portrait, display), false)
   assert.equal(coversDisplay(display, main), false)
+  assert.equal(macFullscreen([main, display], display), true)
+  assert.equal(macFullscreen([portrait, display], display), false)
+  assert.equal(macFullscreen([display], small), false)
 })

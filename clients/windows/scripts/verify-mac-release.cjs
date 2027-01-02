@@ -91,3 +91,9 @@ for (const target of targets) {
   if (unpacked) verifyApp(resolve(directory), target, directory, { loadModule: true })
   else verifyRelease(resolve(directory), target)
 }
+
+// Manual CI also exercises the separate recording build. Never open a window
+// or request permissions on the runner. Tag releases only check their artifacts.
+if (!unpacked && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  exec('/bin/bash', [resolve(__dirname, '../../../scripts/mac-recording.sh'), '--verify'], { stdio: 'inherit' })
+}
