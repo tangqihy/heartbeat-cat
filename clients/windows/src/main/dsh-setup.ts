@@ -37,6 +37,13 @@ export function inspectHarness() {
 
 // Use Harness's profile manager to reconcile its bundle list, dependencies and lockfile.
 async function desktopCli() {
+  if (process.platform === 'darwin') {
+    for (const dir of ['/Applications', path.join(os.homedir(), 'Applications')]) {
+      const exe = path.join(dir, 'DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh')
+      if (fs.existsSync(exe)) return { exe, prefix: [], env: process.env }
+    }
+    throw Error('[[agents.deepseekHarnessNotFound]]')
+  }
   const system = path.join(process.env.SystemRoot!, 'System32')
   const key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\1bf39983-50d0-5fe0-9ef4-cece76f67c5e'
   const { stdout } = await run(path.join(system, 'WindowsPowerShell/v1.0/powershell.exe'), [
@@ -47,7 +54,8 @@ async function desktopCli() {
   if (!path.isAbsolute(root)) throw Error('[[agents.deepseekHarnessNotFound]]')
   return {
     exe: path.join(root, 'DeepSeek Harness.exe'),
-    cli: path.join(root, 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+    prefix: ['--expose-internals', path.join(root, 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')],
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
   }
 }
 
@@ -58,11 +66,11 @@ export async function configureHarness(enable: boolean) {
   if (enable) {
     for (const [file, content] of Object.entries(files())) atomic(path.join(plugin, file), content)
   }
-  const { exe, cli } = await desktopCli().catch(() => { throw Error('[[agents.checkHarnessInstallation]]') })
+  const { exe, prefix, env } = await desktopCli().catch(() => { throw Error('[[agents.checkHarnessInstallation]]') })
   const args = enable ? ['add', 'link:' + plugin] : ['remove', name]
   try {
-    await run(exe, ['--expose-internals', cli, 'plugin', '--profile', 'desktop', ...args], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, cwd: profile, windowsHide: true
+    await run(exe, [...prefix, 'plugin', '--profile', 'desktop', ...args], {
+      env, cwd: profile, windowsHide: true
     })
   } catch {
     throw Error('[[agents.quitHarnessThenCheckPluginManager]]')

@@ -1,7 +1,8 @@
 import { screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
 import type { OverlayPosition } from './config-store'
 import { projectPosition } from './cat-layout'
-import { windowsFullscreen } from './fullscreen'
+import { getMacInput } from './mac-input'
+import { macFullscreen, windowsFullscreen } from './fullscreen'
 
 export function savedPlacement(saved?: OverlayPosition) {
   let display: Display
@@ -42,13 +43,15 @@ let timer: ReturnType<typeof setInterval> | undefined
 let check: ReturnType<typeof windowsFullscreen> | undefined
 
 export function refreshOverlays() {
-  if (!check) return
+  if (!overlays.size) return
+  const windows = process.platform === 'darwin' ? getMacInput().windowBounds() : undefined
   const covered = new Map<number, boolean>()
   for (const [win, hidden] of overlays) {
     if (win.isDestroyed()) continue
     const display = screen.getDisplayMatching(win.getBounds())
     if (!covered.has(display.id)) {
-      covered.set(display.id, check(screen.dipToScreenRect(null, display.bounds)))
+      covered.set(display.id, windows ? macFullscreen(windows, display.bounds)
+        : check!(screen.dipToScreenRect(null, display.bounds)))
     }
     const hide = covered.get(display.id)!
     if (hide === hidden) continue
@@ -63,7 +66,9 @@ export function presentOverlay(win: BrowserWindow) {
     try { check = windowsFullscreen() }
     catch (err) { console.warn('[overlay] fullscreen detection unavailable', err) }
   }
-  if (!check) { win.showInactive(); return }
+  if (process.platform === 'darwin') {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true })
+  } else if (!check) { win.showInactive(); return }
   if (!overlays.has(win)) {
     overlays.set(win, true)
     win.once('closed', () => {

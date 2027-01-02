@@ -11,6 +11,7 @@ import {getConfig,saveConfig} from './config-store'
 import {detected,Probes,review,type Review} from './agent-setup'
 import {inspectHarness,configureHarness} from './dsh-setup'
 
+const harnessSupported = process.platform === 'win32' || process.platform === 'darwin'
 const providers = [...hookProviders, 'deepseek'] as const
 type Provider = typeof providers[number]
 const flags = ():Record<Provider,boolean> => ({codex:false,cursor:false,claude:false,deepseek:false})
@@ -73,7 +74,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
     for(const p of providers){
       try{
         if(p==='deepseek'){
-          if(process.platform!=='win32')continue
+          if(!harnessSupported)continue
           const harness=inspectHarness()
           found[p]=harness.found
           ready[p]=harness.ready
@@ -94,7 +95,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
   }
   function state(){
     const rows=Array.from(tasks.rows.values()).map(view)
-    return {rows,harnessSupported:process.platform==='win32',notifications:getConfig().agentNotifications!==false,apiUrl,cliPath,linkError,ready,issues,online,found,intact,verified,trust,busy,seen:[...seen]}
+    return {rows,harnessSupported,notifications:getConfig().agentNotifications!==false,apiUrl,cliPath,linkError,ready,issues,online,found,intact,verified,trust,busy,seen:[...seen]}
   }
   async function audit(){
     const id=++generation
@@ -166,7 +167,7 @@ export function agentHub(cat:()=>BrowserWindow|null){
       publish()
       for(const p of providers){
         if(batch?!found[p]:target!==p)continue
-        if(p==='deepseek'&&process.platform!=='win32')continue
+        if(p==='deepseek'&&!harnessSupported)continue
         try{
           if(p==='deepseek'){
             const harness=await configureHarness(enable)

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { Muxer, StreamTarget } from 'mp4-muxer'
 import { localDateKey, isLockScreenApp } from './activity-snapshot'
+import { requestScreenAccess, screenAllowed } from './input-permissions'
 import { replayGuard } from './heartbeat-loop'
 import { getForegroundApp } from './window-tracker'
 
@@ -60,7 +61,8 @@ async function expire() {
 }
 
 function state() {
-  return { settings, message, today: localDateKey(), displays: screen.getAllDisplays().map((d, i) =>
+  const screenBlocked = settings.enabled && !screenAllowed()
+  return { settings, screenBlocked, message: screenBlocked ? '[[replay.screenPermission]]' : message, today: localDateKey(), displays: screen.getAllDisplays().map((d, i) =>
     ({ id: String(d.id), label: (d.label || '[[replay.screen]] ' + (i + 1)) + ' · ' + d.size.width + ' × ' + d.size.height })) }
 }
 
@@ -75,6 +77,7 @@ async function sample() {
   recording = true
   const ticket = revision
   try {
+    if (!screenAllowed()) return
     const guard = replayGuard()
     if (!guard) { message = '[[replay.pausedIdleLockedOrPrivacyPause]]'; return }
     const display = screen.getAllDisplays().find(d => String(d.id) === settings.display)
@@ -91,7 +94,7 @@ async function sample() {
     const now = new Date(Date.now())
     const day = localDateKey(now)
     const dir = dayPath(day)
-    if (ticket !== revision || guard.aborted || !replayGuard()) return
+    if (ticket !== revision || guard.aborted || !replayGuard() || !screenAllowed()) return
     const sources = await desktopCapturer.getSources({ types: ['screen'],
       thumbnailSize: { width: Math.round(width * scale), height: Math.round(height * scale) } })
     const image = sources.find(s => s.display_id === settings.display)?.thumbnail
@@ -103,7 +106,7 @@ async function sample() {
     const payload = await safeStorage.encryptStringAsync(image.toJPEG(79).toString('base64'))
     const disk = await fs.promises.statfs(root)
     if (disk.bavail * disk.bsize < 512 * 1024 * 1024) { message = '[[replay.under512MbFreeSkipped]]'; return }
-    if (ticket !== revision || guard.aborted || !replayGuard()) return
+    if (ticket !== revision || guard.aborted || !replayGuard() || !screenAllowed()) return
     fs.mkdirSync(dir, {recursive: true, mode: 0o700})
     fs.writeFileSync(file, payload, {flag:'wx', mode:0o600})
     message = '[[replay.lastCapture]] ' + now.toLocaleTimeString(language(), { hour12: false })
@@ -183,6 +186,7 @@ export function showReplay() {
   ipc.handle('replay-settings', async (_, value: Settings) => {
     const next = validate(value)
     if (next.enabled && !next.display) throw Error('[[replay.chooseScreen]]')
+    if (next.enabled && !await requestScreenAccess()) return { ...state(), permissionDenied: true }
     const file = path.join(root,'settings.json')
     fs.writeFileSync(file+'.tmp', JSON.stringify(next), {mode:0o600})
     fs.renameSync(file+'.tmp',file)

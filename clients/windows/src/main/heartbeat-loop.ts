@@ -8,8 +8,7 @@ import { clearInteractionMinutes, isInputHookReady, resetInputCounts, setInputEn
 import { sendHeartbeat, type HeartbeatPayload, type SyncProblem } from './heartbeat'
 import { HeartbeatQueue } from './heartbeat-queue'
 import { pushEnergyUpdate, pushLevelUpdate } from './energy-push'
-import { getMacInput } from './mac-input'
-import { clearMacForegroundTitle } from './get-foreground-darwin'
+import { readMacForeground } from './get-foreground-darwin'
 
 const IDLE_SECONDS = 5 * 60
 const MAX_FOREGROUND_GAP = 30
@@ -97,12 +96,14 @@ export function replayGuard(): AbortSignal | undefined {
   if (timer && !blocked()) return controller.signal
 }
 
+const readForeground = process.platform === 'darwin' ? readMacForeground : readWindowsForeground
+
 function wakeFromIdle(): void {
   // The first input itself ends idle. Windows may update its idle clock just
   // after the hook fires. Never backfill the unattended interval.
   const stop = blocked()
   if (!timer || (stop && stop !== 'idle')) return
-  const foreground = readWindowsForeground(getConfig().includeWindowTitle)
+  const foreground = readForeground(getConfig().includeWindowTitle)
   if (!foreground || isLockScreenApp(foreground.appName)) return
   queueForSource()
   observation = { ...foreground, inputReady: isInputHookReady() }
@@ -110,7 +111,7 @@ function wakeFromIdle(): void {
 }
 
 function updateStatus(next: CaptureStatus, foreground?: string): void {
-  const wake = timer && next === 'idle' && process.platform === 'win32' ? wakeFromIdle : undefined
+  const wake = timer && next === 'idle' ? wakeFromIdle : undefined
   setInputEnabled(next === 'tracking', Boolean(timer) && next === 'no-foreground', wake)
   if (captureStatus === next && activeApp === foreground) return
   captureStatus = next
@@ -124,7 +125,6 @@ function interrupt(fallback: 'locked' | 'no-foreground' = 'no-foreground'): void
   controller = new AbortController()
   segment = randomUUID()
   observation = undefined
-  clearMacForegroundTitle()
   resetInputCounts()
   clearInteractionMinutes()
   updateStatus(blocked() ?? (captureStatus === 'locked' ? 'locked' : fallback))
@@ -133,7 +133,7 @@ function interrupt(fallback: 'locked' | 'no-foreground' = 'no-foreground'): void
 export function startHeartbeatLoop(): void {
   if (timer) return
   timer = setInterval(sample, heartbeatInterval() * 1000)
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' || process.platform === 'darwin') {
     foregroundPoll = setInterval(() => {
       const stop = blocked()
       if (stop) {
@@ -141,7 +141,7 @@ export function startHeartbeatLoop(): void {
         return
       }
       if (capturing) return
-      const current = readWindowsForeground(false)
+      const current = readForeground(false)
       if (!current || current.appName === observation?.appName) return
       // The OS lock event can arrive after the secure desktop takes focus.
       if (isLockScreenApp(current.appName)) {
@@ -152,11 +152,6 @@ export function startHeartbeatLoop(): void {
         return
       }
       void sample()
-    }, 1000)
-  }
-  if (process.platform === 'darwin') {
-    foregroundPoll = setInterval(() => {
-      if (!capturing && observation && !blocked() && getMacInput().foregroundName() !== observation.appName) void sample()
     }, 1000)
   }
   void sample()

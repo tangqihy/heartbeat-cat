@@ -197,6 +197,11 @@ html { scroll-padding-bottom: 80px; }
   </div>
   <p class="privacy-note" id="titleUpload">[[settings.offByDefaultWhenOnActive]]</p>
 
+  <div id="titlePermission" hidden>
+    <p class="privacy-note">[[settings.titlePermissionHint]]</p>
+    <button type="button" class="check" id="titlePermissionBtn">[[settings.openAccessibility]]</button>
+  </div>
+
   <hr class="divider">
 
   <button type="button" class="check" id="openReplay">[[settings.dayReplay]]</button>
@@ -341,6 +346,7 @@ async function load() {
   fields.forEach(f => { if ($(f)) $(f).value = cfg[f] ?? '' })
   $('showBongoCat').checked = cfg.showBongoCat ?? true
   $('includeWindowTitle').checked = !!cfg.includeWindowTitle
+  updateTitlePermission()
   savedConnection = readConnection()
   const art = await api.catArt().catch(() => null)
   $('catWrapper').dataset.scarf = String(art?.scarf)
@@ -524,6 +530,13 @@ for (const field of connectionFields) {
   })
 }
 
+let needsAccessibility = false
+function updateTitlePermission() {
+  $('titlePermission').hidden = !needsAccessibility || !$('includeWindowTitle').checked
+}
+$('includeWindowTitle').addEventListener('change', updateTitlePermission)
+$('titlePermissionBtn').onclick = () => api.openTitlePermission()
+
 let checkingPermissions = false
 let permissionActionTaken = false
 
@@ -537,6 +550,8 @@ async function updateInputPermissions(request = false) {
     const result = request ? await api.openInputPermission() : await api.checkInputPermissions()
     if (!result?.mac) return
 
+    needsAccessibility = !result.accessibility
+    updateTitlePermission()
     const { inputMonitoring } = result.mac
     const needsPermission = inputMonitoring !== true
     const inputStatus = inputMonitoring === null ? '[[settings.unavailable]]' : inputMonitoring ? '[[common.on]]' : '[[settings.off]]'
@@ -549,7 +564,7 @@ async function updateInputPermissions(request = false) {
     permissionActionTaken ||= request
     hint.hidden = !permissionActionTaken || !needsPermission
     if (!hint.hidden) {
-      hint.textContent = '[[settings.enableMyHeartbeatInSystemSettings]]'
+      hint.textContent = catI18n.msg('settings.enableMyHeartbeatInSystemSettings', { app: result.appName })
     }
   } catch {
     hint.hidden = false

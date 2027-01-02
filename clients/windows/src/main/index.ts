@@ -7,8 +7,9 @@ import { presentOverlay, refreshOverlays, rememberPlacement, savedPlacement, wat
 import { startLocalService } from './local-service'
 import { startOuting, stopOuting, outingBusy } from './outing'
 import { createCustomPet, petAppearanceView, saveCustomPet, type CatArt } from './custom-pet'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, protocol, screen, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, MenuItem, Notification, protocol, screen, systemPreferences, type IpcMainInvokeEvent } from 'electron'
 import path from 'path'
+import { mkdirSync } from 'node:fs'
 import { loadConfig, saveConfig, getConfig, isCatAppearance, isBuiltinCat, checkedFaceCode } from './config-store'
 import { localDateKey } from './activity-snapshot'
 import { refreshTray, createTray, showCatMenu } from './tray'
@@ -16,7 +17,7 @@ import { resizeActivityWidget, registerActivityWidget, showActivityWidget, toggl
 import { startHeartbeatLoop, stopHeartbeatLoop, restartHeartbeatLoop, initializeCapture, getCaptureState, getHeartbeatSyncStatus, saveCaptureSettings, syncAfterRegistration } from './heartbeat-loop'
 import { stopInputHook, setInputCallback } from './input'
 import { checkSetup } from './setup-check'
-import { openInputPermission, readMacPermissions, refreshInputHook } from './input-permissions'
+import { openInputPermission, openTitlePermission, readMacPermissions, refreshInputHook } from './input-permissions'
 import * as bongoApi from './bongo-api'
 import { bindOutfitWindow, initializeOutfitPreview, switchOutfitOwner, setBongoCatWindowRef, pushEnergyUpdate, outfitOwner, publishOutfit, pushEquipUpdate, pushLevelUpdate, refreshProfile } from './energy-push'
 import { forwardToRenderer, connectWs, disconnectWs, setWsBongoCatRef, sendWsInputEvent, sendWsEquipChange } from './ws-client'
@@ -159,7 +160,7 @@ function showBongoCat(): void {
     show: false,
     paintWhenInitiallyHidden: false,
     frame: false, transparent: true,
-    alwaysOnTop: true, skipTaskbar: true,
+    alwaysOnTop: true, skipTaskbar: true, fullscreenable: false,
     resizable: false,
     hasShadow: false,
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false,
@@ -308,7 +309,12 @@ async function ensureUserRegistered(): Promise<void> {
 // ── App lifecycle ────────────────────────────────────────────────────────
 
 const localDevelopment = !app.isPackaged && process.argv.includes('--local-desktop')
-if (localDevelopment) {
+if (app.isPackaged && process.platform === 'darwin' && require('../../package.json').recordingProfile === true) {
+  const profile = path.join(app.getPath('appData'), 'heartbeat-cat-recording')
+  mkdirSync(profile, { recursive: true })
+  app.setPath('userData', profile)
+  app.setPath('sessionData', profile)
+} else if (localDevelopment) {
   app.setPath('userData', path.join(app.getPath('appData'), 'heartbeat-cat-local-dev'))
 }
 
@@ -348,6 +354,7 @@ else app.whenReady().then(async () => {
     if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) showReplay()
   })
   app.on('second-instance', showConfigWindow)
+  app.on('activate', () => { if (!BrowserWindow.getFocusedWindow()) showConfigWindow() })
 
   // Isolated authoring surface. Trials never write appearance, inventory or capture settings.
   let studio: BrowserWindow | null = null
@@ -453,15 +460,12 @@ else app.whenReady().then(async () => {
     return true
   })
   ipcMain.handle('setup-open-dashboard', event => isSettingsSender(event) && openDashboard())
-  ipcMain.handle('check-input-permissions', event => {
-    if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) {
-      return refreshInputHook().then(result => { refreshWidgetControls(); return result })
-    }
-  })
-  ipcMain.handle('open-input-permission', event => {
-    if (configWindow?.webContents === event.sender && event.senderFrame === event.sender.mainFrame) {
-      return openInputPermission().then(result => { refreshWidgetControls(); return result })
-    }
+  ipcMain.handle('check-input-permissions', async (event, request) => {
+    if (!isSettingsSender(event)) return
+    if (request === 'title') await openTitlePermission()
+    const result = await (request === 'input' ? openInputPermission() : refreshInputHook())
+    refreshWidgetControls()
+    return result.mac ? { ...result, accessibility: systemPreferences.isTrustedAccessibilityClient(false), appName: app.getName() } : result
   })
   ipcMain.handle('save-config', async (event, partial) => {
     if (!isSettingsSender(event) || !partial || typeof partial !== 'object') return

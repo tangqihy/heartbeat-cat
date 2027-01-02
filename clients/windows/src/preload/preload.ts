@@ -50,7 +50,8 @@ ipcRenderer.on('cat:only', (_, enabled: boolean, clickThrough: boolean) => {
 
 contextBridge.exposeInMainWorld('heartbeatAPI', {
   checkInputPermissions: () => ipcRenderer.invoke('check-input-permissions'),
-  openInputPermission: () => ipcRenderer.invoke('open-input-permission'),
+  openInputPermission: () => ipcRenderer.invoke('check-input-permissions', 'input'),
+  openTitlePermission: () => ipcRenderer.invoke('check-input-permissions', 'title'),
   checkSetup: (values: Record<string, string>) => ipcRenderer.invoke('check-setup', values),
   appVersion: (copy = false) => ipcRenderer.invoke('setup-version', copy),
   setupDiagnostics: () => ipcRenderer.invoke('setup-diagnostics'),

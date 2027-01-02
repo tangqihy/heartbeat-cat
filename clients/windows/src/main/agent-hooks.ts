@@ -49,7 +49,7 @@ export function command(p:Provider,groups?:Record<string,any>) {
     if(embedded || hooks.cursor.some(name=>groups?.[name]?.some((g:any)=>g.command===bundled)))return bundled
     return invoke(node!)
   }
-  if(embedded || process.platform==='win32' && process.versions.electron){
+  if(embedded || process.versions.electron){
     if(!process.versions.electron)throw Error('[[agents.runtimeNotFound]]')
     const prefix=process.platform==='win32'?'set "ELECTRON_RUN_AS_NODE=1" && ':'ELECTRON_RUN_AS_NODE=1 '
     const bundled=prefix+quote(process.execPath)+' '+quote(script)+' '+p

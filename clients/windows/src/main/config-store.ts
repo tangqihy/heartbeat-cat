@@ -97,7 +97,7 @@ function configPath(): string {
 }
 
 export function loadConfig(localDevelopment = false): AppConfig {
-  const managedLocal = localDevelopment || (process.platform === 'win32' && app.isPackaged)
+  const managedLocal = localDevelopment || (app.isPackaged && ['win32', 'darwin'].includes(process.platform))
   try {
     const p = configPath()
     if (!fs.existsSync(p)) return saveConfig({ managedLocal })

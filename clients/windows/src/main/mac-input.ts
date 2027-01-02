@@ -3,6 +3,8 @@ interface MacInput {
   stop: () => void
   active: () => boolean
   foregroundName: () => string | null
+  foregroundTitle: () => Promise<string>
+  windowBounds: () => Electron.Rectangle[]
 }
 
 export function getMacInput(): MacInput {

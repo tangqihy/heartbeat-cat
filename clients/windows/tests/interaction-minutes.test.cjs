@@ -92,7 +92,7 @@ test('macOS input records only event kinds and honors feedback-only and paused s
   assert.equal(input.isInputHookReady(), true)
   const feedback = []
   input.setInputCallback((...event) => feedback.push(event))
-  input.setInputEnabled(true)
+  input.setInputEnabled(false, false, () => input.setInputEnabled(true))
   callback(1)
   callback(2)
   callback(3)

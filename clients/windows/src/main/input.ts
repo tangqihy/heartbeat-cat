@@ -96,9 +96,9 @@ export async function startInputHook(): Promise<void> {
     macHook ??= getMacInput()
     macHook.stop()
     hookReady = macHook.start(kind => {
-      if (kind === 1) registerKeypress()
+      if (kind === 1) { wakeOnInput?.(); registerKeypress() }
       else if (kind === 2) onMousedown()
-      else markInteraction()
+      else onPointerActivity()
     })
     return
   }
@@ -151,7 +151,6 @@ export function resetInputCounts(): void {
 function onPointerActivity(): void { wakeOnInput?.(); markInteraction() }
 
 export function stopInputHook(): void {
-  wakeOnInput = undefined
   macHook?.stop()
   clearInteractionMinutes()
   pressedKeys.clear()

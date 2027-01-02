@@ -16,6 +16,16 @@ files:
   - "!**/*.map"
   - "!**/node_modules/.cache/**"
 
+beforePack: ./scripts/bundle-mac.cjs
+extraResources:
+  - from: build/local/desktop
+    to: local/desktop
+  - from: build/local/shared
+    to: local/shared
+  - from: ../../web/dist
+    to: local/web/dist
+    filter: [index.html, "assets/**/*", "app-icons/*.png"]
+
 win:
   target:
     - target: nsis
@@ -23,13 +33,6 @@ win:
   icon: src/renderer/branding/app-icon.png
   artifactName: "Heartbeat-Cat-${version}-win-${arch}.${ext}"
   extraResources:
-    - from: build/local/desktop
-      to: local/desktop
-    - from: build/local/shared
-      to: local/shared
-    - from: ../../web/dist
-      to: local/web/dist
-      filter: [index.html, "assets/**/*", "app-icons/*.png"]
     - from: src/main/get-foreground.ps1
       to: get-foreground.ps1
 

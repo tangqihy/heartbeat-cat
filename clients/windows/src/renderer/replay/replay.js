@@ -2,6 +2,7 @@ const api=window.replay
 const $=id=>document.getElementById(id)
 const time=ms=>new Date(ms).toLocaleTimeString(document.documentElement.lang,{hour12:false})
 const ctx=$('frame').getContext('2d',{alpha:false})
+let screenBlocked = false
 let settings, day, entries=[], cursor=0, first=0, last=0, generation=0
 let playing=false, exporting=false, cancelled=false
 const result=msg=>{ $('result').textContent=msg }
@@ -9,14 +10,15 @@ const fps=()=>Number($('speed').value)
 
 function status(info){
   settings=info.settings
-  $('notice').textContent=info.message
+  screenBlocked=info.screenBlocked ?? screenBlocked
+  $('notice').textContent=screenBlocked ? '[[replay.checkScreenRecordingPermissions]]' : info.message
   $('toggle').classList.toggle('on',settings.enabled)
   $('toggle').textContent=settings.enabled?'[[replay.stopCapture]]':'[[replay.startCapture]]'
   $('toggle').disabled=false
-  $('badge').textContent=settings.enabled?'[[replay.on]]':'[[replay.localOnly]]'
+  $('badge').textContent=screenBlocked?'[[common.paused]]':settings.enabled?'[[replay.on]]':'[[replay.localOnly]]'
   if(!entries.length){
     $('emptyTitle').textContent=settings.enabled?'[[replay.waitingForFirstFrame]]':'[[replay.noCapturesToday]]'
-    $('emptyBody').textContent=settings.enabled?catI18n.msg('replay.nextFrame', { seconds: settings.interval }):'[[replay.chooseDisplayStartCaptureThenSwitch]]'
+    $('emptyBody').textContent=screenBlocked?'[[replay.screenPermission]]':settings.enabled?catI18n.msg('replay.nextFrame', { seconds: settings.interval }):'[[replay.chooseDisplayStartCaptureThenSwitch]]'
   }
 }
 function displays(info){
@@ -34,6 +36,7 @@ async function configure(enabled){
   const next={enabled,interval:Number($('interval').value),keep,display:$('display').value,exclude:$('exclude').value}
   const info=await api.configure(next)
   status(info)
+  if(info.permissionDenied)return result('[[replay.screenPermission]]')
   $('apply').disabled=true
   result(enabled?'[[replay.savedSwitchAppRecord]]':'[[replay.savedCaptureIsOff]]')
   await refresh(day)
@@ -224,6 +227,7 @@ window.addEventListener('focus',async()=>{
   if(!settings||exporting||playing)return
   const info=await api.info()
   displays(info)
+  status(info)
   if(day===info.today&&info.dates.includes(day)){
     const latest=await api.day(day)
     if(latest.length!==entries.length)await refresh(day)

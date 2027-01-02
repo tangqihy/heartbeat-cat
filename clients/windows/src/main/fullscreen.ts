@@ -8,6 +8,15 @@ export function coversDisplay(client: Rectangle, display: Rectangle) {
     client.y + client.height >= display.y + display.height - 1
 }
 
+// The frontmost ordinary window at the centre of each monitor determines
+// whether borderless content covers that monitor in the current Space.
+export function macFullscreen(windows: Rectangle[], display: Rectangle) {
+  const x = display.x + display.width / 2
+  const y = display.y + display.height / 2
+  const front = windows.find(w => w.x <= x && w.y <= y && w.x + w.width > x && w.y + w.height > y)
+  return !!front && coversDisplay(front, display)
+}
+
 // Only query geometry, never titles, process names or screen contents.
 export function windowsFullscreen() {
   const koffi: typeof import('koffi') = require('koffi')
