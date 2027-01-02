@@ -16,17 +16,30 @@ function line(title,detail,extra,ref){
   }
   return row
 }
-let rows=[]
+let rows=[], elapsedTimer
+function elapsed(start,end){
+  const seconds=Math.max(0,Math.floor((end-start)/1000))
+  return Math.floor(seconds/60)+' '+catI18n.t('widget.min')+' '+String(seconds%60).padStart(2,'0')+' '+catI18n.t('widget.sec')
+}
 function list(){
+  clearInterval(elapsedTimer)
+  const clocks=[]
   const scroll=el('tasks').scrollTop
   el('tasks').replaceChildren(...rows.map(t=>{
-    const end=order.indexOf(t.status)<2?Date.now():t.updated
-    const seconds=Math.max(0,Math.floor((end-t.start)/1000))
-    const duration=Math.floor(seconds/60)+' [[widget.min]] '+String(seconds%60).padStart(2,'0')+' [[widget.sec]]'
-    return line((names[t.provider]||t.provider)+' · '+(t.session.startsWith('demo')?catI18n.t('pet.demo'):t.session.slice(0,5))+'  /  '+catI18n.t(t.name||t.project),
-      [t.name&&t.project,t.status==='running'&&t.activity,t.steps&&(catI18n.msg('agents.stepCount', { count: t.steps })),duration].filter(Boolean).join(' · '),make('span',labels[t.status],'status '+t.status),t.ref)
+    const active=t.status==='running'||t.status==='waiting'
+    const detail=[t.name&&t.project,t.status==='running'&&t.activity,t.steps&&catI18n.msg('agents.stepCount',{count:t.steps})].filter(Boolean).join(' · ')
+    const row=line((names[t.provider]||t.provider)+' · '+(t.session.startsWith('demo')?catI18n.t('pet.demo'):t.session.slice(0,5))+'  /  '+catI18n.t(t.name||t.project),
+      detail?detail+' · ':'',make('span',labels[t.status],'status '+t.status),t.ref)
+    const clock=document.createTextNode(elapsed(t.start,active?Date.now():t.updated))
+    row.querySelector('small').append(clock)
+    if(active)clocks.push({clock,start:t.start})
+    return row
   }))
   el('tasks').scrollTop=scroll
+  if(clocks.length)elapsedTimer=setInterval(()=>{
+    const now=Date.now()
+    for(const {clock,start} of clocks)clock.data=elapsed(start,now)
+  },1000)
 }
 function render(s){
   rows=s.rows.sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status)||b.updated-a.updated)
@@ -90,6 +103,5 @@ el('setup').onclick=()=>run(()=>window.agents.setup())
 window.agents.listen(render)
 window.agents.state().then(render)
 window.addEventListener('cat-locale-changed',list)
-setInterval(()=>{if(!el('tasks').contains(document.activeElement)&&!el('tasks').matches(':hover'))list()},1000)
 
 el('demo').onclick=()=>window.agents.demo()

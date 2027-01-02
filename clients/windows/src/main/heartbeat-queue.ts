@@ -66,6 +66,7 @@ export class HeartbeatQueue {
   private readonly pending = new Set<number>()
   private readonly unwritten = new Map<number, HeartbeatPayload>()
   private history: QueueHistory = { lastSync: 0, discarded: 0 }
+  private unsavedReceipts = 0
   private rejected = 0
   private ready = false
   private queueError = false
@@ -185,24 +186,30 @@ export class HeartbeatQueue {
     this.open()
     this.flushWrites()
     if (!this.ready) return
-    const timestamp = this.timestamps[this.offset]
-    if (timestamp === undefined || this.unwritten.has(timestamp)) return
-    try {
-      const sample = readJson(this.recordPath(timestamp))
-      if (!isSample(sample) || sample.timestamp !== timestamp) throw new Error('Pending record is unreadable')
-      return withId(sample)
-    } catch (error) {
-      this.reportError(error)
+    while (this.offset < this.timestamps.length) {
+      const timestamp = this.timestamps[this.offset]
+      if (this.unwritten.has(timestamp)) return
+      try {
+        const sample = readJson(this.recordPath(timestamp))
+        if (isSample(sample) && sample.timestamp === timestamp) return withId(sample)
+      } catch (error) {
+        // A temporary I/O failure must never turn a valid sample into a rejection.
+        if (!(error instanceof SyntaxError)) {
+          this.reportError(error)
+          return
+        }
+      }
+      // Keep the original bytes for inspection and let later samples through.
+      if (!this.complete({ timestamp }, 'rejected')) return
     }
   }
 
-  complete(sample: HeartbeatPayload, result: DeliveryResult): boolean {
-    if (this.timestamps[this.offset] !== sample.timestamp) return false
+  complete({ timestamp }: Pick<HeartbeatPayload, 'timestamp'>, result: DeliveryResult): boolean {
+    if (this.timestamps[this.offset] !== timestamp) return false
     try {
-      const file = this.recordPath(sample.timestamp)
-      removeFile(file + '.tmp')
+      const file = this.recordPath(timestamp)
       if (result === 'rejected') {
-        fs.renameSync(file, path.join(this.directory, `${sample.timestamp}.rejected`))
+        fs.renameSync(file, path.join(this.directory, `${timestamp}.rejected`))
       } else {
         removeFile(file)
       }
@@ -210,24 +217,34 @@ export class HeartbeatQueue {
       this.reportError(error)
       return false
     }
-    this.pending.delete(sample.timestamp)
+    this.pending.delete(timestamp)
     this.offset++
     if (this.offset >= 1024 && this.offset * 2 >= this.timestamps.length) {
       this.timestamps = this.timestamps.slice(this.offset)
       this.offset = 0
     }
     if (result === 'rejected') this.rejected++
+    const firstSync = result === 'accepted' && !this.history.lastSync
     if (result === 'accepted') this.history.lastSync = Date.now()
-    this.history.lastResolved = Math.max(this.history.lastResolved ?? 0, sample.timestamp)
+    this.history.lastResolved = Math.max(this.history.lastResolved ?? 0, timestamp)
+    // Samples are durable individually. During replay, newer pending files
+    // already preserve the high-water mark across a restart. Batch only stats.
+    this.unsavedReceipts++
+    if (firstSync || !this.pending.size || this.unsavedReceipts >= 64) this.flushHistory()
+    return true
+  }
+
+  flushHistory(): void {
+    if (!this.unsavedReceipts) return
     try {
       syncDirectory(this.directory)
       writeRecord(this.historyFile, this.history)
+      this.unsavedReceipts = 0
       this.historyError = false
     } catch (error) {
       this.historyError = true
       this.reportError(error)
     }
-    return true
   }
 
   status() {

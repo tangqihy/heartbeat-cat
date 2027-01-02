@@ -120,6 +120,7 @@ function updateStatus(next: CaptureStatus, foreground?: string): void {
 
 function interrupt(fallback: 'locked' | 'no-foreground' = 'no-foreground'): void {
   controller.abort()
+  queue?.flushHistory()
   controller = new AbortController()
   segment = randomUUID()
   observation = undefined
@@ -317,13 +318,14 @@ async function sample(): Promise<void> {
 async function drain(pending: HeartbeatQueue, signal: AbortSignal): Promise<void> {
   // An unbound device can receive a valid receipt without crediting daily
   // input or gifts. Keep collecting locally until registration has succeeded.
-  if (draining || captureStatus === 'locked' || registrationProblem() || performance.now() < retryAfter || !pending.peek()) return
+  if (draining || captureStatus === 'locked' || registrationProblem() || performance.now() < retryAfter) return
   draining = true
   let hadInput = false
   try {
     const cfg = getConfig()
-    for (let item = pending.peek(); item && !signal.aborted && !blocked(); item = pending.peek()) {
-      if (registrationProblem()) break
+    while (!signal.aborted && !registrationProblem()) {
+      const item = pending.peek()
+      if (!item || blocked()) break
       const result = await sendHeartbeat(cfg.serverUrl, cfg.apiKey, item, signal)
       if (signal.aborted) break
       if (result === 'retry' || result === 'unauthorized' || result === 'unexpected') {
@@ -338,6 +340,7 @@ async function drain(pending: HeartbeatQueue, signal: AbortSignal): Promise<void
       if (result === 'accepted' && (item.input_events.keyboard || item.input_events.mouse)) hadInput = true
     }
   } finally {
+    pending.flushHistory()
     draining = false
   }
   if (hadInput && !signal.aborted && !blocked()) {

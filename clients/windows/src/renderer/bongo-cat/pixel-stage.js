@@ -226,7 +226,7 @@ function updatePetRest(resting) {
 }
 
 function markPixelInput() {
-  pixelStageWrapper.dataset.pixelActive = 'true'
+  if (!pixelStageWrapper.dataset.pixelActive) pixelStageWrapper.dataset.pixelActive = 'true'
   clearTimeout(idleResumeTimer)
   idleResumeTimer = setTimeout(() => { delete pixelStageWrapper.dataset.pixelActive }, 1200)
 }

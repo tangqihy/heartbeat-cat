@@ -523,7 +523,9 @@ let energyPerBox = 1000
 let pendingEnergy = 0
 
 let openAllowance = 0
-let energyBoxes = 0
+let shownBoxes = -1
+let shownAvailable = -1
+let energyFrame
 let nextOpenIn = 0
 let cooldownTickTimer = null
 
@@ -540,8 +542,11 @@ function updateEnergyUI() {
   energyFill.style.width = pct + '%'
   energyLabel.textContent = prog + ' / ' + energyPerBox
 
-  const canOpen = effectiveAvailable()
   const eBoxes = effectiveEnergyBoxes()
+  const canOpen = Math.min(eBoxes, openAllowance)
+  if (shownBoxes === eBoxes && shownAvailable === canOpen) return
+  shownBoxes = eBoxes
+  shownAvailable = canOpen
 
   boxBtn.classList.remove('ready', 'cooldown')
   if (canOpen > 0) {
@@ -590,7 +595,6 @@ api.onEnergyUpdate((data) => {
   serverEnergy = data.energy
   serverProgress = data.progress
   energyPerBox = data.energy_per_box
-  energyBoxes = data.energy_boxes ?? Math.floor(data.energy / data.energy_per_box)
   openAllowance = data.open_allowance ?? data.available_boxes
   nextOpenIn = data.next_open_in ?? 0
   pendingEnergy = 0
@@ -641,7 +645,11 @@ typingPreview.addEventListener('input', () => { typingPreview.value = '' })
 api.onInputEvent((data) => {
   if (data.counted) {
     pendingEnergy++
-    updateEnergyUI()
+    // Count and animate every stroke, but paint the gauge only once per frame.
+    energyFrame ??= requestAnimationFrame(() => {
+      energyFrame = undefined
+      updateEnergyUI()
+    })
   }
 
   if (data.type === 'keyboard') {
@@ -1022,10 +1030,18 @@ setInterval(() => {
   }
 }, 1000)
 
-// Blink animation (random interval 3-6s)
+// Pixel cats have their own eyelids. Only the classic SVG needs this timer.
+let blinkTimer
 function scheduleBlink() {
+  if (isPixelCat()) {
+    clearTimeout(blinkTimer)
+    blinkTimer = undefined
+    return
+  }
+  if (blinkTimer) return
   const delay = 3000 + Math.random() * 3000
-  setTimeout(() => {
+  blinkTimer = setTimeout(() => {
+    blinkTimer = undefined
     if (catState !== 'sleeping' && catState !== 'sleepy') {
       eyeL.style.transition = 'ry 0.08s'; eyeR.style.transition = 'ry 0.08s'
       eyeL.setAttribute('ry', '1'); eyeR.setAttribute('ry', '1')
@@ -1065,6 +1081,7 @@ function showNextCoachingEvent() {
 let scheduledRest = false
 let activeFocus
 function syncPose() {
+  scheduleBlink()
   updatePetRest(scheduledRest || (isPixelCat() && !activeFocus && catState === 'sleeping'))
 }
 api.onCatRest(value => {

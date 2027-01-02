@@ -13,7 +13,7 @@ git status --short --branch
 git rev-parse HEAD
 ```
 
-阅读 [Mac 实录单](../marketing/timelines/mac-shoot-v1.md)、[45 秒剪辑提示词](../marketing/timelines/mac-edit-prompt-v1.txt)、[桌面版构建说明](desktop-server.md) 和 [桌面功能与权限](client-windows.md)。本次交接的桌面版本为 0.2.11，设置里应能看到开发版、版本号和构建号。片尾素材有 [透明标志](../marketing/steam/logo-1280x768.png) 和 [六猫横幅](../marketing/assets/banner-1920x640.png)。
+阅读 [Mac 实录单](../marketing/timelines/mac-shoot-v1.md)、[45 秒剪辑提示词](../marketing/timelines/mac-edit-prompt-v1.txt)、[桌面版构建说明](desktop-server.md) 和 [桌面功能与权限](client-windows.md)。桌面版本以当前分支的 clients/windows/package.json 为准，设置里应能看到开发版、版本号和构建号。片尾素材有 [透明标志](../marketing/steam/logo-1280x768.png) 和 [六猫横幅](../marketing/assets/banner-1920x640.png)。
 
 ## 构建并运行
 

@@ -45,7 +45,11 @@ export class Tasks {
       project:e.project.replace(/[\x00-\x1f\u202a-\u202e]/g,'').slice(0,64)||old?.project||'[[agents.localProject]]',
       start:fresh?now:old?.start??now,updated:now,status}
     this.rows.set(key,row)
-    if(this.rows.size>128)this.rows.delete(this.rows.keys().next().value!)
+    if(this.rows.size>128){
+      // A long-running session can predate all of the completed history.
+      const finished=Array.from(this.rows).find(([,task])=>!active(task))
+      this.rows.delete(finished?.[0]??this.rows.keys().next().value!)
+    }
     if(!fresh&&old?.status===status&&old.steps===steps&&old.activity===row.activity&&old.name===row.name&&old.project===row.project)return
     if(e.pendingApproval&&old?.status==='waiting'&&status==='waiting')return
     return row

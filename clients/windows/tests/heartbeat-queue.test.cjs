@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
-const { existsSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { test } = require('node:test')
@@ -14,7 +14,7 @@ function fixture(t, samples) {
   const key = createHash('sha256').update(source).digest('hex')
   const file = join(directory, `${key}.json`)
   writeFileSync(file, JSON.stringify(samples))
-  return { directory, file, queue: new HeartbeatQueue(directory, source) }
+  return { directory, file, records: join(directory, key), queue: new HeartbeatQueue(directory, source) }
 }
 
 test('migrates old entries without expiring them and recovers pending records after restart', t => {
@@ -45,4 +45,17 @@ test('acknowledging an in-flight sample preserves a queue beyond the previous ca
   assert.equal(queue.peek().timestamp, now - 999)
   assert.equal(queue.status().pending, 1000)
   assert.equal(queue.status().discarded, 0)
+})
+
+test('a corrupt sample is preserved without blocking later records across restart', t => {
+  const { directory, records, queue } = fixture(t, [1, 2, 3, 4].map(timestamp => ({ timestamp })))
+  const broken = join(records, '2')
+  writeFileSync(broken + '.json', '{"timestamp":')
+  queue.complete(queue.peek(), 'accepted')
+  assert.equal(queue.peek().timestamp, 3)
+  assert.equal(readFileSync(broken + '.rejected', 'utf8'), '{"timestamp":')
+  const reopened = new HeartbeatQueue(directory, source)
+  assert.equal(reopened.status().rejected, 1)
+  assert.equal(reopened.peek().timestamp, 3)
+  assert.equal(reopened.latestTimestamp(), 4)
 })
